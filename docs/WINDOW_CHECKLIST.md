@@ -96,6 +96,19 @@ The desktop's own file chooser, through the portal. The window's heading shows e
 
 A file name with spaces or non-ASCII letters (D3) is worth one try: the path must arrive exactly as it is on disk.
 
+## Tray icon (step P3.12c)
+
+The window check also shows a tray icon (an "i" information icon) with a menu. **It needs the AppIndicator extension on**, which only you can switch (it is installed and off): `gnome-extensions enable appindicatorsupport@rgcjonas.gmail.com`, or the Extensions app. The heading shows what the tray says (`tray shown`, `tray unavailable: ...`, `tray: item N`, `tray: activated`); each also prints a line. With the extension off, `make window-test` already showed `unavailable` with the reason and the icon taken away cleanly.
+
+| # | Do this | Expect |
+|---|---|---|
+| Y1 | With the extension **off**, start the check | the heading says `tray unavailable: no tray host is running (on GNOME, the AppIndicator extension is off)`; the window works as usual |
+| Y2 | Leave the check running and switch the extension **on** | within a second or two the icon appears in the top bar and the heading says `tray shown`. **Say whether the icon appears** |
+| Y3 | Hover the icon, then click it **once** (left) | the tooltip shows "Raphp window check" and "not checked"; the click opens the menu: "Say hello", "A check item" (not ticked), a greyed "A disabled item", a line, "Quit the window check" |
+| Y4 | Choose "Say hello", then "A check item" (open the menu again to look), then try the greyed one | `tray.menu` with item 1, then item 2 and the item is **ticked** the next time the menu opens (the tooltip says "checked"); the greyed one does nothing |
+| Y5 | **Double-click** the icon | `tray.activated` (on GNOME a double click is the icon's main action) |
+| Y6 | Switch the extension **off** and on again while the check runs; then choose "Quit the window check" | off: the icon goes and the heading says `tray unavailable: the tray host went away`; on: it comes back with `tray shown`. Quit: the icon goes and the check ends |
+
 ## What to send back
 
 - The ticked table (a line each is enough).

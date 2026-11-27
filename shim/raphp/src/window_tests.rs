@@ -636,3 +636,113 @@ fn a_real_portal_dialog_opens_over_its_window_and_closes_when_asked() {
     std::thread::sleep(Duration::from_secs(2));
     assert_eq!(unsafe { raphp_shutdown(shim) }, RaphpStatus::Ok);
 }
+
+/// Whether a name has an owner on the session bus this test runs on (a read-only question to the bus).
+fn session_has(name: &str) -> bool {
+    let bus = std::env::var("DBUS_SESSION_BUS_ADDRESS").ok();
+    let runtime = std::env::var("XDG_RUNTIME_DIR").ok();
+    let address = crate::portal::session_address(bus.as_deref(), runtime.as_deref()).unwrap();
+    zbus::block_on(async {
+        let connection = zbus::connection::Builder::address(address.as_str())
+            .unwrap()
+            .build()
+            .await
+            .unwrap();
+        zbus::fdo::DBusProxy::new(&connection)
+            .await
+            .unwrap()
+            .name_has_owner(name.try_into().unwrap())
+            .await
+            .unwrap()
+    })
+}
+
+/// A real tray icon on this session (P3.12c): `shown` if a tray host runs (on GNOME, the AppIndicator extension
+/// is on), `unavailable` with the reason if not, and never an error either way. A change and a hide work, and the
+/// hide takes the icon off the bus. Nobody needs to touch it; with a host it is on screen for three seconds.
+#[test]
+#[ignore = "shows a real tray icon on your session when a tray host runs: run `make window-test`"]
+fn a_real_tray_icon_reports_what_the_desktop_offers() {
+    let host = session_has(crate::sni::WATCHER);
+    let shim = start();
+
+    send(
+        shim,
+        1,
+        &json!([{"op": "tray.show", "id": 1, "icon": "mail-unread", "title": "Raphp window test",
+        "tooltip": "a tray icon from the window test", "menu": [
+            {"item": 1, "label": "Nothing to do"}, {"separator": true},
+            {"item": 2, "label": "Checked", "checked": true},
+        ]}]),
+    );
+    let (told, seen) = wait_for(shim, 10, |event| event["type"] == "tray.status");
+    let status = seen.last().cloned().unwrap_or_default();
+    println!("TRAY: tray host on the bus: {host}; first status {status}");
+    assert!(told, "no tray.status within 10 s: {seen:?}");
+    assert!(
+        !seen.iter().any(|event| event["type"] == "error"),
+        "{seen:?}"
+    );
+    if host {
+        assert_eq!(status["status"], "shown", "{status}");
+    } else {
+        assert_eq!(status["status"], "unavailable", "{status}");
+        assert!(
+            status["message"]
+                .as_str()
+                .unwrap()
+                .contains("no tray host is running"),
+            "{status}"
+        );
+    }
+    let name = crate::sni::bus_name(1);
+    assert!(session_has(&name), "the icon is not on the bus as {name}");
+
+    if host {
+        std::thread::sleep(Duration::from_secs(3));
+    }
+    send(
+        shim,
+        2,
+        &json!([
+            {"op": "tray.set", "id": 1, "icon": "mail-read", "tooltip": "changed"},
+            {"op": "tray.hide", "id": 1},
+        ]),
+    );
+    let (done, seen) = wait_for(shim, 5, |event| {
+        event["type"] == "batch.done" && event["batch"] == 2
+    });
+    assert!(done, "{seen:?}");
+    assert!(
+        !seen.iter().any(|event| event["type"] == "error"),
+        "{seen:?}"
+    );
+
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while session_has(&name) {
+        assert!(
+            Instant::now() < deadline,
+            "the icon stayed on the bus after tray.hide"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    println!("TRAY: hidden, and off the bus");
+
+    // An icon still shown at shutdown goes with the UI.
+    send(
+        shim,
+        3,
+        &json!([{"op": "tray.show", "id": 2, "icon": "mail-unread"}]),
+    );
+    let (told, _) = wait_for(shim, 10, |event| event["type"] == "tray.status");
+    assert!(told);
+    assert_eq!(unsafe { raphp_shutdown(shim) }, RaphpStatus::Ok);
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while session_has(&crate::sni::bus_name(2)) {
+        assert!(
+            Instant::now() < deadline,
+            "the icon stayed on the bus after the shutdown"
+        );
+        std::thread::sleep(Duration::from_millis(20));
+    }
+}

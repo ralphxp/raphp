@@ -5,6 +5,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 ## [Unreleased]
 
 ### Fixed
+- `make shim`, `make glibc` and `make window-test` run their scripts through `bash`: the scripts are committed without the execute bit, so running them directly failed on a fresh checkout.
 - The heartbeat no longer counts the time before a peer's `hello` as silence, so a worker that is slow to start on a loaded machine is no longer declared crashed.
 
 ### Changed
@@ -12,6 +13,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - Renamed the project from the code name niphy to Raphp (namespace `Raphp\`, `libraphp`, `raphp.json`, `RAPHP_*` variables, CLI `rlm`). Spike code under `spikes/` keeps the old names.
 
 ### Added
+- A tray icon for the shim (step P3.12c): `tray.show`, `tray.set`, `tray.hide` and `tray.simulate` for an icon with a menu (items, check items, separators), served as a StatusNotifierItem with a D-Bus menu by our own code on zbus; a missing tray host is never an error but a `tray.status` event (`shown` or `unavailable`), and the icon follows a host that starts or stops later; `tray.activated` and `tray.menu` events; tests against a fake tray host on a private bus and an opt-in test on the real session; a tray icon in the window-check example, and checklist rows Y1 to Y6.
 - File dialogs for the shim (step P3.12b): `dialog.open` for open, save and folder dialogs from the desktop's file chooser portal, over their window on Wayland and X11, answered by exactly one `dialog.result` event (chosen, cancelled or failed); `dialog.close` and `dialog.simulate`; a client of the portal of our own on zbus that never starts another program and never reports a failure as a cancel; tests against a fake portal on a private bus and an opt-in test with a real portal; Open, Folder and Save as in the window-check example, and checklist rows D1 to D7.
 - Canvas for the shim (step P3.13): a `canvas` widget that draws a list of rectangles, lines, paths, circles and text sent in its `ops` property, checked as a whole when set; golden pictures of a chart at two scales.
 - Menus for the shim (step P3.12a): `menu_item` and `menu_separator` widgets, an `anchor` on `overlay.show` that opens a menu under a widget (above it when there is no room below), a menu that closes itself when an item is chosen (`overlay.dismissed` with `activated`), and arrow-key navigation; golden picture and tests, window-check example and checklist rows.

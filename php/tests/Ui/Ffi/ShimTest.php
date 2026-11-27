@@ -359,6 +359,36 @@ final class ShimTest extends AsyncTestCase
         self::assertSame('unknown_dialog', $errors[0]->fields['code'], 'a dialog reports once: closing it again is refused');
     }
 
+    public function testATrayIconWithoutAHostSaysSoAndItsMenuCanStillBeDriven(): void
+    {
+        $shim = $this->start();
+        $recorder = new ShimEventRecorder($shim);
+        $shown = $shim->send([
+            ['op' => 'tray.show', 'id' => 1, 'icon' => 'mail-unread', 'title' => 'Mail', 'menu' => [
+                ['item' => 7, 'label' => 'Open'], ['separator' => true], ['item' => 8, 'label' => 'Off', 'enabled' => false],
+            ]],
+        ]);
+        $events = $recorder->until(ShimEventRecorder::batchDone($shown));
+        $before = count($events);
+        self::assertEquals(
+            ['type' => 'tray.status', 'tray' => 1, 'status' => 'unavailable', 'message' => 'this backend shows no tray icons'],
+            $events[0]->fields,
+            'a missing tray is an event, not an error',
+        );
+
+        $driven = $shim->send([
+            ['op' => 'tray.simulate', 'id' => 1, 'event' => 'menu', 'item' => 7],
+            ['op' => 'tray.simulate', 'id' => 1, 'event' => 'menu', 'item' => 8],
+            ['op' => 'tray.hide', 'id' => 1],
+            ['op' => 'tray.set', 'id' => 1, 'title' => 'gone'],
+        ]);
+        $events = array_slice($recorder->until(ShimEventRecorder::batchDone($driven)), $before);
+        $kinds = array_map(static fn(ShimEvent $event): string => $event->type === 'error' && is_string($event->fields['code'] ?? null) ? $event->fields['code'] : $event->type, $events);
+
+        self::assertSame(['tray.menu', 'bad_field', 'unknown_tray', 'batch.done'], $kinds);
+        self::assertEquals(['type' => 'tray.menu', 'tray' => 1, 'item' => 7], $events[0]->fields);
+    }
+
     public function testABadConfigurationIsAStartErrorWithTheShimsReason(): void
     {
         $this->assertStartFails(['backend' => 'window', 'refresh_hz' => 30], 'applies only to the headless backend');

@@ -48,7 +48,7 @@ rust: ## rustfmt, clippy, cargo test, and a check that the committed C header is
 	cd $(RUST_DIR) && cargo fmt --check && cargo clippy --workspace --all-targets -- -D warnings && cargo test --workspace && cargo run -q -p xtask -- header --check
 
 window-test: ## Tests that open a real window on THIS session (each in its own process; never part of check)
-	tools/window-test.sh
+	bash tools/window-test.sh
 
 shim: ## Build the release shim (libraphp.so) and report the glibc version it needs
 	cd $(RUST_DIR) && cargo build --release -p raphp-shim
@@ -58,7 +58,7 @@ shim-test: ## Build the debug shim with the test-only commands, which the PHP te
 	cd $(RUST_DIR) && cargo build -p raphp-shim --features test-hooks
 
 glibc: ## Print the highest GLIBC_x.y symbol version the built shim requires (R23, D21) and record it
-	@tools/shim-glibc.sh $(RUST_DIR)/target/release/libraphp.so $(RUST_DIR)/target/release/glibc-floor.txt
+	@bash tools/shim-glibc.sh $(RUST_DIR)/target/release/libraphp.so $(RUST_DIR)/target/release/glibc-floor.txt
 
 header: ## Regenerate the C header shim/include/raphp.h from the Rust sources (commit the result)
 	cd $(RUST_DIR) && cargo run -q -p xtask -- header

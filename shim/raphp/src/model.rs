@@ -15,6 +15,9 @@ use crate::input::InputEvent;
 use crate::protocol::{
     Batch, Command, CommandError, ErrorCode, MAX_TEXT_BYTES, WindowSettings, parse_command,
 };
+use crate::tray::{
+    MAX_TRAYS, TrayChange, TraySimulated, TraySpec, activated_event, menu_event, status_event,
+};
 
 /// The most widgets alive at once, the deepest nesting, and the most windows (my numbers).
 pub(crate) const MAX_WIDGETS: usize = 100_000;
@@ -282,6 +285,9 @@ pub(crate) struct Model {
     last_widget_id: u64,
     last_window_id: u64,
     last_dialog_id: u64,
+    /// The tray icons shown, and what each looks like (P3.12c).
+    trays: BTreeMap<u64, TraySpec>,
+    last_tray_id: u64,
     /// Windows changed since the last batch ended (see [`Outcome::dirty`]).
     dirty: BTreeSet<u64>,
     /// Asked of the interaction state by the commands of the batch being applied.
@@ -300,6 +306,8 @@ impl Model {
             last_widget_id: 0,
             last_window_id: 0,
             last_dialog_id: 0,
+            trays: BTreeMap::new(),
+            last_tray_id: 0,
             dirty: BTreeSet::new(),
             requests: Vec::new(),
             revision: 0,
@@ -471,6 +479,16 @@ impl Model {
             Command::DialogSimulate { id, outcome } => {
                 self.dialog_finish(id, &outcome, sink, backend)
             }
+            Command::TrayShow { id, spec } => self.tray_show(id, spec, sink, backend),
+            Command::TraySet { id, change } => self.tray_set(id, change, backend),
+            Command::TrayHide { id } => {
+                self.tray(id)?;
+                self.trays.remove(&id);
+                backend.hide_tray(id);
+
+                Ok(())
+            }
+            Command::TraySimulate { id, event } => self.tray_simulate(id, event, sink),
             #[cfg(any(test, feature = "test-hooks"))]
             Command::TestPanic => panic!("the model panicked on purpose"),
             Command::AppQuit => {
@@ -596,6 +614,83 @@ impl Model {
         sink.emit(result_event(id, outcome));
 
         Ok(())
+    }
+
+    // ------------------------------------------------------------ tray icons
+
+    /// Tray ids are a series of their own that only goes up, like the others.
+    fn tray_show(
+        &mut self,
+        id: u64,
+        spec: TraySpec,
+        sink: &mut dyn EventSink,
+        backend: &mut dyn Backend,
+    ) -> Result<()> {
+        if id <= self.last_tray_id {
+            return Err(CommandError::new(
+                ErrorCode::IdReused,
+                format!(
+                    "tray ids only go up and are never reused: {id} is not above {}",
+                    self.last_tray_id
+                ),
+            )
+            .about(id));
+        }
+        if self.trays.len() >= MAX_TRAYS {
+            return Err(CommandError::new(
+                ErrorCode::Limit,
+                format!("at most {MAX_TRAYS} tray icons at once"),
+            )
+            .about(id));
+        }
+
+        let status = backend
+            .show_tray(id, &spec)
+            .map_err(|error| backend_error(error, id))?;
+        self.last_tray_id = id;
+        self.trays.insert(id, spec);
+        if let Some(status) = status {
+            sink.emit(status_event(id, &status));
+        }
+
+        Ok(())
+    }
+
+    fn tray_set(&mut self, id: u64, change: TrayChange, backend: &mut dyn Backend) -> Result<()> {
+        let spec = self.trays.get_mut(&id).ok_or_else(|| unknown_tray(id))?;
+        change.apply(spec);
+        backend.update_tray(id, spec);
+
+        Ok(())
+    }
+
+    fn tray_simulate(
+        &mut self,
+        id: u64,
+        event: TraySimulated,
+        sink: &mut dyn EventSink,
+    ) -> Result<()> {
+        let spec = self.tray(id)?;
+        sink.emit(match event {
+            TraySimulated::Activated => activated_event(id),
+            TraySimulated::Menu(item) => {
+                if !spec.can_choose(item) {
+                    return Err(CommandError::new(
+                        ErrorCode::BadField,
+                        format!("the menu has no enabled item {item}"),
+                    )
+                    .about(id));
+                }
+                menu_event(id, item)
+            }
+            TraySimulated::Status(status) => status_event(id, &status),
+        });
+
+        Ok(())
+    }
+
+    fn tray(&self, id: u64) -> Result<&TraySpec> {
+        self.trays.get(&id).ok_or_else(|| unknown_tray(id))
     }
 
     // ------------------------------------------------------------ windows
@@ -1164,6 +1259,14 @@ impl Model {
 }
 
 /// A refusal by the backend, as the command error that reports it.
+fn unknown_tray(id: u64) -> CommandError {
+    CommandError::new(
+        ErrorCode::UnknownTray,
+        format!("no tray icon {id} is shown (never shown, or hidden)"),
+    )
+    .about(id)
+}
+
 fn backend_error(error: BackendError, window: u64) -> CommandError {
     let code = match error {
         BackendError::Limit(_) => ErrorCode::Limit,

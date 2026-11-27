@@ -109,7 +109,15 @@ $finish = static function (string $why) use ($shim, $seen, $counters, $record, $
 
 $lastMoveShown = 0;
 $nextDialog = 1;
-$shim->listen(static function (ShimEvent $event) use ($seen, $record, $shim, $finish, &$lastEventAt, &$lastMoveShown, &$nextDialog): void {
+$trayChecked = false;
+$trayMenu = static fn(bool $checked): array => [
+    ['item' => 1, 'label' => 'Say hello'],
+    ['item' => 2, 'label' => 'A check item', 'checked' => $checked],
+    ['item' => 3, 'label' => 'A disabled item', 'enabled' => false],
+    ['separator' => true],
+    ['item' => 4, 'label' => 'Quit the window check'],
+];
+$shim->listen(static function (ShimEvent $event) use ($seen, $record, $shim, $finish, $trayMenu, &$lastEventAt, &$lastMoveShown, &$nextDialog, &$trayChecked): void {
     $lastEventAt = hrtime(true);
     $seen->add($event->type);
     $fields = $event->fields;
@@ -155,6 +163,29 @@ $shim->listen(static function (ShimEvent $event) use ($seen, $record, $shim, $fi
         $chosen = is_array($paths) ? array_filter($paths, is_string(...)) : [];
         $text = $chosen !== [] ? "{$outcome}: " . implode(', ', $chosen) : $outcome;
         $shim->send([['op' => 'widget.set', 'id' => 2, 'props' => ['text' => mb_strimwidth($text, 0, 120, '...')]]]);
+    }
+
+    // The tray icon (P3.12c): what the desktop says about it and what is done with it shows in the window's heading.
+    // A check item is not ticked by the desktop: PHP sends the menu again with the new state.
+    if ($event->type === 'tray.status') {
+        $status = is_string($event->fields['status'] ?? null) ? $event->fields['status'] : '?';
+        $message = is_string($event->fields['message'] ?? null) ? ": {$event->fields['message']}" : '';
+        $shim->send([['op' => 'widget.set', 'id' => 2, 'props' => ['text' => mb_strimwidth("tray {$status}{$message}", 0, 120, '...')]]]);
+    }
+    if ($event->type === 'tray.activated') {
+        $shim->send([['op' => 'widget.set', 'id' => 2, 'props' => ['text' => 'tray: activated']]]);
+    }
+    if ($event->type === 'tray.menu') {
+        $item = $event->fields['item'] ?? null;
+        if ($item === 2) {
+            $trayChecked = !$trayChecked;
+            $shim->send([['op' => 'tray.set', 'id' => 1, 'menu' => $trayMenu($trayChecked), 'tooltip' => $trayChecked ? 'checked' : 'not checked']]);
+        }
+        if ($item === 4) {
+            $shim->send([['op' => 'tray.hide', 'id' => 1], ['op' => 'window.destroy', 'id' => 1]]);
+            $finish('you chose Quit in the tray menu');
+        }
+        $shim->send([['op' => 'widget.set', 'id' => 2, 'props' => ['text' => 'tray: item ' . (is_int($item) ? $item : '?')]]]);
     }
 
     if ($event->type === 'window.close_requested') {
@@ -218,6 +249,8 @@ $shim->send([
     ['op' => 'widget.append', 'parent' => 40, 'child' => 43],
     ['op' => 'widget.append', 'parent' => 40, 'child' => 44],
     ['op' => 'window.set_root', 'id' => 1, 'widget' => 1],
+    // A tray icon: shown if the desktop has a tray host (on GNOME, the AppIndicator extension), and says so either way.
+    ['op' => 'tray.show', 'id' => 1, 'icon' => 'dialog-information-symbolic', 'title' => 'Raphp window check', 'tooltip' => 'not checked', 'menu' => $trayMenu(false)],
 ]);
 
 echo "A window titled \"Raphp window check\" should now be open, showing a small form (it does not react to the mouse yet).\n"

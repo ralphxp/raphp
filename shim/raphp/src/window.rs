@@ -41,7 +41,9 @@ use crate::input::{Button, InputEvent, Interaction, KeyPress, Modifiers, WHEEL_L
 use crate::model::Model;
 use crate::portal::{self, PortalJob};
 use crate::shim::{Msg, QueueSink};
+use crate::sni::{self, TrayJob};
 use crate::text::TextRenderer;
+use crate::tray::{TrayEntry, TraySpec, TrayStatus, TrayTable, status_event};
 use crate::ui_thread::{StopSignal, panic_message};
 use crate::wayland_export::{Exported, WaylandExporter};
 
@@ -173,6 +175,79 @@ impl PortalDialogs {
     }
 }
 
+// ---------------------------------------------------------------- tray icons
+
+/// The tray icons of the window backend (P3.12c): each is served over D-Bus by a thread of its own (`sni.rs`),
+/// which tells PHP whether it is shown (`docs/protocol/tray.md`).
+struct TrayIcons {
+    table: Arc<TrayTable>,
+    events: Arc<EventQueue>,
+    /// The session bus, read from the environment once, as for the dialogs.
+    address: Result<String, String>,
+}
+
+impl TrayIcons {
+    fn new(events: Arc<EventQueue>) -> Self {
+        let bus = std::env::var("DBUS_SESSION_BUS_ADDRESS").ok();
+        let runtime = std::env::var("XDG_RUNTIME_DIR").ok();
+
+        Self {
+            table: Arc::new(TrayTable::default()),
+            events,
+            address: portal::session_address(bus.as_deref(), runtime.as_deref()),
+        }
+    }
+
+    fn show(&mut self, id: u64, spec: &TraySpec) -> Result<(), BackendError> {
+        let wanted = Arc::new(std::sync::Mutex::new(spec.clone()));
+        let (wake, woken) = async_channel::bounded::<()>(1);
+        self.table.insert(
+            id,
+            TrayEntry {
+                wanted: wanted.clone(),
+                wake,
+            },
+        );
+
+        let table = self.table.clone();
+        let events = self.events.clone();
+        let report: sni::Report = Arc::new(move |event: Event| {
+            table.report(&events, id, event, "tray");
+        });
+        let job = TrayJob {
+            id,
+            address: self.address.clone(),
+            wanted,
+            wake: woken,
+            report: report.clone(),
+        };
+        let spawned = std::thread::Builder::new()
+            .name(format!("raphp-tray-{id}"))
+            .spawn(move || {
+                if let Err(payload) =
+                    std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| sni::run(&job)))
+                {
+                    report(status_event(
+                        id,
+                        &TrayStatus::Unavailable(format!(
+                            "the tray icon's thread panicked: {}",
+                            panic_message(&*payload)
+                        )),
+                    ));
+                }
+            });
+
+        if let Err(error) = spawned {
+            self.table.remove(id);
+            return Err(BackendError::Failed(format!(
+                "the tray icon's thread could not be started: {error}"
+            )));
+        }
+
+        Ok(())
+    }
+}
+
 // ---------------------------------------------------------------- the windows
 
 struct Open {
@@ -192,11 +267,13 @@ struct Windows {
     /// The system's fonts, got when the first frame is drawn (a scan was started when the loop did).
     text: Option<Arc<TextRenderer>>,
     dialogs: PortalDialogs,
+    trays: TrayIcons,
 }
 
 impl Windows {
     fn new(events: Arc<EventQueue>, diagnostics: Arc<Diagnostics>) -> Self {
         Self {
+            trays: TrayIcons::new(events.clone()),
             dialogs: PortalDialogs::new(events, diagnostics),
             clock: SystemClock::new(),
             context: None,
@@ -406,6 +483,20 @@ impl Backend for Ops<'_> {
 
         ended
     }
+
+    fn show_tray(&mut self, id: u64, spec: &TraySpec) -> Result<Option<TrayStatus>, BackendError> {
+        // The icon's thread reports whether it is shown.
+        self.windows.trays.show(id, spec).map(|()| None)
+    }
+
+    fn update_tray(&mut self, id: u64, spec: &TraySpec) {
+        self.windows.trays.table.update(id, spec);
+    }
+
+    fn hide_tray(&mut self, id: u64) {
+        // Its thread wakes, finds its channel closed, and closes its connection: the icon goes away.
+        self.windows.trays.table.remove(id);
+    }
 }
 
 // ---------------------------------------------------------------- the loop
@@ -522,6 +613,8 @@ impl ApplicationHandler<Msg> for App {
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         // The dialogs end with the UI, without results; their Wayland objects go while the connection is there.
         self.windows.dialogs.end_all();
+        // The tray icons go with the UI; their threads end and their connections close.
+        self.windows.trays.table.remove_all();
         // Drop the Wayland clipboard while its connection is still there.
         self.interaction
             .set_clipboard(Box::new(MemoryClipboard::default()));

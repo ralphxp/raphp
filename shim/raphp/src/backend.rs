@@ -17,6 +17,7 @@ use crate::input::Interaction;
 use crate::model::Model;
 use crate::surface::{Surface, WHITE};
 use crate::text::TextRenderer;
+use crate::tray::{TraySpec, TrayStatus};
 
 /// Why a backend refused to make or resize a window.
 #[derive(Debug, PartialEq, Eq)]
@@ -78,6 +79,25 @@ pub(crate) trait Backend {
     fn finish_dialog(&mut self, id: u64, outcome: &DialogOutcome) -> bool {
         let _ = (id, outcome);
         false
+    }
+
+    /// Shows a tray icon (the model has checked the id and the limit). Its `tray.status` comes from the returned
+    /// status now, or later from the backend itself. A backend without a tray says so at once.
+    fn show_tray(&mut self, id: u64, spec: &TraySpec) -> Result<Option<TrayStatus>, BackendError> {
+        let _ = (id, spec);
+        Ok(Some(TrayStatus::Unavailable(
+            "this backend shows no tray icons".to_owned(),
+        )))
+    }
+
+    /// Shows the icon's new look.
+    fn update_tray(&mut self, id: u64, spec: &TraySpec) {
+        let _ = (id, spec);
+    }
+
+    /// Takes the icon away. No event about it may follow.
+    fn hide_tray(&mut self, id: u64) {
+        let _ = id;
     }
 }
 

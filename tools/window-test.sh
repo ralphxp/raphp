@@ -12,7 +12,7 @@ for name in $tests; do
     printf '%s ... ' "$name"
     if output=$(cargo test --offline -p raphp-shim --lib "$name" -- --ignored --exact --nocapture 2>&1); then
         echo ok
-        printf '%s\n' "$output" | grep -E '^(IDLE WINDOW|RESIZE EVENTS|DIALOG)' || true
+        printf '%s\n' "$output" | grep -E '^(IDLE WINDOW|RESIZE EVENTS|DIALOG|TRAY)' || true
     else
         echo FAILED
         printf '%s\n' "$output" | tail -15

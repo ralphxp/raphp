@@ -32,9 +32,11 @@ mod model;
 mod portal;
 mod protocol;
 mod shim;
+mod sni;
 mod status;
 mod surface;
 mod text;
+mod tray;
 mod ui_thread;
 mod wayland_export;
 mod window;
@@ -70,9 +72,13 @@ mod layout_tests;
 #[cfg(test)]
 mod model_tests;
 #[cfg(test)]
+mod test_bus;
+#[cfg(test)]
 mod tests;
 #[cfg(test)]
 mod text_input_tests;
+#[cfg(test)]
+mod tray_tests;
 #[cfg(test)]
 mod window_tests;
 

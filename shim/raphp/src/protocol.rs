@@ -9,6 +9,10 @@ use crate::dialog::{
     DialogOutcome, DialogRequest, MAX_PATH, MAX_TITLE, parse_outcome, parse_request,
 };
 use crate::input::{InputEvent, parse_input};
+use crate::tray::{
+    MAX_ICON, MAX_TRAY_TEXT, TrayChange, TraySimulated, TraySpec, parse_icon, parse_menu,
+    parse_simulated,
+};
 use serde_json::{Map, Value};
 
 /// The largest batch, in bytes (my number: 200 commands encode to about 40 µs, so this is a very large batch).
@@ -53,6 +57,8 @@ pub(crate) enum ErrorCode {
     StaleText,
     /// No open dialog has that id (never opened, or it has already reported its result).
     UnknownDialog,
+    /// No tray icon has that id (never shown, or hidden).
+    UnknownTray,
 }
 
 impl ErrorCode {
@@ -79,6 +85,7 @@ impl ErrorCode {
             Self::Backend => "backend",
             Self::StaleText => "stale_text",
             Self::UnknownDialog => "unknown_dialog",
+            Self::UnknownTray => "unknown_tray",
         }
     }
 }
@@ -257,6 +264,24 @@ pub(crate) enum Command {
     DialogSimulate {
         id: u64,
         outcome: DialogOutcome,
+    },
+    /// Shows a tray icon (`docs/protocol/tray.md`).
+    TrayShow {
+        id: u64,
+        spec: TraySpec,
+    },
+    /// Changes the fields of a tray icon it names.
+    TraySet {
+        id: u64,
+        change: TrayChange,
+    },
+    TrayHide {
+        id: u64,
+    },
+    /// Sends an event about a tray icon as if the user or the desktop had caused it.
+    TraySimulate {
+        id: u64,
+        event: TraySimulated,
     },
     AppQuit,
     /// Exists only in test builds: panics inside the model, to prove that a bug there is contained.
@@ -654,6 +679,52 @@ pub(crate) fn parse_command(value: &Value) -> Result<Command> {
                     .map_err(|reason| CommandError::new(ErrorCode::BadField, reason).about(id))?,
             }
         }
+        "tray.show" => {
+            let id = fields.id("id")?;
+            let change = tray_fields(&mut fields).map_err(|error| error.about(id))?;
+            let Some(icon) = change.icon.clone() else {
+                return Err(
+                    CommandError::new(ErrorCode::MissingField, "\"icon\" is missing").about(id),
+                );
+            };
+            let mut spec = TraySpec {
+                icon,
+                ..TraySpec::default()
+            };
+            change.apply(&mut spec);
+
+            Command::TrayShow { id, spec }
+        }
+        "tray.set" => {
+            let id = fields.id("id")?;
+            let change = tray_fields(&mut fields).map_err(|error| error.about(id))?;
+
+            Command::TraySet { id, change }
+        }
+        "tray.hide" => Command::TrayHide {
+            id: fields.id("id")?,
+        },
+        "tray.simulate" => {
+            let id = fields.id("id")?;
+            let event = fields
+                .required_string("event", 64)
+                .map_err(|error| error.about(id))?;
+            let item = fields
+                .optional_u64("item")
+                .map_err(|error| error.about(id))?;
+            let status = fields
+                .string("status", 64)
+                .map_err(|error| error.about(id))?;
+            let message = fields
+                .string("message", MAX_TRAY_TEXT)
+                .map_err(|error| error.about(id))?;
+
+            Command::TraySimulate {
+                id,
+                event: parse_simulated(&event, item, status, message)
+                    .map_err(|reason| CommandError::new(ErrorCode::BadField, reason).about(id))?,
+            }
+        }
         "app.quit" => Command::AppQuit,
         #[cfg(any(test, feature = "test-hooks"))]
         "test.panic" => Command::TestPanic,
@@ -669,4 +740,27 @@ pub(crate) fn parse_command(value: &Value) -> Result<Command> {
     fields.finish()?;
 
     Ok(command)
+}
+
+/// The look fields of `tray.show` and `tray.set`: `icon`, `title`, `tooltip`, `menu`, each optional here.
+fn tray_fields(fields: &mut Fields<'_>) -> Result<TrayChange> {
+    let bad = |reason: String| CommandError::new(ErrorCode::BadField, reason);
+    let icon = fields
+        .string("icon", MAX_ICON)?
+        .map(|icon| parse_icon(&icon))
+        .transpose()
+        .map_err(bad)?;
+    let title = fields.string("title", MAX_TRAY_TEXT)?;
+    let tooltip = fields.string("tooltip", MAX_TRAY_TEXT)?;
+    let menu = match fields.raw("menu") {
+        None => None,
+        Some(value) => Some(parse_menu(value).map_err(bad)?),
+    };
+
+    Ok(TrayChange {
+        icon,
+        title,
+        tooltip,
+        menu,
+    })
 }
