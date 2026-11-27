@@ -389,6 +389,29 @@ final class ShimTest extends AsyncTestCase
         self::assertEquals(['type' => 'tray.menu', 'tray' => 1, 'item' => 7], $events[0]->fields);
     }
 
+    public function testEveryCallIntoTheShimIsCountedAndFramesNeedNone(): void
+    {
+        $shim = $this->start();
+        $before = $this->library->ffiCalls();
+        $shim->send([['op' => 'window.create', 'id' => 1], ['op' => 'widget.create', 'id' => 1, 'type' => 'progress_bar', 'props' => ['indeterminate' => true]], ['op' => 'window.set_root', 'id' => 1, 'widget' => 1]]);
+        self::assertSame($before + 1, $this->library->ffiCalls(), 'one send is one call');
+
+        $shim->diagnostics();
+        self::assertSame($before + 3, $this->library->ffiCalls(), 'the diagnostics are two calls: the size, then the text');
+
+        // Frames of an animation, drawn by the shim: PHP calls nothing for them (advance is the test clock, one call).
+        $shim->advance(0);
+        $drawn = $shim->diagnostics()['windows'];
+        $shim->advance(1000);
+        $after = $shim->diagnostics()['windows'];
+        self::assertIsArray($drawn);
+        self::assertIsArray($after);
+        self::assertIsArray($drawn['1'] ?? null);
+        self::assertIsArray($after['1'] ?? null);
+        self::assertGreaterThan($drawn['1']['frames_drawn'], $after['1']['frames_drawn'], 'the animation drew frames');
+        self::assertSame($before + 9, $this->library->ffiCalls(), 'two advances and two diagnostics, whatever the frame count');
+    }
+
     public function testABadConfigurationIsAStartErrorWithTheShimsReason(): void
     {
         $this->assertStartFails(['backend' => 'window', 'refresh_hz' => 30], 'applies only to the headless backend');

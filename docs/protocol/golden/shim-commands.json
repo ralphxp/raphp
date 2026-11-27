@@ -24,7 +24,7 @@
         ]}
       ],
       "events": [ {"type": "batch.done", "batch": 1, "applied": 10, "failed": 0} ],
-      "diagnostics": {"batches": 1, "commands_applied": 10, "commands_failed": 0, "widgets": 4, "windows": {"1": {"redraws_requested": 1, "frames_drawn": 1}}, "dialog_parents": {"wayland": 0, "x11": 0, "none": 0}}
+      "diagnostics": {"batches": 1, "commands_applied": 10, "commands_failed": 0, "widgets": 4, "windows": {"1": {"redraws_requested": 1, "frames_drawn": 1, "draw_us_total": 0, "draw_us_max": 0}}, "dialog_parents": {"wayland": 0, "x11": 0, "none": 0}}
     },
     {
       "name": "errors_are_reported_one_by_one_and_the_batch_goes_on",
@@ -77,7 +77,7 @@
         {"type": "error", "batch": 3, "index": 7, "op": "window.create", "code": "id_reused", "target": 1},
         {"type": "batch.done", "batch": 3, "applied": 3, "failed": 5}
       ],
-      "diagnostics": {"batches": 1, "commands_applied": 3, "commands_failed": 5, "widgets": 0, "windows": {"2": {"redraws_requested": 1, "frames_drawn": 1}}, "dialog_parents": {"wayland": 0, "x11": 0, "none": 0}}
+      "diagnostics": {"batches": 1, "commands_applied": 3, "commands_failed": 5, "widgets": 0, "windows": {"2": {"redraws_requested": 1, "frames_drawn": 1, "draw_us_total": 0, "draw_us_max": 0}}, "dialog_parents": {"wayland": 0, "x11": 0, "none": 0}}
     },
     {
       "name": "structure_rules_cycles_parents_containers_indexes",

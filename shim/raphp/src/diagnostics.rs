@@ -11,6 +11,11 @@ pub(crate) struct WindowCounters {
     pub redraws_requested: u64,
     /// How many frames were really drawn. Filled in from P3.8.
     pub frames_drawn: u64,
+    /// The time spent drawing and presenting those frames, in microseconds, and the longest one (Checkpoint 3).
+    /// Measured by the window backend only: a headless frame runs on a manual clock and reports 0, so that its
+    /// diagnostics stay the same from run to run.
+    pub draw_us_total: u64,
+    pub draw_us_max: u64,
 }
 
 #[derive(Debug, Default)]
@@ -72,6 +77,16 @@ impl Diagnostics {
         }
     }
 
+    /// Called by the window backend after a frame is drawn, with how long drawing and presenting it took.
+    pub fn frame_drawn_in(&self, id: u64, took: std::time::Duration) {
+        if let Some(counters) = self.lock().get_mut(&id) {
+            let micros = u64::try_from(took.as_micros()).unwrap_or(u64::MAX);
+            counters.frames_drawn += 1;
+            counters.draw_us_total = counters.draw_us_total.saturating_add(micros);
+            counters.draw_us_max = counters.draw_us_max.max(micros);
+        }
+    }
+
     /// The counters as one line of JSON.
     pub fn to_json(&self) -> String {
         let windows: Vec<String> = self
@@ -79,8 +94,11 @@ impl Diagnostics {
             .iter()
             .map(|(id, counters)| {
                 format!(
-                    "\"{id}\":{{\"redraws_requested\":{},\"frames_drawn\":{}}}",
-                    counters.redraws_requested, counters.frames_drawn
+                    "\"{id}\":{{\"redraws_requested\":{},\"frames_drawn\":{},\"draw_us_total\":{},\"draw_us_max\":{}}}",
+                    counters.redraws_requested,
+                    counters.frames_drawn,
+                    counters.draw_us_total,
+                    counters.draw_us_max
                 )
             })
             .collect();

@@ -33,11 +33,19 @@ final class Native
 
     private ?CData $pollBuffer = null;
 
+    /** How many C functions of the shim were called so far (Checkpoint 3 counts them per frame). */
+    private int $calls = 0;
+
     public function __construct(private readonly FFI $ffi) {}
+
+    public function calls(): int
+    {
+        return $this->calls;
+    }
 
     public function abiVersion(): int
     {
-        return self::integer($this->ffi->raphp_abi_version());
+        return self::integer($this->shim()->raphp_abi_version());
     }
 
     /**
@@ -45,37 +53,37 @@ final class Native
      */
     public function init(string $configuration): ?CData
     {
-        $handle = $this->ffi->raphp_init($configuration, strlen($configuration));
+        $handle = $this->shim()->raphp_init($configuration, strlen($configuration));
 
         return $handle instanceof CData ? $handle : null;
     }
 
     public function send(CData $shim, string $batch): int
     {
-        return self::integer($this->ffi->raphp_send($shim, $batch, strlen($batch)));
+        return self::integer($this->shim()->raphp_send($shim, $batch, strlen($batch)));
     }
 
     public function lastError(?CData $shim): string
     {
-        $needed = self::integer($this->ffi->raphp_last_error($shim, null, 0));
+        $needed = self::integer($this->shim()->raphp_last_error($shim, null, 0));
         if ($needed < 1) {
             return '';
         }
 
         $buffer = $this->ffi->new("char[{$needed}]");
-        $written = self::integer($this->ffi->raphp_last_error($shim, $buffer, $needed));
+        $written = self::integer($this->shim()->raphp_last_error($shim, $buffer, $needed));
 
         return FFI::string($buffer, max(0, min($written, $needed)));
     }
 
     public function shutdown(CData $shim): int
     {
-        return self::integer($this->ffi->raphp_shutdown($shim));
+        return self::integer($this->shim()->raphp_shutdown($shim));
     }
 
     public function eventFd(CData $shim): int
     {
-        return self::integer($this->ffi->raphp_event_fd($shim));
+        return self::integer($this->shim()->raphp_event_fd($shim));
     }
 
     /**
@@ -87,7 +95,7 @@ final class Native
     public function poll(CData $shim): string|int
     {
         $this->pollBuffer ??= $this->ffi->new('char[' . self::POLL_BUFFER . ']');
-        $result = self::integer($this->ffi->raphp_poll($shim, $this->pollBuffer, self::POLL_BUFFER));
+        $result = self::integer($this->shim()->raphp_poll($shim, $this->pollBuffer, self::POLL_BUFFER));
 
         return $result < 1 ? $result : FFI::string($this->pollBuffer, $result);
     }
@@ -99,33 +107,33 @@ final class Native
      */
     public function pollLarge(CData $shim): string|int
     {
-        $size = self::integer($this->ffi->raphp_next_event_size($shim));
+        $size = self::integer($this->shim()->raphp_next_event_size($shim));
         if ($size < 1) {
             return 0;
         }
 
         $buffer = $this->ffi->new("char[{$size}]");
-        $result = self::integer($this->ffi->raphp_poll($shim, $buffer, $size));
+        $result = self::integer($this->shim()->raphp_poll($shim, $buffer, $size));
 
         return $result < 1 ? $result : FFI::string($buffer, $result);
     }
 
     public function diagnostics(CData $shim): string
     {
-        $needed = self::integer($this->ffi->raphp_diagnostics($shim, null, 0));
+        $needed = self::integer($this->shim()->raphp_diagnostics($shim, null, 0));
         if ($needed < 1) {
             return '';
         }
 
         $buffer = $this->ffi->new("char[{$needed}]");
-        $written = self::integer($this->ffi->raphp_diagnostics($shim, $buffer, $needed));
+        $written = self::integer($this->shim()->raphp_diagnostics($shim, $buffer, $needed));
 
         return FFI::string($buffer, max(0, min($written, $needed)));
     }
 
     public function headlessAdvance(CData $shim, int $millis): int
     {
-        return self::integer($this->ffi->raphp_headless_advance($shim, $millis));
+        return self::integer($this->shim()->raphp_headless_advance($shim, $millis));
     }
 
     /**
@@ -133,7 +141,7 @@ final class Native
      */
     public function headlessFrameSize(CData $shim, int $window): int
     {
-        return self::integer($this->ffi->raphp_headless_frame($shim, $window, null, 0, null, null));
+        return self::integer($this->shim()->raphp_headless_frame($shim, $window, null, 0, null, null));
     }
 
     /**
@@ -146,7 +154,7 @@ final class Native
         $height = $this->ffi->new('uint32_t');
         $pixels = $this->ffi->new("uint8_t[{$expected}]");
 
-        $size = self::integer($this->ffi->raphp_headless_frame($shim, $window, $pixels, $expected, FFI::addr($width), FFI::addr($height)));
+        $size = self::integer($this->shim()->raphp_headless_frame($shim, $window, $pixels, $expected, FFI::addr($width), FFI::addr($height)));
         if ($size < 0) {
             return $size;
         }
@@ -166,5 +174,13 @@ final class Native
     private static function unexpected(mixed $value): never
     {
         throw new \UnexpectedValueException('the shim returned ' . get_debug_type($value) . ' where a number was expected');
+    }
+
+    /** The FFI object, for one call into the shim, which is counted. */
+    private function shim(): FFI
+    {
+        ++$this->calls;
+
+        return $this->ffi;
     }
 }

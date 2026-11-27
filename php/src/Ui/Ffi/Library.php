@@ -23,6 +23,16 @@ final readonly class Library
     ) {}
 
     /**
+     * How many of the shim's C functions this library has called so far, for all its shims together. Calls happen
+     * only when PHP sends, reads events, or asks for the diagnostics: none are needed for a frame (the shim draws
+     * and animates on its own), which is what Checkpoint 3 measures with this.
+     */
+    public function ffiCalls(): int
+    {
+        return $this->native->calls();
+    }
+
+    /**
      * Starts a shim and its UI thread.
      *
      * @param array<string, mixed> $configuration the settings of `raphp_init` (docs/protocol/shim-abi.md): an empty array means the defaults

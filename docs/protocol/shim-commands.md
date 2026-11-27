@@ -129,11 +129,11 @@ The events PHP reads and the commands PHP sends race: the user clicks while PHP 
 
 ```json
 {"batches": 3, "commands_applied": 41, "commands_failed": 2, "widgets": 12,
- "windows": {"1": {"redraws_requested": 0, "frames_drawn": 0}},
+ "windows": {"1": {"redraws_requested": 0, "frames_drawn": 0, "draw_us_total": 0, "draw_us_max": 0}},
  "dialog_parents": {"wayland": 0, "x11": 0, "none": 0}}
 ```
 
-`redraws_requested` counts the batches that left the window needing a frame, and `frames_drawn` the frames drawn (see "Frame pacing" in `shim-abi.md`); P3.6 and P3.10 use them to test that an idle window draws nothing (F8). `dialog_parents` counts the dialogs the window backend opened by the parent it gave the portal (`dialogs.md`). `redraws_requested` is exact once a batch's `batch.done` has been read; `frames_drawn` needs the headless barrier first.
+`redraws_requested` counts the batches that left the window needing a frame, and `frames_drawn` the frames drawn (see "Frame pacing" in `shim-abi.md`); P3.6 and P3.10 use them to test that an idle window draws nothing (F8). `dialog_parents` counts the dialogs the window backend opened by the parent it gave the portal (`dialogs.md`). `redraws_requested` is exact once a batch's `batch.done` has been read; `frames_drawn` needs the headless barrier first. `draw_us_total` and `draw_us_max` are the time spent drawing and presenting those frames, in microseconds, in all and the longest one; the window backend measures them, and the headless backend reports 0 (its frames run on a manual clock, and its diagnostics stay the same from run to run). Added for Checkpoint 3's frame timings.
 
 ## Limits (all my numbers, unmeasured)
 

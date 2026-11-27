@@ -1148,3 +1148,19 @@ fn a_canvas_takes_a_draw_list_that_is_checked_when_it_is_set_and_refused_whole_w
     );
     assert_eq!(model.prop(20, "ops"), None, "null clears the drawing");
 }
+
+#[test]
+fn the_window_backend_s_frame_times_add_up_and_keep_the_longest() {
+    let diagnostics = Diagnostics::default();
+    diagnostics.window_created(1);
+    diagnostics.frame_drawn_in(1, std::time::Duration::from_micros(1500));
+    diagnostics.frame_drawn_in(1, std::time::Duration::from_micros(700));
+    diagnostics.frame_drawn(1); // a headless frame: counted, not timed
+    diagnostics.frame_drawn_in(9, std::time::Duration::from_micros(5)); // no such window: nothing
+
+    let json: serde_json::Value = serde_json::from_str(&diagnostics.to_json()).unwrap();
+    assert_eq!(
+        json["windows"],
+        serde_json::json!({"1": {"redraws_requested": 0, "frames_drawn": 3, "draw_us_total": 2200, "draw_us_max": 1500}})
+    );
+}

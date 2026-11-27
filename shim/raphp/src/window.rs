@@ -799,9 +799,10 @@ impl ApplicationHandler<Msg> for App {
             }
             WindowEvent::RedrawRequested => {
                 self.interaction.set_time(self.windows.clock.now());
+                let started = std::time::Instant::now();
                 let drawn = self.windows.draw(id, &self.model, &self.interaction);
                 if drawn {
-                    self.diagnostics.frame_drawn(id);
+                    self.diagnostics.frame_drawn_in(id, started.elapsed());
                 }
 
                 // Still animating (a fading hover, a sweeping progress bar): ask for the next frame, which the
