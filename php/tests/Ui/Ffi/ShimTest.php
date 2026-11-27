@@ -331,6 +331,34 @@ final class ShimTest extends AsyncTestCase
         self::assertSame([], array_values($errors));
     }
 
+    public function testADialogIsAnsweredByOneResultEventAndAPathWithNonAsciiArrivesIntact(): void
+    {
+        $shim = $this->start();
+        $recorder = new ShimEventRecorder($shim);
+        $opened = $shim->send([
+            ['op' => 'window.create', 'id' => 1],
+            ['op' => 'dialog.open', 'id' => 1, 'window' => 1, 'kind' => 'open_file', 'title' => 'Open', 'filters' => [['name' => 'Text', 'patterns' => ['*.txt']]]],
+            ['op' => 'dialog.open', 'id' => 2, 'kind' => 'save_file', 'name' => 'report.pdf'],
+        ]);
+        $events = $recorder->until(ShimEventRecorder::batchDone($opened));
+        self::assertSame(['batch.done'], array_map(static fn(ShimEvent $event): string => $event->type, $events), 'a dialog says nothing until it ends');
+
+        $answered = $shim->send([
+            ['op' => 'dialog.simulate', 'id' => 1, 'outcome' => 'chosen', 'paths' => ['/home/me/café notes.txt']],
+            ['op' => 'dialog.close', 'id' => 2],
+            ['op' => 'dialog.close', 'id' => 2],
+        ]);
+        $events = $recorder->until(ShimEventRecorder::batchDone($answered));
+        $results = array_values(array_filter($events, static fn(ShimEvent $event): bool => $event->type === 'dialog.result'));
+
+        self::assertCount(2, $results);
+        self::assertEquals(['type' => 'dialog.result', 'dialog' => 1, 'outcome' => 'chosen', 'paths' => ['/home/me/café notes.txt']], $results[0]->fields);
+        self::assertEquals(['type' => 'dialog.result', 'dialog' => 2, 'outcome' => 'cancelled', 'paths' => []], $results[1]->fields);
+        $errors = array_values(array_filter($events, static fn(ShimEvent $event): bool => $event->type === 'error'));
+        self::assertCount(1, $errors);
+        self::assertSame('unknown_dialog', $errors[0]->fields['code'], 'a dialog reports once: closing it again is refused');
+    }
+
     public function testABadConfigurationIsAStartErrorWithTheShimsReason(): void
     {
         $this->assertStartFails(['backend' => 'window', 'refresh_hz' => 30], 'applies only to the headless backend');

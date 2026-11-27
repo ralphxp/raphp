@@ -19,6 +19,11 @@ pub(crate) struct Diagnostics {
     commands_applied: AtomicU64,
     commands_failed: AtomicU64,
     widgets: AtomicUsize,
+    /// The dialogs opened, by the parent the portal was told (P3.12b): a Wayland export, an X11 window, or none
+    /// (no window named, or the export failed). Lets a test see that the parent really was attached.
+    parent_wayland: AtomicU64,
+    parent_x11: AtomicU64,
+    parent_none: AtomicU64,
     windows: Mutex<BTreeMap<u64, WindowCounters>>,
 }
 
@@ -31,6 +36,18 @@ impl Diagnostics {
 
     pub fn set_widgets(&self, count: usize) {
         self.widgets.store(count, Ordering::SeqCst);
+    }
+
+    /// Called by the window backend when it opens a dialog, with the parent text it gave the portal.
+    pub fn dialog_opened(&self, parent: &str) {
+        let counter = if parent.starts_with("wayland:") {
+            &self.parent_wayland
+        } else if parent.starts_with("x11:") {
+            &self.parent_x11
+        } else {
+            &self.parent_none
+        };
+        counter.fetch_add(1, Ordering::SeqCst);
     }
 
     pub fn window_created(&self, id: u64) {
@@ -69,12 +86,15 @@ impl Diagnostics {
             .collect();
 
         format!(
-            "{{\"batches\":{},\"commands_applied\":{},\"commands_failed\":{},\"widgets\":{},\"windows\":{{{}}}}}",
+            "{{\"batches\":{},\"commands_applied\":{},\"commands_failed\":{},\"widgets\":{},\"windows\":{{{}}},\"dialog_parents\":{{\"wayland\":{},\"x11\":{},\"none\":{}}}}}",
             self.batches.load(Ordering::SeqCst),
             self.commands_applied.load(Ordering::SeqCst),
             self.commands_failed.load(Ordering::SeqCst),
             self.widgets.load(Ordering::SeqCst),
-            windows.join(",")
+            windows.join(","),
+            self.parent_wayland.load(Ordering::SeqCst),
+            self.parent_x11.load(Ordering::SeqCst),
+            self.parent_none.load(Ordering::SeqCst)
         )
     }
 

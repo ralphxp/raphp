@@ -25,7 +25,7 @@ The UI thread applies batches **in the order they were sent**, and the commands 
 
 An object with `"op"` and the fields the operation takes. **A field the operation does not know is an error** (`unknown_field`), not ignored, so a misspelling is found at once.
 
-**Ids** are integers from 1 to 2^53-1, chosen by PHP, in two separate series (windows, widgets). **They only go up and are never reused**: a new window or widget id must be higher than every id of that kind created before, even one that was destroyed. This is what makes a stale event harmless (see the ordering contract): an id in an event never means a different widget than when the event was made. A PHP counter does it.
+**Ids** are integers from 1 to 2^53-1, chosen by PHP, in separate series (windows, widgets, and since P3.12b dialogs). **They only go up and are never reused**: a new window or widget id must be higher than every id of that kind created before, even one that was destroyed. This is what makes a stale event harmless (see the ordering contract): an id in an event never means a different widget than when the event was made. A PHP counter does it.
 
 | Operation | Fields | What it does |
 |---|---|---|
@@ -41,6 +41,8 @@ An object with `"op"` and the fields the operation takes. **A field the operatio
 | `widget.destroy` | `id` | Destroys the widget and **everything below it**, and detaches it from its parent and its window. |
 | `widget.focus` | `id` (an id, or `null`), `window`? | Gives the focus to a widget, or (null with a window) takes it away there (P3.9, `input.md`). |
 | `input.simulate` | `window`, `event` | Hands a window an input event as if the user had made it, on either backend (P3.9, `input.md`). Handled after the batch's commands. |
+| `dialog.open` | `id`, `kind`, `window`?, `title`?, `multiple`?, `filters`?, `folder`?, `name`? | Opens a file dialog (P3.12b, `dialogs.md`). Dialog ids are a third series, which only goes up. Answered later by one `dialog.result`. |
+| `dialog.close`, `dialog.simulate` | `id` (and the answer) | End an open dialog now, with `cancelled` or the answer given (`dialogs.md`). |
 | `app.quit` | none | Ends the UI loop. The commands after it in the batch are not applied. |
 
 For `append` and `insert` the child must exist, have no parent and not be a window's root; the parent must be a container; the child must not be the parent or one of its ancestors (`cycle`); a scroll view takes one child; and the tree may not become deeper than 64 levels counting the child's own subtree (`limit`).
@@ -91,6 +93,7 @@ Everything comes back through the event queue (`shim-abi.md`), as discrete event
 | `limit` | Too many widgets (100,000), windows (64), nesting (64), or children of a scroll view (1), or (headless) pictures over the memory budget. |
 | `backend` | The window system could not do it (the window backend could not make a window). |
 | `stale_text` | A text set built on an old revision (see below). |
+| `unknown_dialog` | No open dialog has that id: never opened, or it has already reported its result (P3.12b, `dialogs.md`). |
 
 **`batch.done`**: one at the end of every **object-form** batch.
 
@@ -102,7 +105,7 @@ It marks the moment the batch's commands took effect (see the contract).
 
 **`app.quit`**: `{"type": "app.quit"}`, when the command was applied. The UI loop then ends in order (this is not a failure), and later `raphp_send` calls return `CLOSED`. Events can still be read.
 
-**Input events** (P3.9; `pointer.move`, `pointer.leave`, `pointer.down`, `pointer.up`, `click`, `scroll`, `key.down`, `key.up`, `focus.changed`) are listed in `input.md`, and the text events (`text.changed`, `text.submitted`) in `text-input.md`.
+**Input events** (P3.9; `pointer.move`, `pointer.leave`, `pointer.down`, `pointer.up`, `click`, `scroll`, `key.down`, `key.up`, `focus.changed`) are listed in `input.md`, the text events (`text.changed`, `text.submitted`) in `text-input.md`, and the dialog event (`dialog.result`) in `dialogs.md`.
 
 **Window events** (window backend only, P3.6; details in `shim-abi.md`): `{"type":"window.close_requested","window":1}` (the user asked to close: nothing is closed until PHP sends `window.destroy`), `{"type":"window.focus","window":1,"focused":true}`, `{"type":"window.resized","window":1,"width":480.0,"height":320.0,"scale":1.0}` (logical pixels; continuous, so only the latest is kept) and `{"type":"window.scale","window":1,"scale":2.0}`. After `window.destroy` no event about that window is queued (rule 4 below).
 
@@ -123,10 +126,11 @@ The events PHP reads and the commands PHP sends race: the user clicks while PHP 
 
 ```json
 {"batches": 3, "commands_applied": 41, "commands_failed": 2, "widgets": 12,
- "windows": {"1": {"redraws_requested": 0, "frames_drawn": 0}}}
+ "windows": {"1": {"redraws_requested": 0, "frames_drawn": 0}},
+ "dialog_parents": {"wayland": 0, "x11": 0, "none": 0}}
 ```
 
-`redraws_requested` counts the batches that left the window needing a frame, and `frames_drawn` the frames drawn (see "Frame pacing" in `shim-abi.md`); P3.6 and P3.10 use them to test that an idle window draws nothing (F8). `redraws_requested` is exact once a batch's `batch.done` has been read; `frames_drawn` needs the headless barrier first.
+`redraws_requested` counts the batches that left the window needing a frame, and `frames_drawn` the frames drawn (see "Frame pacing" in `shim-abi.md`); P3.6 and P3.10 use them to test that an idle window draws nothing (F8). `dialog_parents` counts the dialogs the window backend opened by the parent it gave the portal (`dialogs.md`). `redraws_requested` is exact once a batch's `batch.done` has been read; `frames_drawn` needs the headless barrier first.
 
 ## Limits (all my numbers, unmeasured)
 

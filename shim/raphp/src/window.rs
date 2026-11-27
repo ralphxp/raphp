@@ -25,20 +25,25 @@ use winit::event::{ElementState, Ime, MouseButton, MouseScrollDelta, WindowEvent
 use winit::event_loop::{ActiveEventLoop, EventLoop, EventLoopProxy, OwnedDisplayHandle};
 use winit::keyboard::{Key, PhysicalKey};
 use winit::platform::wayland::EventLoopBuilderExtWayland;
-use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
+use winit::raw_window_handle::{
+    HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle,
+};
 use winit::window::{Window, WindowId};
 
 use crate::backend::{Backend, BackendError};
 use crate::clipboard::{MemoryClipboard, WaylandClipboard};
 use crate::clock::{Clock, SystemClock};
 use crate::diagnostics::Diagnostics;
+use crate::dialog::{DialogOutcome, DialogRequest, DialogTable, result_event};
 use crate::draw::render;
 use crate::events::{ContinuousKind, Event, EventQueue};
 use crate::input::{Button, InputEvent, Interaction, KeyPress, Modifiers, WHEEL_LINE};
 use crate::model::Model;
+use crate::portal::{self, PortalJob};
 use crate::shim::{Msg, QueueSink};
 use crate::text::TextRenderer;
-use crate::ui_thread::StopSignal;
+use crate::ui_thread::{StopSignal, panic_message};
+use crate::wayland_export::{Exported, WaylandExporter};
 
 // ---------------------------------------------------------------- the events
 
@@ -66,6 +71,108 @@ pub(crate) fn resized_event(window: u64, width: f64, height: f64, scale: f64) ->
     )
 }
 
+// ---------------------------------------------------------------- the dialogs
+
+/// The file dialogs of the window backend (P3.12b): each asks the FileChooser portal on a thread of its own, and
+/// reports its one result from there unless PHP ended it first (`docs/protocol/dialogs.md`).
+struct PortalDialogs {
+    /// Each open dialog with the sender that keeps its thread waiting: dropping the sender stops the thread, which
+    /// then closes the portal request.
+    table: Arc<DialogTable<async_channel::Sender<()>>>,
+    events: Arc<EventQueue>,
+    diagnostics: Arc<Diagnostics>,
+    /// The session bus, read from the environment once, on the UI thread when the loop starts.
+    address: Result<String, String>,
+    /// Made when the first dialog over a Wayland window is opened; `Err` if the compositor cannot export.
+    exporter: Option<Result<WaylandExporter, String>>,
+    /// The exported parent of each open dialog over a Wayland window, with that window's id.
+    exports: HashMap<u64, (u64, Exported)>,
+}
+
+impl PortalDialogs {
+    fn new(events: Arc<EventQueue>, diagnostics: Arc<Diagnostics>) -> Self {
+        let bus = std::env::var("DBUS_SESSION_BUS_ADDRESS").ok();
+        let runtime = std::env::var("XDG_RUNTIME_DIR").ok();
+
+        Self {
+            table: Arc::new(DialogTable::default()),
+            events,
+            diagnostics,
+            address: portal::session_address(bus.as_deref(), runtime.as_deref()),
+            exporter: None,
+            exports: HashMap::new(),
+        }
+    }
+
+    /// Drops the exports of dialogs that have ended (their threads cannot touch the Wayland objects, so they are
+    /// let go here, the next time the UI thread does something with dialogs or windows).
+    fn sweep(&mut self) {
+        let table = &self.table;
+        self.exports.retain(|dialog, _| table.is_open(*dialog));
+    }
+
+    /// Ends every dialog without a result (the UI is ending), and lets go of every Wayland object while the
+    /// connection is still open.
+    fn end_all(&mut self) {
+        drop(self.table.finish_all()); // dropping the senders stops the threads, which close their dialogs
+        self.exports.clear();
+        self.exporter = None;
+    }
+
+    fn open(
+        &mut self,
+        id: u64,
+        parent: String,
+        request: DialogRequest,
+    ) -> Result<(), BackendError> {
+        let (sender, receiver) = async_channel::bounded::<()>(1);
+        self.table.insert(id, sender).map_err(BackendError::Limit)?;
+        self.diagnostics.dialog_opened(&parent);
+
+        let table = self.table.clone();
+        let events = self.events.clone();
+        let job = self.address.clone().map(|address| PortalJob {
+            id,
+            address,
+            parent,
+            request,
+            stop: receiver,
+        });
+        let spawned = std::thread::Builder::new()
+            .name(format!("raphp-dialog-{id}"))
+            .spawn(move || {
+                let outcome = match &job {
+                    Err(reason) => Some(DialogOutcome::Failed(reason.clone())),
+                    Ok(job) => {
+                        std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| portal::run(job)))
+                            .unwrap_or_else(|payload| {
+                                Some(DialogOutcome::Failed(format!(
+                                    "the dialog's thread panicked: {}",
+                                    panic_message(&*payload)
+                                )))
+                            })
+                    }
+                };
+
+                // `None`: PHP or the end of the UI stopped it, and whoever did reports (or nobody does).
+                if let Some(outcome) = outcome
+                    && table.finish(id).is_some()
+                {
+                    let _ = events.push_or_report(result_event(id, &outcome), "dialog.result");
+                }
+            });
+
+        if let Err(error) = spawned {
+            self.table.finish(id);
+            return Err(BackendError::Failed(format!(
+                "the dialog's thread could not be started: {error}"
+            )));
+        }
+
+        Ok(())
+    }
+}
+
 // ---------------------------------------------------------------- the windows
 
 struct Open {
@@ -84,17 +191,57 @@ struct Windows {
     resized_at_once: Vec<u64>,
     /// The system's fonts, got when the first frame is drawn (a scan was started when the loop did).
     text: Option<Arc<TextRenderer>>,
+    dialogs: PortalDialogs,
 }
 
 impl Windows {
-    fn new() -> Self {
+    fn new(events: Arc<EventQueue>, diagnostics: Arc<Diagnostics>) -> Self {
         Self {
+            dialogs: PortalDialogs::new(events, diagnostics),
             clock: SystemClock::new(),
             context: None,
             open: HashMap::new(),
             by_winit: HashMap::new(),
             resized_at_once: Vec::new(),
             text: None,
+        }
+    }
+
+    /// What the portal is told about a dialog's parent window: `x11:<hex id>`, `wayland:<exported handle>`, or
+    /// nothing (no parent: the dialog still opens, on its own).
+    fn parent_of(&mut self, window: u64, dialog: u64, event_loop: &ActiveEventLoop) -> String {
+        let Some(open) = self.open.get(&window) else {
+            return String::new();
+        };
+        match open.window.window_handle().map(|handle| handle.as_raw()) {
+            Ok(RawWindowHandle::Xlib(handle)) => format!("x11:{:x}", handle.window),
+            Ok(RawWindowHandle::Xcb(handle)) => format!("x11:{:x}", handle.window.get()),
+            Ok(RawWindowHandle::Wayland(handle)) => {
+                let exporter = self.dialogs.exporter.get_or_insert_with(|| {
+                    match event_loop.display_handle().map(|display| display.as_raw()) {
+                        // SAFETY: the loop's own connection, open until `run_app` returns; the exporter and its
+                        // exports are dropped in `exiting`, before that.
+                        Ok(RawDisplayHandle::Wayland(display)) => unsafe {
+                            WaylandExporter::new(display.display.as_ptr())
+                        },
+                        _ => Err("no Wayland display".to_owned()),
+                    }
+                });
+                let Ok(exporter) = exporter else {
+                    return String::new();
+                };
+                // SAFETY: the window is open, and its export is dropped before it is (`destroy_window`) and before
+                // the connection closes (`exiting`).
+                match unsafe { exporter.export(handle.surface.as_ptr()) } {
+                    Ok(exported) => {
+                        let text = format!("wayland:{}", exported.handle);
+                        self.dialogs.exports.insert(dialog, (window, exported));
+                        text
+                    }
+                    Err(_) => String::new(),
+                }
+            }
+            _ => String::new(),
         }
     }
 
@@ -200,6 +347,12 @@ impl Backend for Ops<'_> {
     }
 
     fn destroy_window(&mut self, id: u64) {
+        // The exports of the window's dialogs go first, while its surface is still there. The dialogs stay open,
+        // no longer attached to anything.
+        self.windows
+            .dialogs
+            .exports
+            .retain(|_, (window, _)| *window != id);
         if let Some(open) = self.windows.open.remove(&id) {
             self.windows.by_winit.remove(&open.window.id());
         }
@@ -217,6 +370,41 @@ impl Backend for Ops<'_> {
 
     fn advance_clock(&mut self, _millis: u64) -> bool {
         false // a real window system has a real clock
+    }
+
+    fn open_dialog(
+        &mut self,
+        id: u64,
+        parent: Option<u64>,
+        request: DialogRequest,
+    ) -> Result<(), BackendError> {
+        self.windows.dialogs.sweep();
+        if self.windows.dialogs.table.len() >= crate::dialog::MAX_OPEN_DIALOGS {
+            // Checked before the parent is exported, so that a refused dialog costs nothing.
+            return Err(BackendError::Limit(format!(
+                "at most {} dialogs open at once",
+                crate::dialog::MAX_OPEN_DIALOGS
+            )));
+        }
+        let parent = parent.map_or_else(String::new, |window| {
+            self.windows.parent_of(window, id, self.event_loop)
+        });
+
+        self.windows
+            .dialogs
+            .open(id, parent, request)
+            .inspect_err(|_| {
+                self.windows.dialogs.exports.remove(&id);
+            })
+    }
+
+    fn finish_dialog(&mut self, id: u64, _outcome: &DialogOutcome) -> bool {
+        // Dropping the sender wakes the dialog's thread, which closes the portal request (the dialog goes away)
+        // and reports nothing: the model reports `outcome`.
+        let ended = self.windows.dialogs.table.finish(id).is_some();
+        self.windows.dialogs.exports.remove(&id);
+
+        ended
     }
 }
 
@@ -332,6 +520,8 @@ impl ApplicationHandler<Msg> for App {
     }
 
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        // The dialogs end with the UI, without results; their Wayland objects go while the connection is there.
+        self.windows.dialogs.end_all();
         // Drop the Wayland clipboard while its connection is still there.
         self.interaction
             .set_clipboard(Box::new(MemoryClipboard::default()));
@@ -597,12 +787,13 @@ pub(crate) fn run(
     });
     let _ = ready.send(Ok(proxy));
 
+    let (windows_events, windows_diagnostics) = (events.clone(), diagnostics.clone());
     let mut app = App {
         model,
         events,
         diagnostics,
         stop,
-        windows: Windows::new(),
+        windows: Windows::new(windows_events, windows_diagnostics),
         interaction: Interaction::new(),
         held: Modifiers::default(),
         ime_on: std::collections::HashSet::new(),

@@ -5,6 +5,9 @@
 //! gives the batch an id, which the shim repeats in every error it reports and in the `batch.done` event, so
 //! PHP can tie them to the batch (R15). The checks are strict: an unknown field is an error, not ignored.
 
+use crate::dialog::{
+    DialogOutcome, DialogRequest, MAX_PATH, MAX_TITLE, parse_outcome, parse_request,
+};
 use crate::input::{InputEvent, parse_input};
 use serde_json::{Map, Value};
 
@@ -48,6 +51,8 @@ pub(crate) enum ErrorCode {
     /// The window system could not do what was asked (no display, a window it refused).
     Backend,
     StaleText,
+    /// No open dialog has that id (never opened, or it has already reported its result).
+    UnknownDialog,
 }
 
 impl ErrorCode {
@@ -73,6 +78,7 @@ impl ErrorCode {
             Self::Limit => "limit",
             Self::Backend => "backend",
             Self::StaleText => "stale_text",
+            Self::UnknownDialog => "unknown_dialog",
         }
     }
 }
@@ -237,6 +243,21 @@ pub(crate) enum Command {
         window: u64,
         event: InputEvent,
     },
+    /// Opens a file dialog (`docs/protocol/dialogs.md`), over a window when one is named.
+    DialogOpen {
+        id: u64,
+        window: Option<u64>,
+        request: DialogRequest,
+    },
+    /// Ends an open dialog: it reports `cancelled`.
+    DialogClose {
+        id: u64,
+    },
+    /// Ends an open dialog with the answer given, as if the user had made it.
+    DialogSimulate {
+        id: u64,
+        outcome: DialogOutcome,
+    },
     AppQuit,
     /// Exists only in test builds: panics inside the model, to prove that a bug there is contained.
     #[cfg(any(test, feature = "test-hooks"))]
@@ -397,6 +418,25 @@ impl<'a> Fields<'a> {
             Some(_) => Err(CommandError::new(
                 ErrorCode::BadField,
                 format!("\"{name}\" must be an object"),
+            )),
+        }
+    }
+
+    /// An id that may be absent or null.
+    fn optional_id(&mut self, name: &'static str) -> Result<Option<u64>> {
+        match self.raw(name) {
+            None | Some(Value::Null) => Ok(None),
+            Some(value) => id_value(name, value).map(Some),
+        }
+    }
+
+    fn optional_bool(&mut self, name: &'static str) -> Result<Option<bool>> {
+        match self.raw(name) {
+            None => Ok(None),
+            Some(Value::Bool(flag)) => Ok(Some(*flag)),
+            Some(_) => Err(CommandError::new(
+                ErrorCode::BadField,
+                format!("\"{name}\" must be true or false"),
             )),
         }
     }
@@ -563,6 +603,55 @@ pub(crate) fn parse_command(value: &Value) -> Result<Command> {
                 event: parse_input(event).map_err(|reason| {
                     CommandError::new(ErrorCode::BadField, reason).about(window)
                 })?,
+            }
+        }
+        "dialog.open" => {
+            let id = fields.id("id")?;
+            let window = fields
+                .optional_id("window")
+                .map_err(|error| error.about(id))?;
+            let kind = fields
+                .required_string("kind", 64)
+                .map_err(|error| error.about(id))?;
+            let title = fields
+                .string("title", MAX_TITLE)
+                .map_err(|error| error.about(id))?;
+            let multiple = fields
+                .optional_bool("multiple")
+                .map_err(|error| error.about(id))?;
+            let filters = fields.raw("filters");
+            let folder = fields
+                .string("folder", MAX_PATH)
+                .map_err(|error| error.about(id))?;
+            let name = fields
+                .string("name", MAX_PATH)
+                .map_err(|error| error.about(id))?;
+            let request = parse_request(&kind, title, multiple, filters, folder, name)
+                .map_err(|reason| CommandError::new(ErrorCode::BadField, reason).about(id))?;
+
+            Command::DialogOpen {
+                id,
+                window,
+                request,
+            }
+        }
+        "dialog.close" => Command::DialogClose {
+            id: fields.id("id")?,
+        },
+        "dialog.simulate" => {
+            let id = fields.id("id")?;
+            let outcome = fields
+                .required_string("outcome", 64)
+                .map_err(|error| error.about(id))?;
+            let paths = fields.raw("paths");
+            let message = fields
+                .string("message", MAX_TITLE)
+                .map_err(|error| error.about(id))?;
+
+            Command::DialogSimulate {
+                id,
+                outcome: parse_outcome(&outcome, paths, message)
+                    .map_err(|reason| CommandError::new(ErrorCode::BadField, reason).about(id))?,
             }
         }
         "app.quit" => Command::AppQuit,

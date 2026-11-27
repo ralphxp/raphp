@@ -9,6 +9,7 @@ use serde_json::{Map, Value, json};
 
 use crate::backend::{Backend, BackendError};
 use crate::diagnostics::Diagnostics;
+use crate::dialog::{DialogOutcome, DialogRequest, result_event};
 use crate::events::Event;
 use crate::input::InputEvent;
 use crate::protocol::{
@@ -280,6 +281,7 @@ pub(crate) struct Model {
     windows: BTreeMap<u64, Window>,
     last_widget_id: u64,
     last_window_id: u64,
+    last_dialog_id: u64,
     /// Windows changed since the last batch ended (see [`Outcome::dirty`]).
     dirty: BTreeSet<u64>,
     /// Asked of the interaction state by the commands of the batch being applied.
@@ -297,6 +299,7 @@ impl Model {
             windows: BTreeMap::new(),
             last_widget_id: 0,
             last_window_id: 0,
+            last_dialog_id: 0,
             dirty: BTreeSet::new(),
             requests: Vec::new(),
             revision: 0,
@@ -457,6 +460,17 @@ impl Model {
 
                 Ok(())
             }
+            Command::DialogOpen {
+                id,
+                window,
+                request,
+            } => self.dialog_open(id, window, request, backend),
+            Command::DialogClose { id } => {
+                self.dialog_finish(id, &DialogOutcome::Cancelled, sink, backend)
+            }
+            Command::DialogSimulate { id, outcome } => {
+                self.dialog_finish(id, &outcome, sink, backend)
+            }
             #[cfg(any(test, feature = "test-hooks"))]
             Command::TestPanic => panic!("the model panicked on purpose"),
             Command::AppQuit => {
@@ -525,6 +539,61 @@ impl Model {
         }
 
         self.requests.push(Request::Focus { widget: id, window });
+
+        Ok(())
+    }
+
+    // ------------------------------------------------------------ dialogs
+
+    /// Dialog ids are a series of their own, and like the others only go up: an answer about a dialog can never
+    /// be mistaken for one about a later dialog.
+    fn dialog_open(
+        &mut self,
+        id: u64,
+        window: Option<u64>,
+        request: DialogRequest,
+        backend: &mut dyn Backend,
+    ) -> Result<()> {
+        if id <= self.last_dialog_id {
+            return Err(CommandError::new(
+                ErrorCode::IdReused,
+                format!(
+                    "dialog ids only go up and are never reused: {id} is not above {}",
+                    self.last_dialog_id
+                ),
+            )
+            .about(id));
+        }
+        if let Some(window) = window {
+            self.window_mut(window)?;
+        }
+
+        backend
+            .open_dialog(id, window, request)
+            .map_err(|error| backend_error(error, id))?;
+        self.last_dialog_id = id;
+
+        Ok(())
+    }
+
+    /// Ends an open dialog with this outcome, and reports it: its one `dialog.result`.
+    fn dialog_finish(
+        &mut self,
+        id: u64,
+        outcome: &DialogOutcome,
+        sink: &mut dyn EventSink,
+        backend: &mut dyn Backend,
+    ) -> Result<()> {
+        if !backend.finish_dialog(id, outcome) {
+            return Err(CommandError::new(
+                ErrorCode::UnknownDialog,
+                format!(
+                    "no dialog {id} is open (never opened, or it has already reported its result)"
+                ),
+            )
+            .about(id));
+        }
+        sink.emit(result_event(id, outcome));
 
         Ok(())
     }

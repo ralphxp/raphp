@@ -80,6 +80,22 @@ The text field of the window ("Ada Lovelace") can now be edited. The script prin
 | T7 | Press Tab until the field is focused | all its text is selected |
 | T8 | **Input method:** switch to an input method (IBus on GNOME: for example Japanese or Chinese, or a Compose or dead-key sequence such as the dead acute then `e`) and type | what you are composing appears at the caret **underlined**, the candidate list appears **next to the caret**, and committing puts the text in the field with a `text.changed`. **Tell me the input method, what you typed, and anything wrong (candidate list in the wrong place, nothing appearing, a crash)** |
 
+## File dialogs (step P3.12b)
+
+The desktop's own file chooser, through the portal. The window's heading shows each answer (`chosen: <paths>`, `cancelled`, `failed`), and each prints a `dialog.result` line. `make window-test` already showed, with nobody at the keyboard, that a dialog opens over its window on Wayland and on X11, stays open, and closes when PHP asks; what follows needs your eyes and hands.
+
+| # | Do this | Expect |
+|---|---|---|
+| D1 | Click **Open...** | GNOME's file chooser opens **attached to the window** (centred over it, the window dimmed or behind it, moving with it if you drag the window), titled "Raphp: open files", with a filter list "Text files" and "Everything". **Say whether it is attached** |
+| D2 | While it is open, click on the Raphp window | the window does not take input (the dialog is modal), but it is not frozen: it still redraws if you resize it |
+| D3 | Choose **two** files (Ctrl+click) and press Open | one `dialog.result` with `outcome: chosen` and both paths; the heading shows them |
+| D4 | Click **Open...** again and press **Cancel** (then once more and press **Escape**) | `outcome: cancelled`, `paths: []`, each time |
+| D5 | Click **Save** and choose **Save as...** | a save dialog with the name `notes.txt` filled in. Type a name of a file that **exists** and press Save: GNOME asks whether to replace it. Answer Replace | `outcome: chosen` with that one path (nothing is written: the example only shows the path) |
+| D6 | Click **Folder...**, pick a folder | `outcome: chosen` with the folder's path |
+| D7 | Click **Open...** and, with the dialog open, close the **Raphp window** with its close button | the window closes and the script ends; the dialog closes with it (or at most a moment later). **Say if the dialog stays on screen** |
+
+A file name with spaces or non-ASCII letters (D3) is worth one try: the path must arrive exactly as it is on disk.
+
 ## What to send back
 
 - The ticked table (a line each is enough).

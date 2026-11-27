@@ -401,6 +401,16 @@ fn counters(shim: *const RaphpShim, window: u64) -> (u64, u64) {
     )
 }
 
+/// How many dialogs were opened with a Wayland parent, an X11 parent, or none.
+fn dialog_parents(shim: *const RaphpShim) -> Value {
+    let length = unsafe { raphp_diagnostics(shim, ptr::null_mut(), 0) };
+    let mut buffer = vec![0u8; length];
+    unsafe { raphp_diagnostics(shim, buffer.as_mut_ptr().cast::<c_char>(), length) };
+    let json: Value = serde_json::from_slice(&buffer).unwrap();
+
+    json["dialog_parents"].clone()
+}
+
 fn frames_reach(shim: *const RaphpShim, window: u64, at_least: u64, seconds: u64) -> bool {
     let deadline = Instant::now() + Duration::from_secs(seconds);
     while Instant::now() < deadline {
@@ -546,5 +556,83 @@ fn the_window_system_reports_a_resize_in_logical_pixels() {
         found,
         "the window system never reported the new size: {seen:?}"
     );
+    assert_eq!(unsafe { raphp_shutdown(shim) }, RaphpStatus::Ok);
+}
+
+/// A real portal dialog over a real window (P3.12b): it opens and stays open (no answer by itself), PHP's
+/// `dialog.close` ends it with `cancelled`, a dialog whose window is destroyed first is still closed cleanly, and a
+/// dialog still open when the shim shuts down does not stop the shutdown. Nobody needs to touch the dialogs.
+#[test]
+#[ignore = "opens a real window and real file dialogs on your session: run `make window-test`"]
+fn a_real_portal_dialog_opens_over_its_window_and_closes_when_asked() {
+    let shim = start();
+    open_window(shim);
+    assert!(frames_reach(shim, 1, 1, 10));
+
+    send(
+        shim,
+        2,
+        &json!([{"op": "dialog.open", "id": 1, "window": 1, "kind": "open_file", "title": "Raphp window test: closes by itself"}]),
+    );
+    // The portal needs a moment to show its dialog; an answer within it would be a failure (no portal, no bus).
+    let (answered, seen) = wait_for(shim, 3, |event| event["type"] == "dialog.result");
+    let parents = dialog_parents(shim);
+    println!(
+        "DIALOG OPEN: answered by itself within 3 s: {answered}; parents {parents}; events {seen:?}"
+    );
+    assert!(!answered, "the dialog ended by itself: {seen:?}");
+    assert_eq!(
+        parents["none"], 0,
+        "the dialog was opened without its parent window: {parents}"
+    );
+
+    send(shim, 3, &json!([{"op": "dialog.close", "id": 1}]));
+    let (done, seen) = wait_for(shim, 5, |event| {
+        event["type"] == "batch.done" && event["batch"] == 3
+    });
+    assert!(done);
+    let results: Vec<&Value> = seen
+        .iter()
+        .filter(|event| event["type"] == "dialog.result")
+        .collect();
+    assert_eq!(
+        results,
+        vec![&json!({"type": "dialog.result", "dialog": 1, "outcome": "cancelled", "paths": []})]
+    );
+
+    // A dialog whose window goes first: its export is withdrawn, it stays open, and closing it still works.
+    send(
+        shim,
+        4,
+        &json!([
+            {"op": "dialog.open", "id": 2, "window": 1, "kind": "save_file", "title": "Raphp window test: window goes first", "name": "x.txt"},
+        ]),
+    );
+    std::thread::sleep(Duration::from_secs(2));
+    send(
+        shim,
+        5,
+        &json!([{"op": "window.destroy", "id": 1}, {"op": "dialog.close", "id": 2}]),
+    );
+    let (done, seen) = wait_for(shim, 5, |event| {
+        event["type"] == "batch.done" && event["batch"] == 5
+    });
+    assert!(done);
+    println!("DIALOG AFTER ITS WINDOW: {seen:?}");
+    assert!(seen.iter().any(|event| event["type"] == "dialog.result"
+        && event["dialog"] == 2
+        && event["outcome"] == "cancelled"));
+    assert!(
+        !seen.iter().any(|event| event["type"] == "error"),
+        "{seen:?}"
+    );
+
+    // Left open at shutdown: closed with the UI, no result, and the shutdown is orderly.
+    send(
+        shim,
+        6,
+        &json!([{"op": "dialog.open", "id": 3, "kind": "open_folder", "title": "Raphp window test: open at shutdown"}]),
+    );
+    std::thread::sleep(Duration::from_secs(2));
     assert_eq!(unsafe { raphp_shutdown(shim) }, RaphpStatus::Ok);
 }

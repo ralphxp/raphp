@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use crate::clock::{Clock, ManualClock};
 use crate::config::Config;
+use crate::dialog::{DialogOutcome, DialogRequest, DialogTable};
 use crate::draw::render;
 use crate::input::Interaction;
 use crate::model::Model;
@@ -56,6 +57,28 @@ pub(crate) trait Backend {
 
     /// Moves a manual clock forward; false when the clock is the real one.
     fn advance_clock(&mut self, millis: u64) -> bool;
+
+    /// Opens a file dialog, over the window `parent` when there is one (the model has checked it exists). The
+    /// dialog's one `dialog.result` event comes later: from [`Self::finish_dialog`], or from the backend itself
+    /// when the dialog ends on its own. An `Err` refuses the command (too many open: `Limit`).
+    fn open_dialog(
+        &mut self,
+        id: u64,
+        parent: Option<u64>,
+        request: DialogRequest,
+    ) -> Result<(), BackendError> {
+        let _ = (id, parent, request);
+        Err(BackendError::Failed(
+            "this backend has no dialogs".to_owned(),
+        ))
+    }
+
+    /// Ends an open dialog now; the caller reports `outcome` as its result. False if no dialog with that id is
+    /// open (never opened, or it has already reported).
+    fn finish_dialog(&mut self, id: u64, outcome: &DialogOutcome) -> bool {
+        let _ = (id, outcome);
+        false
+    }
 }
 
 /// The pictures of the headless windows, shared with `raphp_headless_frame` so that PHP can read them.
@@ -84,6 +107,9 @@ impl HeadlessShared {
 
 pub(crate) struct HeadlessBackend {
     clock: Arc<ManualClock>,
+    /// The open dialogs and what they asked for. A headless dialog shows nothing and stays open until PHP ends it
+    /// (`dialog.simulate` or `dialog.close`).
+    dialogs: DialogTable<DialogRequest>,
     shared: Arc<HeadlessShared>,
     scale: f64,
     frame_interval: Duration,
@@ -96,6 +122,7 @@ impl HeadlessBackend {
     pub fn new(config: &Config, shared: Arc<HeadlessShared>) -> Self {
         Self {
             clock: Arc::new(ManualClock::default()),
+            dialogs: DialogTable::default(),
             shared,
             scale: config.scale,
             frame_interval: config.frame_interval,
@@ -200,5 +227,20 @@ impl Backend for HeadlessBackend {
         self.clock.advance(millis);
 
         true
+    }
+
+    fn open_dialog(
+        &mut self,
+        id: u64,
+        _parent: Option<u64>,
+        request: DialogRequest,
+    ) -> Result<(), BackendError> {
+        self.dialogs
+            .insert(id, request)
+            .map_err(BackendError::Limit)
+    }
+
+    fn finish_dialog(&mut self, id: u64, _outcome: &DialogOutcome) -> bool {
+        self.dialogs.finish(id).is_some()
     }
 }

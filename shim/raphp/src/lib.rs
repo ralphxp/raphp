@@ -13,6 +13,7 @@ mod clipboard;
 mod clock;
 mod config;
 mod diagnostics;
+mod dialog;
 mod draw;
 mod edit;
 #[allow(
@@ -28,12 +29,14 @@ mod input;
 )]
 mod layout;
 mod model;
+mod portal;
 mod protocol;
 mod shim;
 mod status;
 mod surface;
 mod text;
 mod ui_thread;
+mod wayland_export;
 mod window;
 
 pub use abi::{
@@ -50,6 +53,8 @@ mod backend_tests;
 mod canvas_tests;
 #[cfg(test)]
 mod contract_tests;
+#[cfg(test)]
+mod dialog_tests;
 #[cfg(test)]
 mod draw_tests;
 #[cfg(test)]

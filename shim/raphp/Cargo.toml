@@ -19,6 +19,16 @@ winit = "0.30"
 # The system clipboard on Wayland (P3.11b): arboard does not work on GNOME, which offers no data-control protocol (F7).
 smithay-clipboard = "0.7"
 softbuffer = "0.4"
+# File dialogs (P3.12b): our own client of the desktop's FileChooser portal over D-Bus. rfd was tried and refused: it
+# starts zenity when the portal fails, reports a failure as a cancel and parents a Wayland dialog unsafely (F64).
+zbus = { version = "5", default-features = false, features = ["async-io"] }
+# Already under zbus: the channel that ends a dialog early, and racing that against the portal's answer.
+async-channel = "2"
+futures-lite = "2"
+# The Wayland parent of a dialog: the window is exported through xdg-foreign on the UI thread, over winit's connection.
+wayland-client = "0.31"
+wayland-backend = { version = "0.3", features = ["client_system"] }
+wayland-protocols = { version = "0.32", features = ["client", "unstable"] }
 # Drawing (P3.8, D54): tiny-skia rasterizes on the CPU and cosmic-text shapes and draws text.
 tiny-skia = { version = "0.11", default-features = false, features = ["std", "simd"] }
 cosmic-text = "0.19"

@@ -108,7 +108,8 @@ $finish = static function (string $why) use ($shim, $seen, $counters, $record, $
 };
 
 $lastMoveShown = 0;
-$shim->listen(static function (ShimEvent $event) use ($seen, $record, $shim, $finish, &$lastEventAt, &$lastMoveShown): void {
+$nextDialog = 1;
+$shim->listen(static function (ShimEvent $event) use ($seen, $record, $shim, $finish, &$lastEventAt, &$lastMoveShown, &$nextDialog): void {
     $lastEventAt = hrtime(true);
     $seen->add($event->type);
     $fields = $event->fields;
@@ -135,6 +136,27 @@ $shim->listen(static function (ShimEvent $event) use ($seen, $record, $shim, $fi
         $shim->send([['op' => 'overlay.show', 'window' => 1, 'widget' => 40, 'anchor' => 5]]);
     }
 
+    // File dialogs (P3.12b): the Open... button and the Save as... item of the Save menu ask the desktop's file chooser,
+    // over this window. The answer comes back as one dialog.result event, shown in the window's heading.
+    $clicked = $event->type === 'click' ? ($event->fields['widget'] ?? null) : null;
+    if ($clicked === 45) {
+        $shim->send([['op' => 'dialog.open', 'id' => $nextDialog++, 'window' => 1, 'kind' => 'open_file', 'title' => 'Raphp: open files', 'multiple' => true,
+            'filters' => [['name' => 'Text files', 'patterns' => ['*.txt', '*.md']], ['name' => 'Everything', 'patterns' => ['*']]]]]);
+    }
+    if ($clicked === 42) {
+        $shim->send([['op' => 'dialog.open', 'id' => $nextDialog++, 'window' => 1, 'kind' => 'save_file', 'title' => 'Raphp: save as', 'name' => 'notes.txt']]);
+    }
+    if ($clicked === 46) {
+        $shim->send([['op' => 'dialog.open', 'id' => $nextDialog++, 'window' => 1, 'kind' => 'open_folder', 'title' => 'Raphp: pick a folder']]);
+    }
+    if ($event->type === 'dialog.result') {
+        $paths = $event->fields['paths'] ?? [];
+        $outcome = is_string($event->fields['outcome'] ?? null) ? $event->fields['outcome'] : '?';
+        $chosen = is_array($paths) ? array_filter($paths, is_string(...)) : [];
+        $text = $chosen !== [] ? "{$outcome}: " . implode(', ', $chosen) : $outcome;
+        $shim->send([['op' => 'widget.set', 'id' => 2, 'props' => ['text' => mb_strimwidth($text, 0, 120, '...')]]]);
+    }
+
     if ($event->type === 'window.close_requested') {
         $shim->send([['op' => 'window.destroy', 'id' => 1]]);
         $finish('you closed the window');
@@ -152,10 +174,14 @@ $shim->send([
     ['op' => 'widget.create', 'id' => 6, 'type' => 'checkbox', 'props' => ['label' => 'Subscribe', 'checked' => true]],
     ['op' => 'widget.create', 'id' => 7, 'type' => 'progress_bar', 'props' => ['value' => 0.6]],
     ['op' => 'widget.create', 'id' => 8, 'type' => 'button', 'props' => ['label' => 'Disabled', 'enabled' => false]],
+    ['op' => 'widget.create', 'id' => 45, 'type' => 'button', 'props' => ['label' => 'Open...']],
+    ['op' => 'widget.create', 'id' => 46, 'type' => 'button', 'props' => ['label' => 'Folder...']],
     ['op' => 'widget.append', 'parent' => 1, 'child' => 2],
     ['op' => 'widget.append', 'parent' => 1, 'child' => 3],
     ['op' => 'widget.append', 'parent' => 3, 'child' => 4],
     ['op' => 'widget.append', 'parent' => 3, 'child' => 5],
+    ['op' => 'widget.append', 'parent' => 3, 'child' => 45],
+    ['op' => 'widget.append', 'parent' => 3, 'child' => 46],
     ['op' => 'widget.append', 'parent' => 1, 'child' => 6],
     ['op' => 'widget.append', 'parent' => 1, 'child' => 7],
     ['op' => 'widget.append', 'parent' => 1, 'child' => 8],
