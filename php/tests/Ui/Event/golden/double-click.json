@@ -1,0 +1,10 @@
+[
+    "handler 1 started (click on widget 2)",
+    "handler 2 started (click on widget 2)",
+    "clicks from the shim: 2",
+    "running while the first is suspended: 2",
+    "handler 1 ended",
+    "handler 2 ended",
+    "running at the end: 0",
+    "batches unsettled: 0"
+]

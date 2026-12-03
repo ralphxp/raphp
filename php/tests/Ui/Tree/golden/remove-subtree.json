@@ -1,0 +1,113 @@
+[
+    [
+        {
+            "op": "widget.create",
+            "id": 1,
+            "type": "column",
+            "props": {
+                "gap": 0.0,
+                "padding": 0.0,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.create",
+            "id": 2,
+            "type": "label",
+            "props": {
+                "text": "keep",
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 1,
+            "child": 2
+        },
+        {
+            "op": "widget.create",
+            "id": 3,
+            "type": "row",
+            "props": {
+                "gap": 0.0,
+                "padding": 0.0,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.create",
+            "id": 4,
+            "type": "button",
+            "props": {
+                "label": "x",
+                "enabled": true,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 3,
+            "child": 4
+        },
+        {
+            "op": "widget.create",
+            "id": 5,
+            "type": "button",
+            "props": {
+                "label": "y",
+                "enabled": true,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 3,
+            "child": 5
+        },
+        {
+            "op": "widget.create",
+            "id": 6,
+            "type": "column",
+            "props": {
+                "gap": 0.0,
+                "padding": 0.0,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.create",
+            "id": 7,
+            "type": "label",
+            "props": {
+                "text": "deep",
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 6,
+            "child": 7
+        },
+        {
+            "op": "widget.append",
+            "parent": 3,
+            "child": 6
+        },
+        {
+            "op": "widget.append",
+            "parent": 1,
+            "child": 3
+        },
+        {
+            "op": "window.set_root",
+            "id": 1,
+            "widget": 1
+        }
+    ],
+    [
+        {
+            "op": "widget.destroy",
+            "id": 3
+        }
+    ]
+]

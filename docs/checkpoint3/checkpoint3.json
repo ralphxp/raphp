@@ -1,0 +1,55 @@
+{
+    "library": "\/mnt\/data\/Cod_dev\/niphy\/shim\/target\/release\/libraphp.so",
+    "session": "GNOME-Classic:GNOME wayland",
+    "pictures": [
+        "\/tmp\/claude-1000\/-mnt-data-Cod-dev-niphy\/278abc13-ce01-4951-b892-c27f4321814b\/scratchpad\/cp3\/checkpoint3-scale1.png (480 x 460)",
+        "\/tmp\/claude-1000\/-mnt-data-Cod-dev-niphy\/278abc13-ce01-4951-b892-c27f4321814b\/scratchpad\/cp3\/checkpoint3-scale2.png (960 x 920)"
+    ],
+    "window": {
+        "first_frame_ms": 1119.7,
+        "phases": {
+            "idle": {
+                "seconds": 5.005,
+                "redraws_requested": 0,
+                "frames_drawn": 1,
+                "frames_per_second": 0.2,
+                "draw_ms_mean": 21.27,
+                "cpu_ms": 21,
+                "cpu_percent_of_one_core": 0.4,
+                "ffi_calls": 0,
+                "ffi_calls_per_frame": 0
+            },
+            "animation_by_the_shim": {
+                "seconds": 5.005,
+                "redraws_requested": 244,
+                "frames_drawn": 244,
+                "frames_per_second": 48.7,
+                "draw_ms_mean": 20.44,
+                "cpu_ms": 4318,
+                "cpu_percent_of_one_core": 86.3,
+                "ffi_calls": 0,
+                "ffi_calls_per_frame": 0
+            },
+            "updates_from_php": {
+                "seconds": 5,
+                "redraws_requested": 287,
+                "frames_drawn": 246,
+                "frames_per_second": 49.2,
+                "draw_ms_mean": 18.37,
+                "cpu_ms": 4217,
+                "cpu_percent_of_one_core": 84.3,
+                "ffi_calls": 809,
+                "ffi_calls_per_frame": 3.29,
+                "batches_sent": 285,
+                "batch_latency_ms": {
+                    "batches": 286,
+                    "median": 4.44,
+                    "p95": 28.17,
+                    "max": 68.13
+                }
+            }
+        },
+        "longest_frame_ms": 74.4,
+        "frames_drawn_in_all": 675
+    }
+}

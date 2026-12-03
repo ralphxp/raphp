@@ -1,0 +1,68 @@
+{
+    "title": "Raphp",
+    "sections": [
+        {"title": "Getting Started", "pages": [
+            ["guide/installation.md", "Installation"],
+            ["guide/first-application.md", "Your First Application"],
+            ["guide/configuration.md", "Configuration"],
+            ["guide/structure.md", "Directory Structure"],
+            ["guide/deployment.md", "Deployment"]
+        ]},
+        {"title": "Architecture Concepts", "pages": [
+            ["guide/lifecycle.md", "Application Lifecycle"],
+            ["guide/event-loop.md", "The Event Loop"],
+            ["guide/container.md", "Service Container"],
+            ["guide/masters-and-workers.md", "Masters and Workers"]
+        ]},
+        {"title": "The Basics", "pages": [
+            ["guide/routing.md", "Routing"],
+            ["guide/handlers.md", "Handlers"],
+            ["guide/middleware.md", "Middleware"],
+            ["guide/requests.md", "Requests"],
+            ["guide/validation.md", "Validation"],
+            ["guide/responses.md", "Responses"],
+            ["guide/url-generation.md", "URL Generation"],
+            ["guide/cookies.md", "Cookies"],
+            ["guide/sessions.md", "Sessions"],
+            ["guide/csrf.md", "CSRF Protection"],
+            ["guide/authentication.md", "Authentication"],
+            ["guide/errors.md", "Error Handling"],
+            ["guide/logging.md", "Logging"],
+            ["guide/websockets.md", "WebSockets"],
+            ["guide/http-client.md", "HTTP Client"]
+        ]},
+        {"title": "Workers", "pages": [
+            ["guide/workers.md", "Defining Workers"],
+            ["guide/calling-workers.md", "Calling Workers"],
+            ["guide/worker-pools.md", "Pools, Restarts and Recycling"],
+            ["guide/large-payloads.md", "Limits and Large Payloads"]
+        ]},
+        {"title": "Desktop UI", "pages": [
+            ["guide/windows.md", "Windows and Screens"],
+            ["guide/widgets.md", "Widgets and Layout"],
+            ["guide/ui-events.md", "Handling Events"],
+            ["guide/text-input.md", "Text Input"],
+            ["guide/themes.md", "Themes"]
+        ]},
+        {"title": "Utilities", "pages": [
+            ["guide/filesystem.md", "Files and Paths"],
+            ["guide/processes.md", "Running Commands"],
+            ["guide/networking.md", "Sockets, DNS and TLS"],
+            ["guide/compression.md", "Compression"],
+            ["guide/crypto.md", "Cryptography"],
+            ["guide/urls.md", "URLs"],
+            ["guide/time.md", "Dates and Time"],
+            ["guide/background-tasks.md", "Background Tasks"]
+        ]},
+        {"title": "Testing", "pages": [
+            ["guide/testing.md", "Testing"]
+        ]},
+        {"title": "Reference", "pages": [
+            ["api/README.md", "API Reference"],
+            ["BLOCKING_CALLS.md", "Blocking Calls"]
+        ], "folders": ["api"]},
+        {"title": "Internals", "pages": [
+            ["FRAMEWORK.md", "Design"]
+        ], "folders": ["protocol"]}
+    ]
+}

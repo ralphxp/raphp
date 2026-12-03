@@ -1,0 +1,105 @@
+[
+    [
+        {
+            "op": "widget.create",
+            "id": 1,
+            "type": "scroll_view",
+            "props": {
+                "grow": 1.0
+            }
+        },
+        {
+            "op": "widget.create",
+            "id": 2,
+            "type": "column",
+            "props": {
+                "gap": 0.0,
+                "padding": 0.0,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.create",
+            "id": 3,
+            "type": "label",
+            "props": {
+                "text": "1",
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 2,
+            "child": 3
+        },
+        {
+            "op": "widget.append",
+            "parent": 1,
+            "child": 2
+        },
+        {
+            "op": "window.set_root",
+            "id": 1,
+            "widget": 1
+        }
+    ],
+    [
+        {
+            "op": "widget.destroy",
+            "id": 2
+        },
+        {
+            "op": "widget.create",
+            "id": 4,
+            "type": "column",
+            "props": {
+                "gap": 0.0,
+                "padding": 0.0,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.create",
+            "id": 5,
+            "type": "label",
+            "props": {
+                "text": "2",
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 4,
+            "child": 5
+        },
+        {
+            "op": "widget.insert",
+            "parent": 1,
+            "child": 4,
+            "index": 0
+        }
+    ],
+    [
+        {
+            "op": "widget.destroy",
+            "id": 4
+        }
+    ],
+    [
+        {
+            "op": "widget.create",
+            "id": 6,
+            "type": "label",
+            "props": {
+                "text": "empty",
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.insert",
+            "parent": 1,
+            "child": 6,
+            "index": 0
+        }
+    ]
+]

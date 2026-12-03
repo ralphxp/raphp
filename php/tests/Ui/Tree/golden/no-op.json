@@ -1,0 +1,66 @@
+[
+    [
+        {
+            "op": "widget.create",
+            "id": 1,
+            "type": "column",
+            "props": {
+                "gap": 0.0,
+                "padding": 0.0,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.create",
+            "id": 2,
+            "type": "label",
+            "props": {
+                "text": "a",
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 1,
+            "child": 2
+        },
+        {
+            "op": "widget.create",
+            "id": 3,
+            "type": "text_input",
+            "props": {
+                "text": "b",
+                "placeholder": "",
+                "enabled": true,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 1,
+            "child": 3
+        },
+        {
+            "op": "widget.create",
+            "id": 4,
+            "type": "progress_bar",
+            "props": {
+                "value": 0.5,
+                "indeterminate": false,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 1,
+            "child": 4
+        },
+        {
+            "op": "window.set_root",
+            "id": 1,
+            "widget": 1
+        }
+    ],
+    [],
+    []
+]

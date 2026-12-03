@@ -1,0 +1,1034 @@
+# `Raphp\Http`
+
+Generated from the code; do not edit by hand ([index](README.md)).
+
+## ClientLimits
+
+`final readonly class Raphp\Http\ClientLimits`
+
+The limits of an `HttpClient`, applied to every request it sends (a request's own settings are replaced). For
+other limits, make another client. Sizes are bytes, times seconds.
+
+- `responseBytes`: the most of a response body that is read; past it, reading the body fails (the rest is not read).
+- `headerBytes`: the most of a response's headers (HTTP/1).
+- `connectTimeout`: to open the connection, one attempt.
+- `transferTimeout`: the whole exchange after connecting, the body included.
+- `inactivityTimeout`: the longest wait for the next bytes of a response.
+- `redirects`: how many redirects are followed; 0 hands every redirect back as it is.
+- `connectionsPerHost`: connections open at once to one scheme, host and port; more requests wait for one.
+
+### ClientLimits::__construct()
+
+```php
+public function __construct(
+    public int $responseBytes = 10485760,
+    public int $headerBytes = 32768,
+    public float $connectTimeout = 10.0,
+    public float $transferTimeout = 60.0,
+    public float $inactivityTimeout = 15.0,
+    public int $redirects = 5,
+    public int $connectionsPerHost = 8,
+)
+```
+
+## Cookies
+
+`final readonly class Raphp\Http\Cookies`
+
+Reading and setting cookies with safe defaults (plan P9.1): `HttpOnly`, `SameSite=Lax`, `Path=/`, and `Secure` when
+the request came over TLS. Three kinds:
+
+- **plain** (`self::get()`, `self::set()`): the value as you set it; anyone can read and change it;
+- **signed** (`self::getSigned()`, `self::setSigned()`): readable by the browser, but a changed value, or
+  one moved from another cookie, is refused;
+- **sealed** (`self::getSealed()`, `self::setSealed()`): encrypted as well; the browser cannot read it.
+
+A signed or sealed cookie carries its own expiry, checked here: a browser that keeps it longer gains nothing.
+
+```php
+$cookies = new Cookies([$key]);          // 32-byte keys: the first signs and seals, all are tried when reading
+$cookies->setSealed($request, $response, 'cart', json_encode($cart), maxAge: 86400);
+$cart = $cookies->getSealed($request, 'cart');   // null when missing, changed, expired, or from another key
+```
+
+To change keys, put the new one first and keep the old one after it until the cookies it made have expired.
+
+Constants:
+
+- `MAX_BYTES = 4096`: Browsers drop a cookie larger than this (name, value and attributes), silently.
+
+### Cookies::__construct()
+
+```php
+public function __construct(
+    array $keys = [],
+    private ?bool $secure = NULL,
+    private ?string $sameSite = 'Lax',
+    private string $path = '/',
+    private ?string $domain = NULL,
+    ?Psr\Clock\ClockInterface $clock = NULL,
+)
+```
+
+- `@param` list<string> $keys secret keys of `Crypto::KEY_BYTES` bytes (`Crypto::newKey()`); none is needed for plain cookies only
+- `@param` bool|null $secure `Secure` on every cookie (true), never (false), or when the request came over TLS (null)
+- `@param` string|null $sameSite `Lax` (the default), `Strict`, `None` (needs `Secure`), or null for no attribute
+- `@param` string|null $domain the `Domain` attribute; null (the default) keeps the cookie to the exact host
+- `@throws` InvalidArgumentException when a key or an option is not usable
+
+### Cookies::get()
+
+```php
+public function get(Amp\Http\Server\Request $request, string $name): ?string
+```
+
+A plain cookie's value, or null when the request has none.
+
+### Cookies::set()
+
+```php
+public function set(
+    Amp\Http\Server\Request $request,
+    Amp\Http\Server\Response $response,
+    string $name,
+    string $value,
+    ?int $maxAge = NULL,
+): void
+```
+
+Sets a plain cookie on the response. The value may be any text (it is encoded).
+
+- `@param` int|null $maxAge seconds the browser keeps it; null for a cookie that ends with the browser session
+- `@throws` InvalidArgumentException when the name is not a valid cookie name or the cookie is too large
+
+### Cookies::forget()
+
+```php
+public function forget(Amp\Http\Server\Request $request, Amp\Http\Server\Response $response, string $name): void
+```
+
+Tells the browser to delete the cookie (any kind): an empty value that has already expired.
+
+### Cookies::getSigned()
+
+```php
+public function getSigned(Amp\Http\Server\Request $request, string $name): ?string
+```
+
+A signed cookie's value, or null when it is missing, changed, made for another cookie name, signed with a key
+that is not in the list, or expired.
+
+### Cookies::setSigned()
+
+```php
+public function setSigned(
+    Amp\Http\Server\Request $request,
+    Amp\Http\Server\Response $response,
+    string $name,
+    string $value,
+    ?int $maxAge = NULL,
+): void
+```
+
+Sets a signed cookie: the browser can read the value, but not change it unnoticed.
+
+- `@param` int|null $maxAge seconds it is valid, for the browser and checked here; null ends it with the browser session
+- `@throws` InvalidArgumentException when there is no key, the name is not valid or the cookie is too large
+
+### Cookies::getSealed()
+
+```php
+public function getSealed(Amp\Http\Server\Request $request, string $name): ?string
+```
+
+A sealed cookie's value, or null when it is missing, changed, made for another cookie name, sealed with a key
+that is not in the list, or expired.
+
+### Cookies::setSealed()
+
+```php
+public function setSealed(
+    Amp\Http\Server\Request $request,
+    Amp\Http\Server\Response $response,
+    string $name,
+    string $value,
+    ?int $maxAge = NULL,
+): void
+```
+
+Sets a sealed cookie: encrypted and authenticated, so the browser can neither read nor change it.
+
+- `@param` int|null $maxAge seconds it is valid, for the browser and checked here; null ends it with the browser session
+- `@throws` InvalidArgumentException when there is no key, the name is not valid or the cookie is too large
+
+## CsrfProtection
+
+`final readonly class Raphp\Http\CsrfProtection` implements `Amp\Http\Server\Middleware`
+
+Protection against cross-site request forgery (plan P9.4): another site making a visitor's browser send a form to
+yours, with the visitor's cookies. A middleware that lets safe requests (GET, HEAD, OPTIONS, TRACE) through and
+checks every other one twice:
+
+- the **origin**: the browser's `Origin` header (or else `Referer`) must be this site or one you trust;
+- a **token** from the visitor's session, sent back in the `_csrf` form field or the `X-CSRF-Token` header.
+
+A request that fails either check is answered 403. Add it after `Sessions` (the token lives in the session):
+
+```php
+$server->addMiddleware(new Sessions());
+$server->addMiddleware(new CsrfProtection(forms: $forms));
+// in a page with a form:
+$html .= CsrfProtection::field($request);   // <input type="hidden" name="_csrf" value="...">
+```
+
+The token is masked afresh each time it is given out, so a compressed page does not reveal it (BREACH).
+
+Constants:
+
+- `FIELD = '_csrf'`: The form field that carries the token.
+- `HEADER = 'x-csrf-token'`: The header that carries the token (for scripts).
+- `KEY = '' . "\0" . 'raphp.csrf'`: Where the token's secret lives in the session; remove it to give the session a new token (done at login).
+
+### CsrfProtection::__construct()
+
+```php
+public function __construct(
+    array $trustedOrigins = [],
+    ?Raphp\Http\FormReader $forms = NULL,
+    private ?Closure $exempt = NULL,
+)
+```
+
+- `@param` list<string> $trustedOrigins other origins allowed to send requests, such as `https://example.org` when a proxy in front ends TLS and the server itself sees `http`
+- `@param` FormReader|null $forms the reader used when the token must be found in a form; pass the one your handlers use, so its limits and upload folder apply (the form is read once)
+- `@param` (Closure(Request): bool)|null $exempt requests to let through unchecked, by your own rule (an API that no browser calls with cookies, for example); null: none
+- `@throws` InvalidArgumentException when a trusted origin is not `scheme://host[:port]`
+
+### CsrfProtection::token()
+
+```php
+public static function token(Amp\Http\Server\Request $request): string
+```
+
+The token to put in a form or give to a script: the session's token, masked afresh. Starts a session (and its
+cookie) when the visitor has none.
+
+- `@throws` \LogicException when there is no `Sessions` middleware
+
+### CsrfProtection::field()
+
+```php
+public static function field(Amp\Http\Server\Request $request): string
+```
+
+A hidden form input carrying the token: `<input type="hidden" name="_csrf" value="...">`.
+
+### CsrfProtection::handleRequest()
+
+```php
+public function handleRequest(Amp\Http\Server\Request $request, Amp\Http\Server\RequestHandler $requestHandler): Amp\Http\Server\Response
+```
+
+## Form
+
+`final readonly class Raphp\Http\Form`
+
+A form a browser sent (plan P9.3), read by `FormReader`: its text fields and its files, by field name. A name
+may come more than once (`tags=a&tags=b`, or a `<select multiple>`), so each name holds a list.
+
+### Form::value()
+
+```php
+public function value(string $name): ?string
+```
+
+The first value sent under `$name`, or null.
+
+### Form::values()
+
+```php
+public function values(string $name): array
+```
+
+- `@return` list<string> every value sent under `$name`, in order
+
+### Form::has()
+
+```php
+public function has(string $name): bool
+```
+
+### Form::file()
+
+```php
+public function file(string $name): ?Raphp\Http\UploadedFile
+```
+
+The first file sent under `$name`, or null (also when the visitor chose none).
+
+### Form::files()
+
+```php
+public function files(string $name): array
+```
+
+- `@return` list<UploadedFile> every file sent under `$name` (`<input type="file" multiple>`)
+
+### Form::fields()
+
+```php
+public function fields(): array
+```
+
+- `@return` array<string, list<string>> every text field, by name, as sent
+
+### Form::toArray()
+
+```php
+public function toArray(): array
+```
+
+The text fields as nested arrays, the way PHP's `$_POST` reads names: `name` is a value (the last one sent),
+`tags[]` adds to a list, `address[city]` is a key of `address`. Ready for a `Validator`. Files are not in it.
+
+- `@return` array<array-key, mixed>
+
+## FormReader
+
+`final readonly class Raphp\Http\FormReader`
+
+Reads a form from a request (plan P9.3): `application/x-www-form-urlencoded` and `multipart/form-data`, with files.
+The body is read as it arrives; a file goes to a temporary file chunk by chunk, so an upload is never held in memory
+and one over its limit is refused as soon as it passes it.
+
+```php
+$form = (new FormReader())->read($request);
+$title = $form->value('title');
+$photo = $form->file('photo');           // an UploadedFile, or null
+```
+
+What cannot be read is refused with an `HttpErrorException`, which the server answers with its status: 415 for a body
+that is not a form, 400 for a malformed one, 413 when a limit is passed. Raphp's own parser: Amp's form parser
+refuses a form with an empty file input (what browsers send when no file is chosen) and misreads a field without `=`.
+
+### FormReader::__construct()
+
+```php
+public function __construct(
+    private int $maxBytes = 16777216,
+    private int $maxTextBytes = 1048576,
+    private int $maxFields = 1000,
+    private int $maxFiles = 10,
+    private int $maxFileBytes = 8388608,
+    private ?string $uploadDirectory = NULL,
+)
+```
+
+- `@param` int $maxBytes the largest body, everything included
+- `@param` int $maxTextBytes the most bytes of text fields together (names and values); also the largest urlencoded body
+- `@param` int $maxFields the most fields, files included
+- `@param` int $maxFiles the most files
+- `@param` int $maxFileBytes the largest file
+- `@param` string|null $uploadDirectory where files are written while the request is handled; null for the system's temporary folder (which may be in memory: `/tmp` often is)
+- `@throws` InvalidArgumentException when a limit is below 1 (0 for `$maxFiles`) or the folder is not writable
+
+### FormReader::read()
+
+```php
+public function read(Amp\Http\Server\Request $request, ?Amp\Cancellation $cancellation = NULL): Raphp\Http\Form
+```
+
+A request's body can be read once: the form is kept on the request, and a second `read()` (yours, after the
+`CsrfProtection` middleware read it for its token) returns the same `Form`.
+
+- `@throws` HttpErrorException 415, 400 or 413, as above
+
+## HttpClient
+
+`final class Raphp\Http\HttpClient`
+
+An HTTP client over amphp/http-client, Amp-native like the server (O13): it takes Amp's `Request` and gives Amp's
+`Response`, whose body is a stream read as it arrives. What it adds: the limits of `ClientLimits` on every
+request, a pool of kept-alive connections per host, one exception that names the request, and no repeats of a
+failed request except one that never reached the server (see `RetryUnprocessed`), and at most 3 connections
+made for one request (F79).
+
+- An error status (4xx, 5xx) is a response like any other.
+- Redirects 301, 302 and 303 are followed with a GET and no body (Amp would keep the body: F80); 307 and 308 only
+  for a GET (any other method gets the redirect back). A redirect to another host does not carry the request's headers. More redirects than the
+  limit: `HttpClientException`.
+- A body over `responseBytes` fails while it is read, with Amp's `StreamException` (its previous a `ParseException`):
+  it is never held whole, and the connection is closed (measured: 72 KiB held and 128 KiB sent of 16 MiB, at 64 KiB).
+- Cancelling a request ends it and gives its connection up; Amp's `CancelledException` is thrown as it is.
+
+- HTTPS verifies the server's certificate and name: against the system's authorities by default (found where the
+  distribution keeps them, F86), or against `$tls` (from `Tls::client()`, a private CA or a self-signed
+  certificate).
+
+Its connections never reach a worker: the spawner marks every descriptor close-on-exec before starting one (D51).
+
+### HttpClient::__construct()
+
+```php
+public function __construct(
+    private readonly Raphp\Http\ClientLimits $limits = new \Raphp\Http\ClientLimits(),
+    ?Amp\Socket\ClientTlsContext $tls = NULL,
+)
+```
+
+### HttpClient::request()
+
+```php
+public function request(Amp\Http\Client\Request $request, ?Amp\Cancellation $cancellation = NULL): Amp\Http\Client\Response
+```
+
+Sends a request and returns once its headers have arrived; the body is read from the response. The client's
+limits replace the request's own.
+
+- `@throws` HttpClientException
+- `@throws` CancelledException
+
+## HttpClientException
+
+`final class Raphp\Http\HttpClientException` extends `Raphp\Error\RaphpException`
+
+A request sent by `HttpClient` got no response: the connection failed or broke, a timeout passed, the response
+could not be read, or there were too many redirects. The message names the method and the URL; Amp's error is the
+previous exception. A response with an error status (4xx, 5xx) is a response, not this exception.
+
+## HttpServer
+
+`final class Raphp\Http\HttpServer`
+
+An HTTP server for a Raphp application (plan P7.2, `docs/protocol/http.md`), over amphp/http-server.
+
+```php
+$server = new HttpServer($logger);
+$server->route('GET', '/files/{id}', static fn (Request $request) => new Response(body: Router::parameters($request)['id']));
+$server->expose('127.0.0.1:8080');
+$server->attach($kernel);   // stopped in order at shutdown
+$server->start();
+```
+
+Middleware is Amp's own (`Amp\Http\Server\Middleware`, O13), run in the order added, the first outermost. Every
+handler sits inside an error boundary: one that throws is logged and answered 500, and the server carries on.
+Stopping stops accepting, then lets the requests in flight finish; the kernel's shutdown budget bounds that wait.
+
+### HttpServer::__construct()
+
+```php
+public function __construct(
+    private readonly Psr\Log\LoggerInterface $logger,
+    private readonly Raphp\Http\ServerLimits $limits = new \Raphp\Http\ServerLimits(),
+)
+```
+
+### HttpServer::route()
+
+```php
+public function route(
+    string $method,
+    string $pattern,
+    Amp\Http\Server\RequestHandler|Closure $handler,
+    ?string $name = NULL,
+): void
+```
+
+Adds a route. The handler is a `RequestHandler` or a closure taking the request and returning the response.
+
+- `@param` RequestHandler|Closure(Request): Response $handler
+- `@param` string|null $name a name to build the route's URL by, with `self::urls()`
+- `@throws` \InvalidArgumentException when the method, pattern or name is not valid, or the route or name exists
+
+### HttpServer::urls()
+
+```php
+public function urls(?string $base = NULL, ?Raphp\Http\UrlSigner $signer = NULL): Raphp\Http\UrlGenerator
+```
+
+Builds URLs of this server's named routes (plan P9.5). Routes added later are known too.
+
+- `@param` string|null $base the public address, such as `https://example.org` (or `https://example.org/app` behind a proxy that serves it under a prefix), for absolute URLs; null for paths only
+- `@param` UrlSigner|null $signer to make signed URLs
+- `@throws` \InvalidArgumentException when the base is not an http or https address without a query
+
+### HttpServer::websocket()
+
+```php
+public function websocket(string $pattern, Raphp\WebSocket\WebSocketEndpoint $endpoint): void
+```
+
+Mounts a WebSocket endpoint at a GET route. Before `start()`; an endpoint is mounted on one server only.
+
+- `@throws` \InvalidArgumentException when the pattern is not valid, or the route exists
+
+### HttpServer::addMiddleware()
+
+```php
+public function addMiddleware(Amp\Http\Server\Middleware $middleware): void
+```
+
+Adds a middleware around every route; the first added is the outermost. Before `start()`.
+
+### HttpServer::expose()
+
+```php
+public function expose(string $address, ?Amp\Socket\ServerTlsContext $tls = NULL): void
+```
+
+Listens on an address: `127.0.0.1:8080`, `[::1]:8080`, `0.0.0.0:0` (a free port), or `unix:///path.sock`.
+With `$tls` (see `\Raphp\Network\Tls::server()`) it speaks HTTPS there, and WebSocket over TLS (`wss://`).
+Before `start()`.
+
+### HttpServer::attach()
+
+```php
+public function attach(Raphp\Core\Kernel $kernel): void
+```
+
+Stops the server when the kernel shuts down (a hook; the kernel's budget bounds the wait for requests in flight).
+
+### HttpServer::start()
+
+```php
+public function start(): void
+```
+
+Starts listening on every exposed address.
+
+- `@throws` NetworkException when an address cannot be listened on
+- `@throws` LogicException when it has already started or nothing is exposed
+
+### HttpServer::stop()
+
+```php
+public function stop(): void
+```
+
+Stops accepting, then waits for the requests in flight to be answered. Safe to call twice or before start.
+
+### HttpServer::addresses()
+
+```php
+public function addresses(): array
+```
+
+The addresses it listens on, as bound (a port of 0 shows the one it got). Empty when not started.
+
+- `@return` list<string>
+
+## MemorySessionStorage
+
+`final class Raphp\Http\MemorySessionStorage` implements `Amp\Http\Server\Session\SessionStorage`, `Countable`
+
+Sessions kept in the master's memory (plan P9.2), the default for `Sessions`: the master is one process, so
+every request sees the same sessions. Bounded twice: a session not used for `$lifetime` seconds is dropped, and
+past `$maxSessions` the least recently used one is dropped to make room. Memory is bounded by both (Amp's
+`LocalCache` is not used: it keeps a record of every evicted entry until its lifetime ends). Sessions do not survive
+a restart.
+
+Values are stored serialized, so a session holds a copy: changing an object after setting it changes nothing
+stored. Implements Amp's `SessionStorage`, as any other storage for `Sessions` does.
+
+### MemorySessionStorage::__construct()
+
+```php
+public function __construct(
+    private readonly int $maxSessions = 10000,
+    private readonly int $lifetime = \Raphp\Http\Sessions::IDLE_TIMEOUT,
+    ?Psr\Clock\ClockInterface $clock = NULL,
+)
+```
+
+- `@param` int $maxSessions the most sessions kept; the least recently used goes first
+- `@param` int $lifetime seconds a session is kept after its last use; `Sessions` also checks its own idle limit
+- `@throws` InvalidArgumentException when a limit is below 1
+
+### MemorySessionStorage::read()
+
+```php
+public function read(string $id): array
+```
+
+- `@return` array<array-key, mixed>
+
+### MemorySessionStorage::write()
+
+```php
+public function write(string $id, array $data): void
+```
+
+- `@param` array<array-key, mixed> $data
+
+### MemorySessionStorage::count()
+
+```php
+public function count(): int
+```
+
+How many sessions are kept now.
+
+## Router
+
+`final class Raphp\Http\Router` implements `Amp\Http\Server\RequestHandler`
+
+Finds the handler for a request by its method and path (plan P7.2). Patterns are paths whose segments may be
+`{name}`: `/files/{id}` matches `/files/42` with `id` = `42`. A path no route has is 404; a path with routes for
+other methods is 405 with an `Allow` header. `HEAD` is answered by a `GET` route when there is no `HEAD` one.
+
+The path is split at its slashes first and each segment decoded after (plan P9.5), so a parameter may hold any
+text, `/` included (sent as `%2F`), and an encoded slash never moves a segment boundary. A route may have a name,
+for `self::path()` and `UrlGenerator`.
+
+Constants:
+
+- `PARAMETERS = 'raphp.route.parameters'`: The request attribute that holds the matched parameters.
+
+### Router::add()
+
+```php
+public function add(
+    string $method,
+    string $pattern,
+    Amp\Http\Server\RequestHandler $handler,
+    ?string $name = NULL,
+): void
+```
+
+- `@param` string|null $name a name to build its URL by (`self::path()`); unique
+- `@throws` InvalidArgumentException when the method, the pattern or the name is not valid, or the route or the name exists already
+
+### Router::handleRequest()
+
+```php
+public function handleRequest(Amp\Http\Server\Request $request): Amp\Http\Server\Response
+```
+
+### Router::path()
+
+```php
+public function path(string $name, array $parameters = []): string
+```
+
+The path of a named route with its parameters filled in, each encoded so that it comes back unchanged:
+`path('file', ['id' => 'a b/c'])` for `/files/{id}` is `/files/a%20b%2Fc`.
+
+- `@param` array<string, string|int> $parameters one for each `{name}` of the pattern, none other
+- `@throws` InvalidArgumentException when there is no such route, or a parameter is missing, empty or unknown
+
+### Router::parameters()
+
+```php
+public static function parameters(Amp\Http\Server\Request $request): array
+```
+
+The parameters of the route that matched this request (`/files/{id}` gives `['id' => '42']`).
+
+- `@return` array<string, string>
+
+## ServerLimits
+
+`final readonly class Raphp\Http\ServerLimits`
+
+What a client can make the HTTP server hold or wait for (plan P7.2). A body over `bodyBytes` is answered 413 as soon
+as it passes the limit, without being read whole; headers over `headerBytes` are answered 431.
+
+### ServerLimits::__construct()
+
+```php
+public function __construct(
+    public int $bodyBytes = 1048576,
+    public int $headerBytes = 32768,
+    public int $streamTimeout = 15,
+    public int $connectionTimeout = 60,
+    public int $connections = 1000,
+    public int $connectionsPerIp = 10,
+    public int $concurrentRequests = 1000,
+    public bool $compression = true,
+)
+```
+
+- `@param` int $bodyBytes largest request body read (Amp's default is 128 KiB; this is mine)
+- `@param` int $headerBytes largest request head
+- `@param` int $streamTimeout seconds a request's body or a response's sending may stall
+- `@param` int $connectionTimeout seconds an idle keep-alive connection is kept
+- `@param` int $connections connections at once, for the whole server
+- `@param` int $connectionsPerIp connections at once from one address (localhost is not limited)
+- `@param` int $concurrentRequests requests handled at once
+- `@throws` InvalidArgumentException when a limit is below 1
+
+## Session
+
+`final class Raphp\Http\Session`
+
+One browser's session, for one request (plan P9.2). Get it in a handler with `self::of()`; the
+`Sessions` middleware loads it and saves it.
+
+```php
+$session = Session::of($request);
+$count = $session->get('count', 0) + 1;
+$session->set('count', $count);
+```
+
+The first `get()` or `set()` of a request locks the session until the response is ready, so two requests of the
+same browser take turns and neither loses the other's change. A request that never touches the session waits for
+nothing. `self::save()` ends the turn early.
+
+Values may be anything PHP can serialize; keep them small (scalars and arrays). Nothing is saved when the handler
+fails (a 5xx response).
+
+### Session::of()
+
+```php
+public static function of(Amp\Http\Server\Request $request): Raphp\Http\Session
+```
+
+The session of a request.
+
+- `@throws` LogicException when the server has no `Sessions` middleware
+
+### Session::get()
+
+```php
+public function get(string $key, mixed $default = NULL): mixed
+```
+
+A value, or `$default` when the session has none under that key.
+
+### Session::has()
+
+```php
+public function has(string $key): bool
+```
+
+### Session::all()
+
+```php
+public function all(): array
+```
+
+- `@return` array<array-key, mixed> every value, by key (a key like "7" comes back as the integer 7, as in any PHP array)
+
+### Session::set()
+
+```php
+public function set(string $key, mixed $value): void
+```
+
+Sets a value. Starts a session (and its cookie) if the browser has none.
+
+- `@throws` SessionException when the session would be larger than its limit
+
+### Session::remove()
+
+```php
+public function remove(string $key): void
+```
+
+### Session::clear()
+
+```php
+public function clear(): void
+```
+
+Ends the session: its values are deleted and the browser's cookie with them (logging out).
+
+### Session::regenerate()
+
+```php
+public function regenerate(): void
+```
+
+Gives the session a new id, keeping its values; the old id stops working at once. Call it when the visitor
+logs in or gains rights, so an id someone else saw or planted is worth nothing.
+
+### Session::save()
+
+```php
+public function save(): void
+```
+
+Saves now and lets other requests of this browser go on. A later `get()` or `set()` in this request locks the
+session again and reads it afresh.
+
+- `@throws` SessionException when the session is larger than its limit
+
+## SessionException
+
+`final class Raphp\Http\SessionException` extends `RuntimeException`
+
+A session could not be saved as asked: above all, it would be larger than its limit (plan P9.2).
+
+## Sessions
+
+`final readonly class Raphp\Http\Sessions` implements `Amp\Http\Server\Middleware`
+
+Sessions for an HTTP server (plan P9.2): a middleware that gives each request its browser's `Session`, by a
+random id in a cookie, and saves it when the handler is done. Built on amphp/http-server-session (its locking, ids
+and storage interface) with Raphp's limits:
+
+- a session ends after `$idleTimeout` seconds unused and `$maxAge` seconds after it began, whatever the storage;
+- an id the browser sends that is unknown or ended is never taken up: a new session gets a new id;
+- a session is at most `$maxBytes` (serialized); setting more throws `SessionException`;
+- the cookie has the `Cookies` defaults (`HttpOnly`, `SameSite=Lax`, `Secure` over TLS) and ends with the
+  browser session; responses that use a session are `Cache-Control: private`.
+
+```php
+$server->addMiddleware(new Sessions());
+$server->route('GET', '/', function (Request $request): Response {
+    $session = Session::of($request);
+    $session->set('visits', $session->get('visits', 0) + 1);
+    ...
+});
+```
+
+By default the sessions live in the master's memory (`MemorySessionStorage`, at most 10,000).
+
+Constants:
+
+- `IDLE_TIMEOUT = 1800`: Seconds a session lives unused, by default: 30 minutes.
+- `MAX_AGE = 28800`: Seconds a session lives at most, by default: 8 hours.
+- `MAX_BYTES = 8192`: The largest session by default, in bytes (serialized).
+
+### Sessions::__construct()
+
+```php
+public function __construct(
+    ?Amp\Http\Server\Session\SessionStorage $storage = NULL,
+    private int $idleTimeout = self::IDLE_TIMEOUT,
+    private int $maxAge = self::MAX_AGE,
+    private int $maxBytes = self::MAX_BYTES,
+    private string $cookieName = 'session',
+    ?Raphp\Http\Cookies $cookies = NULL,
+    ?Psr\Clock\ClockInterface $clock = NULL,
+)
+```
+
+- `@param` SessionStorage|null $storage where sessions are kept; null for `MemorySessionStorage` in this process
+- `@param` Cookies|null $cookies the cookie's attributes (`secure:`, `sameSite:`, `path:`, `domain:`); its keys are not used
+- `@throws` InvalidArgumentException when a limit is not usable
+
+### Sessions::handleRequest()
+
+```php
+public function handleRequest(Amp\Http\Server\Request $request, Amp\Http\Server\RequestHandler $requestHandler): Amp\Http\Server\Response
+```
+
+## UploadedFile
+
+`final class Raphp\Http\UploadedFile`
+
+A file sent in a form (plan P9.3), already written to a temporary file by `FormReader`. The temporary file is
+deleted when this object goes away (at the end of the request, as a rule) unless `self::moveTo()` kept it.
+
+The name and type are what the browser said, not facts: never use the name as a path, and check the content
+yourself when the type matters.
+
+### UploadedFile::__destruct()
+
+```php
+public function __destruct()
+```
+
+### UploadedFile::field()
+
+```php
+public function field(): string
+```
+
+The form field it came in.
+
+### UploadedFile::clientName()
+
+```php
+public function clientName(): string
+```
+
+The file name the browser sent, without any folder part. Untrusted: show it, never build a path from it.
+
+### UploadedFile::clientType()
+
+```php
+public function clientType(): string
+```
+
+The media type the browser sent (`application/octet-stream` when none). Untrusted.
+
+### UploadedFile::size()
+
+```php
+public function size(): int
+```
+
+Its size in bytes.
+
+### UploadedFile::path()
+
+```php
+public function path(): string
+```
+
+Where it is now: a temporary file until `self::moveTo()`. Read it with `Filesystem::openRead()`.
+
+### UploadedFile::moveTo()
+
+```php
+public function moveTo(string $path): void
+```
+
+Moves it to `$path` and keeps it there. A rename, so it is quick when `$path` is on the same filesystem as the
+upload folder; across filesystems PHP copies it, which stops the event loop for a large file.
+
+- `@throws` RuntimeException when it cannot be moved
+
+## Url
+
+`final class Raphp\Http\Url`
+
+URL helpers (plan P8.1) over league/uri (RFC 3986), for what is easy to get wrong by hand: resolving a link
+against the page it is on, adding query parameters with the right escaping, and the origin to compare with an
+`Origin` header. For anything more, use `League\Uri\Uri` itself; the HTTP client takes its URLs.
+
+### Url::resolve()
+
+```php
+public static function resolve(string $base, string $reference): string
+```
+
+`$reference` resolved against `$base` (RFC 3986 section 5): `resolve('https://a.example/x/y', '../z?q')` is
+`https://a.example/z?q`; an absolute reference is returned normalized.
+
+- `@throws` InvalidArgumentException when either is not a valid URL or reference
+
+### Url::withQuery()
+
+```php
+public static function withQuery(string $url, array $parameters): string
+```
+
+The URL with these query parameters set: each replaces every parameter of that name already there, the others
+stay, in order. A value of null removes the name. Escaped as RFC 3986 (`%20` for a space).
+
+- `@param` array<array-key, string|int|float|bool|null> $parameters (a numeric name is an int key in PHP)
+- `@throws` InvalidArgumentException when the URL is not valid
+
+### Url::origin()
+
+```php
+public static function origin(string $url): ?string
+```
+
+The URL's origin as a browser sends it in `Origin`: scheme, host and a port that is not the default
+(`https://example.org`, `http://localhost:8080`). Null for a URL that has none (`file:`, `data:`).
+
+- `@throws` InvalidArgumentException when the URL is not valid
+
+## UrlGenerator
+
+`final readonly class Raphp\Http\UrlGenerator`
+
+URLs of named routes (plan P9.5), from `HttpServer::urls()`. Parameters and query values may be any text; they
+are encoded so that the route receives them unchanged.
+
+```php
+$server->route('GET', '/users/{id}', $showUser, name: 'user');
+$urls = $server->urls(base: 'https://example.org');
+$urls->path('user', ['id' => 42], ['tab' => 'posts']);   // /users/42?tab=posts
+$urls->absolute('user', ['id' => 42]);                  // https://example.org/users/42
+```
+
+### UrlGenerator::path()
+
+```php
+public function path(string $name, array $parameters = [], array $query = []): string
+```
+
+The path of a named route, with a query: `/users/42?tab=posts`. In the query, a list repeats its key (`tag=a&tag=b`,
+read back with `getQueryParameterArray('tag')`), null is left out, and true and false are 1 and 0.
+
+- `@param` array<string, string|int> $parameters one for each `{name}` of the route's pattern
+- `@param` array<string, mixed> $query checked: text, numbers, booleans, null, or lists of those
+- `@throws` InvalidArgumentException when there is no such route, a parameter is missing, empty or unknown, or a query value is not one of those
+
+### UrlGenerator::absolute()
+
+```php
+public function absolute(string $name, array $parameters = [], array $query = []): string
+```
+
+The full URL of a named route, from the base: `https://example.org/users/42`.
+
+- `@param` array<string, string|int> $parameters
+- `@param` array<string, mixed> $query checked: text, numbers, booleans, null, or lists of those
+- `@throws` LogicException when no base was given
+- `@throws` InvalidArgumentException as for `self::path()`
+
+### UrlGenerator::signed()
+
+```php
+public function signed(string $name, array $parameters = [], array $query = [], int $seconds = 3600): string
+```
+
+A URL that works only as given and only for `$seconds`: a download link, an e-mail confirmation. Its route must
+be guarded by `UrlSigner::protect()`. Absolute when a base was given, a path otherwise.
+
+- `@param` array<string, string|int> $parameters
+- `@param` array<string, mixed> $query checked: text, numbers, booleans, null, or lists of those
+- `@throws` LogicException when no signer was given
+- `@throws` InvalidArgumentException as for `self::path()`, or when the query uses `expires` or `signature`
+
+## UrlSigner
+
+`final readonly class Raphp\Http\UrlSigner`
+
+Signed URLs (plan P9.5): a link that stops working when anything in its path or query is changed, or when it has
+expired. Make them with `UrlGenerator::signed()`; guard their routes with `self::protect()`.
+
+```php
+$signer = new UrlSigner([$key]);
+$server->route('GET', '/invoices/{id}', $signer->protect($download), name: 'invoice');
+$urls = $server->urls(base: 'https://example.org', signer: $signer);
+$link = $urls->signed('invoice', ['id' => 7], seconds: 600);
+// https://example.org/invoices/7?expires=1796240000&signature=...
+```
+
+The signature covers the path and the query, not the host, so a link keeps working behind a proxy. Keys are a list,
+as for `Cookies`: the first signs, all are tried when checking.
+
+### UrlSigner::__construct()
+
+```php
+public function __construct(array $keys, ?Psr\Clock\ClockInterface $clock = NULL)
+```
+
+- `@param` list<string> $keys secret keys of `Crypto::KEY_BYTES` bytes; at least one
+- `@throws` InvalidArgumentException when there is no key or one has the wrong length
+
+### UrlSigner::sign()
+
+```php
+public function sign(string $pathAndQuery, int $seconds): string
+```
+
+Signs a path with its query (`/files/7?size=small`): adds `expires` and, last, `signature`.
+
+- `@throws` InvalidArgumentException when `$seconds` is below 1 or the query already has `expires` or `signature`
+
+### UrlSigner::check()
+
+```php
+public function check(Amp\Http\Server\Request $request): ?string
+```
+
+Why a request's URL is not a valid signed one, or null when it is.
+
+### UrlSigner::protect()
+
+```php
+public function protect(Amp\Http\Server\RequestHandler|Closure $handler): Amp\Http\Server\RequestHandler
+```
+
+A handler that lets a request through to `$handler` only with a valid signed URL, and answers 403 with the
+reason otherwise.
+
+- `@param` RequestHandler|Closure(Request): Response $handler

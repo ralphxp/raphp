@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.bunny.net">
+        <link rel="stylesheet" href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600|instrument-serif:400,400i">
+
+<title>Raphp </title>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<main>
+  <h1>Primes, counted in a worker</h1>
+  <p>The server sends the counting to a worker process, so it keeps answering while the work runs.</p>
+
+  <form id="job">
+    <label for="limit">Count the primes up to</label>
+    <input id="limit" name="limit" type="number" min="2" max="100000000" value="5000000" required>
+    <button type="submit">Count</button>
+    <button type="button" id="crash" title="Only works when the server was started with --allow-crash">Crash a worker</button>
+  </form>
+  <p id="answer" role="status" aria-live="polite"></p>
+
+  <h2>Feed <span id="state" class="state">connecting</span></h2>
+  <dl id="stats"></dl>
+  <ol id="events"></ol>
+</main>
+<script src="/static/app.js"></script>
+</body>
+</html>

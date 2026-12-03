@@ -1,0 +1,16 @@
+:root { color-scheme: light dark; --accent: #2b6cb0; --muted: #6b7280; }
+body { font: 16px/1.5 system-ui, sans-serif; margin: 0; padding: 2rem 1rem; }
+main { max-width: 40rem; margin: 0 auto; }
+h1 { font-size: 1.5rem; margin: 0 0 .5rem; }
+h2 { font-size: 1.1rem; margin-top: 2rem; }
+form { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; }
+input { width: 9rem; padding: .3rem .5rem; font: inherit; }
+button { padding: .35rem .8rem; font: inherit; cursor: pointer; }
+button[type=submit] { background: var(--accent); color: #fff; border: 0; border-radius: 4px; }
+#answer { min-height: 1.5em; }
+.state { font-size: .8rem; font-weight: normal; color: var(--muted); }
+.state[data-open] { color: #15803d; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .1rem 1rem; }
+dt { color: var(--muted); }
+dd { margin: 0; font-variant-numeric: tabular-nums; }
+ol { padding-left: 1.2rem; color: var(--muted); font-size: .9rem; }

@@ -1,0 +1,31 @@
+{
+    "batches": [
+        1
+    ],
+    "events": [
+        {
+            "type": "error",
+            "batch": 1,
+            "index": 7,
+            "code": "unknown_widget",
+            "target": 999,
+            "leads_back_to": {
+                "origin": "a handler holding an old id",
+                "command": {
+                    "op": "widget.set",
+                    "id": 999,
+                    "props": {
+                        "text": "from a stale handler"
+                    }
+                }
+            }
+        },
+        {
+            "type": "batch.done",
+            "batch": 1,
+            "applied": 8,
+            "failed": 1
+        }
+    ],
+    "widgets_alive": 3
+}

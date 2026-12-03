@@ -1,0 +1,82 @@
+[
+    [
+        {
+            "op": "widget.create",
+            "id": 1,
+            "type": "column",
+            "props": {
+                "gap": 0.0,
+                "padding": 0.0,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.create",
+            "id": 2,
+            "type": "label",
+            "props": {
+                "text": "one",
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 1,
+            "child": 2
+        },
+        {
+            "op": "widget.create",
+            "id": 3,
+            "type": "label",
+            "props": {
+                "text": "two",
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.append",
+            "parent": 1,
+            "child": 3
+        },
+        {
+            "op": "window.set_root",
+            "id": 1,
+            "widget": 1
+        }
+    ],
+    [
+        {
+            "op": "widget.create",
+            "id": 4,
+            "type": "button",
+            "props": {
+                "label": "new first",
+                "enabled": true,
+                "grow": 0.0
+            }
+        },
+        {
+            "op": "widget.insert",
+            "parent": 1,
+            "child": 4,
+            "index": 0
+        }
+    ],
+    [
+        {
+            "op": "widget.destroy",
+            "id": 4
+        },
+        {
+            "op": "widget.destroy",
+            "id": 3
+        },
+        {
+            "op": "widget.set",
+            "id": 2,
+            "props": {
+                "text": "two"
+            }
+        }
+    ]
+]
