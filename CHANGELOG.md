@@ -1,8 +1,10 @@
 # Changelog
 
-All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/) once a first release exists.
+All notable changes are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [Semantic Versioning](https://semver.org/); `docs/RELEASING.md` gives the rules for 0.x.
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-03
 
 ### Security
 
