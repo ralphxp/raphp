@@ -14,6 +14,7 @@ raphp/
 ├── examples/             complete applications to read and copy
 │   ├── headless-worker/  a master and a worker, no window
 │   ├── http-server/      JSON API, static files, WebSocket feed, workers
+│   ├── web-app/          sign-up, login, forms, sessions, signed links, traces
 │   ├── hello-gui/        a window that scans a folder in a worker
 │   └── docs-site/        these docs as a website
 ├── docs/

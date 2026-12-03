@@ -1,0 +1,3 @@
+# Left out of `git archive`, and so of the release's source archive (docs/RELEASING.md): editor and assistant settings.
+/.claude export-ignore
+/.phpactor.json export-ignore

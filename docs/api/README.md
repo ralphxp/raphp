@@ -14,7 +14,7 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Crypto`](Crypto.md) | `Crypto`, `CryptoException` |
 | [`Raphp\Error`](Error.md) | `ApplicationException`, `ErrorCode`, `InternalErrorException`, `InvalidParamsException`, `MethodNotFoundException`, `PayloadTooLargeException`, `ProtocolException`, `RaphpException`, `RequestCancelledException`, `RequestTimeoutException`, `RpcException`, `Text`, `WorkerCrashedException`, `WorkerUnavailableException` |
 | [`Raphp\Filesystem`](Filesystem.md) | `CooperativeFilesystem`, `CooperativeReadStream`, `FileNotFoundException`, `FileStat`, `FileType`, `Filesystem`, `FilesystemException`, `Path` |
-| [`Raphp\Http`](Http.md) | `ClientLimits`, `Cookies`, `CsrfProtection`, `Form`, `FormReader`, `HttpClient`, `HttpClientException`, `HttpServer`, `MemorySessionStorage`, `Router`, `ServerLimits`, `Session`, `SessionException`, `Sessions`, `UploadedFile`, `Url`, `UrlGenerator`, `UrlSigner` |
+| [`Raphp\Http`](Http.md) | `ClientLimits`, `Cookies`, `CsrfProtection`, `Form`, `FormReader`, `HttpClient`, `HttpClientException`, `HttpServer`, `MemorySessionStorage`, `RequestTracing`, `Router`, `ServerLimits`, `Session`, `SessionException`, `Sessions`, `UploadedFile`, `Url`, `UrlGenerator`, `UrlSigner` |
 | [`Raphp\Ipc`](Ipc.md) | `Protocol` |
 | [`Raphp\Ipc\Codec`](Ipc-Codec.md) | `Codec`, `Decoder`, `JsonLineCodec` |
 | [`Raphp\Ipc\Message`](Ipc-Message.md) | `Bye`, `Cancel`, `Envelope`, `EnvelopeReader`, `Event`, `Hello`, `Kind`, `Ping`, `Pong`, `Request`, `Response` |
@@ -28,6 +28,7 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Runtime\Libc`](Runtime-Libc.md) | `DescriptorGuard`, `LibcException`, `MemoryFile`, `ParentDeathSignal` |
 | [`Raphp\Stream`](Stream.md) | `CompressingStream`, `CompressionException`, `CompressionFormat`, `DecompressingStream`, `LineBuffer`, `LineReader`, `LineTooLongException`, `ProgressStream` |
 | [`Raphp\Supervisor`](Supervisor.md) | `RecyclePolicy`, `RestartPolicy`, `Routing`, `Supervisor`, `WorkerDefinition`, `WorkerEvent`, `WorkerEventType`, `WorkerState` |
+| [`Raphp\Tracing`](Tracing.md) | `Span`, `Trace`, `TraceContext`, `TraceProcessor`, `Tracer` |
 | [`Raphp\Ui`](Ui.md) | `Application`, `Window`, `WorkerClient` |
 | [`Raphp\Ui\Batch`](Ui-Batch.md) | `CommandBatcher`, `CommandSink`, `InvalidBatchException`, `SentCommand` |
 | [`Raphp\Ui\Event`](Ui-Event.md) | `HandlerFailed`, `UiEvent`, `UiEventDispatcher`, `UiHandler`, `UiMiddleware` |

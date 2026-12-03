@@ -334,23 +334,24 @@ final class RpcPeerHandshakeTest extends AsyncTestCase
 
     public function testClosingLeavesNoTimerOrHeartbeatBehindSoTheProcessCanExit(): void
     {
+        // Only what was made after this point counts: an earlier test's leftovers may end meanwhile (F106).
+        $before = \Revolt\EventLoop::getIdentifiers();
         $referenced = static fn(): int => count(array_filter(
-            \Revolt\EventLoop::getIdentifiers(),
+            array_diff(\Revolt\EventLoop::getIdentifiers(), $before),
             static fn(string $id): bool => \Revolt\EventLoop::isReferenced($id) && \Revolt\EventLoop::isEnabled($id),
         ));
-        $before = $referenced();
 
         // Long timers, so anything left running is still there when we look.
         $connection = RawConnection::open(new RpcPeerOptions(pingInterval: 60.0, handshakeTimeout: 60.0, flushTimeout: 60.0), hello: new Hello(1, 'worker', 'main', 1));
         $this->connection = $connection;
         delay(0.02);
-        self::assertGreaterThan($before, $referenced(), 'while the connection lives its timers are running');
+        self::assertGreaterThan(0, $referenced(), 'while the connection lives its timers are running');
 
         $connection->peer->shutdown('done');
         $connection->peer->awaitClosed();
         delay(0.05);
 
-        self::assertSame($before, $referenced(), 'after the close nothing may keep the event loop (and so the process) alive');
+        self::assertSame(0, $referenced(), 'after the close nothing may keep the event loop (and so the process) alive');
     }
 
     public function testShutdownTwiceOrAfterCloseIsHarmless(): void

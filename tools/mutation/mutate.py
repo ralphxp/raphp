@@ -141,6 +141,8 @@ def main() -> int:
         # The examples (their code can be mutated too: a file `../../examples/...`) and the docs they read.
         shutil.copytree(ROOT / 'docs', work / 'docs')
         shutil.copytree(ROOT / 'examples', work / 'examples')
+        # The tools too (their scripts can be mutated: a file `../../tools/...`), without the mutation tool's own work.
+        shutil.copytree(ROOT / 'tools', work / 'tools', ignore=shutil.ignore_patterns('__pycache__'))
         shutil.copytree(ROOT / 'vendor', work / 'vendor', symlinks=True)
         # The tests of the PHP binding load the real shim: its header and the test build of the library.
         (work / 'shim/include').mkdir(parents=True)

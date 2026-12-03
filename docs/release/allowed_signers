@@ -1,0 +1,2 @@
+# The Raphp release key (docs/RELEASING.md, "Checking a download").
+release@raphp namespaces="raphp-release" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIF8ARWsJrHA/PamuYCa+yKbkUkmEW2SPmNE2uavDLa0p

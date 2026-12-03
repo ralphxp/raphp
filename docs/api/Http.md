@@ -568,6 +568,46 @@ public function count(): int
 
 How many sessions are kept now.
 
+## RequestTracing
+
+`final readonly class Raphp\Http\RequestTracing` implements `Amp\Http\Server\Middleware`
+
+A trace for every request (plan P9.7): the request's id, in every log line written while it is handled, in calls
+to workers and their log lines, and in the `X-Request-Id` response header; one `span http.request` line when it ends.
+Add it first, so that it covers the other middleware.
+
+```php
+$server->addMiddleware(new RequestTracing(new Tracer($logger)));
+// [..] raphp.INFO: span http.request {"trace":"4bf92f35...","span":"00f067aa...","parent":null,"ms":2.418,"status":"ok","method":"GET","path":"/users/42","code":200}
+```
+
+The id is made here unless `$trustHeaders` is true: then a valid `traceparent` (W3C Trace Context) or
+`X-Request-Id` header from the client is continued. Trust them only behind a proxy that sets or clears them.
+
+Constants:
+
+- `HEADER = 'x-request-id'`: The response header that carries the request's id.
+
+### RequestTracing::__construct()
+
+```php
+public function __construct(private Raphp\Tracing\Tracer $tracer, private bool $trustHeaders = false)
+```
+
+### RequestTracing::id()
+
+```php
+public static function id(): ?string
+```
+
+The id of the request being handled: its trace id. Null outside a request (or without this middleware).
+
+### RequestTracing::handleRequest()
+
+```php
+public function handleRequest(Amp\Http\Server\Request $request, Amp\Http\Server\RequestHandler $requestHandler): Amp\Http\Server\Response
+```
+
 ## Router
 
 `final class Raphp\Http\Router` implements `Amp\Http\Server\RequestHandler`

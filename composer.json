@@ -51,7 +51,8 @@
       "Raphp\\Examples\\HeadlessWorker\\": "examples/headless-worker/src/",
       "Raphp\\Examples\\DocsSite\\": "examples/docs-site/src/",
       "Raphp\\Examples\\HelloGui\\": "examples/hello-gui/src/",
-      "Raphp\\Examples\\HttpServer\\": "examples/http-server/src/"
+      "Raphp\\Examples\\HttpServer\\": "examples/http-server/src/",
+      "Raphp\\Examples\\WebApp\\": "examples/web-app/src/"
     }
   },
   "config": {

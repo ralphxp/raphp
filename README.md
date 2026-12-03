@@ -10,7 +10,7 @@ An async PHP runtime with an optional native GUI.
 
 ## Status
 
-**Early development, not released.** The runtime, workers and IPC, the HTTP and WebSocket stack, the native UI and packaging into a single binary are built and tested; a web application layer (sessions, authentication and more) and the first release come next. To start, read [`docs/guide/installation.md`](docs/guide/installation.md). What has been done is in [`docs/PROGRESS.md`](docs/PROGRESS.md).
+**Early development, not released.** The runtime, workers and IPC, the HTTP and WebSocket stack, the native UI and packaging into a single binary are built and tested; so is a web application layer (sessions, forms, CSRF, authentication, tracing). The first release, 0.1, is being prepared ([`docs/RELEASING.md`](docs/RELEASING.md)). To start, read [`docs/guide/installation.md`](docs/guide/installation.md). What has been done is in [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Documents
 

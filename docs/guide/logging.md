@@ -101,6 +101,8 @@ $this->logger->warning("{$method} failed: {$error->getMessage()}", ['code' => $e
 (from `examples/http-server/src/Api.php`). Keep context values small and never log secrets (passwords, tokens,
 full request bodies).
 
+Inside a request traced by `RequestTracing`, each line also carries `trace` and `span`: see [Tracing](tracing.md).
+
 ## Logs from workers
 
 A worker is a separate process. Its logger writes to its own stderr, and the master reads that pipe all the time and

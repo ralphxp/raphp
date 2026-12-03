@@ -50,6 +50,8 @@ use Raphp\Rpc\Internal\ClosureProgressReporter;
 use Raphp\Rpc\Internal\OutboundQueue;
 use Raphp\Rpc\Internal\PendingCall;
 use Raphp\Rpc\Internal\Slots;
+use Raphp\Tracing\Trace;
+use Raphp\Tracing\TraceContext;
 use Revolt\EventLoop;
 use Throwable;
 
@@ -253,7 +255,8 @@ final class RpcPeer
      */
     public function call(string $method, array $params = [], ?float $timeout = null, ?Closure $onProgress = null, ?Cancellation $cancellation = null): mixed
     {
-        $response = $this->outboundChain->handle(new RpcRequest($method, $params, null, $timeout, $onProgress), $cancellation);
+        // the caller's trace goes with the call, so the other side's log lines join it (plan P9.7)
+        $response = $this->outboundChain->handle(new RpcRequest($method, $params, Trace::current()?->toWire(), $timeout, $onProgress), $cancellation);
         if ($response->error !== null) {
             throw $response->error;
         }
@@ -760,7 +763,9 @@ final class RpcPeer
         $rpcRequest = new RpcRequest($request->method, $request->params, $request->trace, null, null, $progress);
 
         try {
-            $response = $this->inboundChain->handle($rpcRequest, $cancellation->getCancellation());
+            // the handler runs in the caller's trace, as a child of the caller's span (plan P9.7)
+            $context = $request->trace === null ? null : TraceContext::continueWire($request->trace);
+            $response = Trace::run($context, fn(): RpcResponse => $this->inboundChain->handle($rpcRequest, $cancellation->getCancellation()));
         } catch (CancelledException) {
             $response = RpcResponse::failure(new RequestCancelledException('the request was cancelled'));
         } catch (RpcException $exception) {

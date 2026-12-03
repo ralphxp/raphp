@@ -136,22 +136,22 @@ final class AuthenticatorTest extends AsyncTestCase
         $auth = new Authenticator($users, $hasher, null);
         $this->send(null, static fn(Request $request): mixed => $auth->attempt($request, 'warm@example.org', 'x')); // makes the dummy hash
 
-        $time = function (string $login) use ($auth): float {
-            $times = [];
-            for ($i = 0; $i < 5; $i++) {
+        // interleaved, and the fastest of each: load on the machine slows both alike, and only ever adds time
+        $times = ['ada@example.org' => [], 'nobody@example.org' => []];
+        for ($i = 0; $i < 11; $i++) {
+            foreach (array_keys($times) as $login) {
                 $start = hrtime(true);
                 $this->send(null, static fn(Request $request): mixed => $auth->attempt($request, $login, 'wrong'));
-                $times[] = (hrtime(true) - $start) / 1e9;
+                $times[$login][] = (hrtime(true) - $start) / 1e9;
             }
-            sort($times);
-
-            return $times[2];
-        };
-        $wrongPassword = $time('ada@example.org');
-        $unknownUser = $time('nobody@example.org');
+        }
+        $wrongPassword = min(PHP_FLOAT_MAX, ...$times['ada@example.org']);
+        $unknownUser = min(PHP_FLOAT_MAX, ...$times['nobody@example.org']);
 
         self::assertGreaterThan(0.005, $wrongPassword, 'the hash does real work');
-        self::assertEqualsWithDelta(1.0, $unknownUser / $wrongPassword, 0.5, "wrong password {$wrongPassword} s, unknown user {$unknownUser} s");
+        // skipping the hash would make the unknown user about a hundred times faster; a factor of two allows for load
+        $ratio = $unknownUser / $wrongPassword;
+        self::assertTrue($ratio > 0.5 && $ratio < 2.0, "wrong password {$wrongPassword} s, unknown user {$unknownUser} s");
     }
 
     public function testThrottlingRefusesWithoutCheckingThePassword(): void

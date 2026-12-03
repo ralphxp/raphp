@@ -12,7 +12,8 @@
             ["guide/lifecycle.md", "Application Lifecycle"],
             ["guide/event-loop.md", "The Event Loop"],
             ["guide/container.md", "Service Container"],
-            ["guide/masters-and-workers.md", "Masters and Workers"]
+            ["guide/masters-and-workers.md", "Masters and Workers"],
+            ["guide/tracing.md", "Tracing"]
         ]},
         {"title": "The Basics", "pages": [
             ["guide/routing.md", "Routing"],
@@ -24,12 +25,14 @@
             ["guide/url-generation.md", "URL Generation"],
             ["guide/cookies.md", "Cookies"],
             ["guide/sessions.md", "Sessions"],
-            ["guide/csrf.md", "CSRF Protection"],
-            ["guide/authentication.md", "Authentication"],
             ["guide/errors.md", "Error Handling"],
             ["guide/logging.md", "Logging"],
             ["guide/websockets.md", "WebSockets"],
             ["guide/http-client.md", "HTTP Client"]
+        ]},
+        {"title": "Security", "pages": [
+            ["guide/authentication.md", "Authentication"],
+            ["guide/csrf.md", "CSRF Protection"]
         ]},
         {"title": "Workers", "pages": [
             ["guide/workers.md", "Defining Workers"],

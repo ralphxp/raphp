@@ -16,6 +16,7 @@ The developer documentation, one topic per page. Read it as a website with `php 
 - [The Event Loop](event-loop.md)
 - [Service Container](container.md)
 - [Masters and Workers](masters-and-workers.md)
+- [Tracing](tracing.md)
 
 ## The Basics
 
@@ -28,12 +29,15 @@ The developer documentation, one topic per page. Read it as a website with `php 
 - [URL Generation](url-generation.md)
 - [Cookies](cookies.md)
 - [Sessions](sessions.md)
-- [CSRF Protection](csrf.md)
-- [Authentication](authentication.md)
 - [Error Handling](errors.md)
 - [Logging](logging.md)
 - [WebSockets](websockets.md)
 - [HTTP Client](http-client.md)
+
+## Security
+
+- [Authentication](authentication.md)
+- [CSRF Protection](csrf.md)
 
 ## Workers
 

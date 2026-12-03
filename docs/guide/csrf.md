@@ -154,6 +154,7 @@ new CsrfProtection(
 
 ## See also
 
+- `examples/web-app`: a whole site with sign-up, login, forms with validation and CSRF, signed links, API tokens and traces
 - [Sessions](sessions.md), [Cookies](cookies.md) (`SameSite=Lax` already stops most cross-site posts in current
   browsers; the token covers the rest)
 - [Requests](requests.md#forms-and-uploads)

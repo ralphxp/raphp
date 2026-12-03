@@ -12,6 +12,7 @@ parameters:
     - examples
     - tools/bench
     - tools/apiref
+    - tools/release
   tmpDir: .phpstan.cache
   checkTooWideReturnTypesInProtectedAndPublicMethods: true
   checkUninitializedProperties: true
@@ -78,6 +79,7 @@ parameters:
       allowIn:
         - php/src/Process/ProcessSpawner.php
         - php/tests/Support/*
+        - tools/release/*   # the release script runs git, tar and ssh-keygen (P8.6), with array commands
     -
       function: 'stream_socket_pair()'
       message: 'Use socket_create_pair() with SOCK_CLOEXEC. stream_socket_pair() leaks descriptors into child processes (F1). Allowed in tests only.'

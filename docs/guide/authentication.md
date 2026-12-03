@@ -317,5 +317,6 @@ A program with a token and no cookie cannot be forged, so the sample exempts suc
 
 ## See also
 
+- `examples/web-app`: a whole site with sign-up, login, forms with validation and CSRF, signed links, API tokens and traces
 - [Sessions](sessions.md), [CSRF protection](csrf.md), [Calling workers](calling-workers.md)
 - [`Authenticator`](../api/Auth.md#authenticator) in the API reference

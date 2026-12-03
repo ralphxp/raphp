@@ -179,6 +179,42 @@ Most of a process's 56 MiB is not its own: a bare `php -r` already shows 52 MiB 
 
 The UI costs the master about 9 MiB of resident memory and 2 MiB of private memory more than the headless master of P2.13 (55.9 and 15.5 MiB): the shim, its fonts and the window's picture. Under the workload it does not grow. A smoke test (`UiSoakScriptTest`, 1,500 events with the test build) keeps the script working.
 
+## The web layer soak (Checkpoint 9)
+
+`php tools/bench/http-soak.php --web` against `php tools/bench/http-soak.php` (2026-12-03, one after the other, the
+same machine and load: 5,000 warm-up and 45,000 measured requests at 100 concurrent from a separate PHP process, half
+`GET /hello`, half `POST /echo`). With `--web`, every request passes `RequestTracing` (a span line formatted and
+written to /dev/null), `Sessions` and `CsrfProtection`; every `GET` comes from a new browser, so it starts a session
+and takes a CSRF token, and the store (at most 2,000 sessions) is full before the measured part and then drops its
+oldest.
+
+| | Bare server | Web layer |
+|---|---|---|
+| Failures | 0 | 0 |
+| Requests per second (measured part) | 772 | 698 |
+| p50 / p99 | 116 / 310 ms | 138 / 306 ms |
+| Server after the warm-up: RSS, private, `memory_get_usage()` | 61.5 MiB, 18.2 MiB, 1.7 MiB | 64.0 MiB, 20.2 MiB, 3.0 MiB |
+| Growth over the measured part | **RSS +420 KiB, `memory_get_usage()` +26 KiB**: pass | **RSS +468 KiB, `memory_get_usage()` +10 KiB**: pass |
+
+- Memory is flat with the web layer on: 22,500 sessions were started during the measured part and the store stayed
+  at its 2,000. The full store holds about 1.3 MiB more than the bare server, about 670 bytes a session; the default
+  of 10,000 sessions would be about 6.5 MiB.
+- The speeds are the load client's (one PHP process) as much as the server's, on a loaded desktop; the web layer's cost
+  per request is within their noise here (P7.2 measured 712 requests/s for the bare server).
+
+## The HTTP server against nginx + PHP-FPM (2026-12-03, F108)
+
+The soak's requests per second (712 to 772 above) were limited by its load client, which is written in PHP. Measured with ApacheBench instead: 20,000 requests of `GET /hello` (17 bytes of JSON), 50 concurrent, keep-alive, after a warm-up of 2,000. Four cores, PHP 8.5.12 with OPcache and no JIT, the `stream_select` loop (no ext-uv).
+
+| Server | PHP processes | Requests/s | p50 | p99 |
+|---|---|---|---|---|
+| nginx alone, no PHP (the setup's ceiling) | 0 | 8,725 | 4 ms | 33 ms |
+| nginx + PHP-FPM | 4 | 3,495 | 13 ms | 34 ms |
+| Raphp `HttpServer`, no middleware | 1 | 2,514 | 18 ms | 51 ms |
+| nginx + PHP-FPM | 1 | 2,283 | 18 ms | 57 ms |
+
+Over 30,000 requests the server used 86 % of one core: **417 µs of CPU per request**, so one process tops out near 2,400 requests/s. No request failed. The scripts were throwaway; a repeatable benchmark is part of the headless work (PROGRESS 3be).
+
 ## Findings
 
 - **F48 (measured, P2.13): the queues are bounded by message count, not bytes.** Several large calls in flight make the master's memory grow linearly with their number, with no limit but PHP's `memory_limit`. The cap on a single message (8 MiB) is the only byte limit. I have **not** changed anything. A byte budget for the outbound queue (and for the bytes of calls in flight) is the obvious fix; it is a design change to decide, not a tuning. It is recorded as risk R26. **Addressed at P8.3 (D84, proposed):** see the table after section L.

@@ -7,7 +7,7 @@
  * Test-only flags: --fail-start (exit at once), --hang-start (start, never say hello), --slow-start=<seconds> (say hello late), --marker=<file> (leave that file behind when SIGTERM arrives), --no-pdeathsig (do not ask the kernel for a signal when the master dies) and
  * --ignore-eof (stay alive when the channel closes, so only a signal can end the worker).
  *
- * It answers these methods: spin, die, sleep, bloat, argv, env, cwd, stdin, raw, pid, ppid, echo, fds, say, flood, exit, busy, handler-term,
+ * It answers these methods: trace-log, spin, die, sleep, bloat, argv, env, cwd, stdin, raw, pid, ppid, echo, fds, say, flood, exit, busy, handler-term,
  * ignore-term, fork-holder. A timer of 40 seconds ends it whatever happens, so a failed test
  * never leaves a stray process behind.
  */
@@ -175,6 +175,13 @@ $handlers->register('bloat', static function (RpcRequest $request): int {
     return posix_getpid();
 });
 $handlers->register('pid', static fn(): int => currentPid());
+// tracing (P9.7): a log line to stderr, written in the caller's trace, and the trace context the handler saw
+$handlers->register('trace-log', static function (): ?array {
+    (new Raphp\Core\Logging\LoggerFactory())->create(Raphp\Core\Logging\LogLevel::Info, channel: 'worker')->info('worker did its part');
+    $context = Raphp\Tracing\Trace::current();
+
+    return $context === null ? null : [$context->traceId, $context->spanId, $context->parentSpanId];
+});
 $handlers->register('ppid', static fn(): int => posix_getppid());
 $handlers->register('echo', static fn(RpcRequest $request): array => $request->params);
 $handlers->register('fds', static function (): array {
