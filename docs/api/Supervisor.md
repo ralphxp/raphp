@@ -127,7 +127,7 @@ Starts every declared worker. Returns at once; use `self::awaitReady()` to wait 
 ### Supervisor::awaitReady()
 
 ```php
-public function awaitReady(string $worker, ?Amp\Cancellation $cancellation = NULL): void
+public function awaitReady(string $worker, ?Raphp\Async\Cancellation $cancellation = NULL): void
 ```
 
 Waits until every member of the worker is ready.
@@ -144,7 +144,7 @@ public function call(
     array $params = [],
     ?float $timeout = NULL,
     ?Closure $onProgress = NULL,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
 ): mixed
 ```
 

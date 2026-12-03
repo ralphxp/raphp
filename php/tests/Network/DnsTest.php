@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Network;
 
-use function Amp\async;
-
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-
 use Amp\Dns\DnsConfig;
 use Amp\Dns\DnsException;
 use Amp\Dns\DnsResolver;
@@ -23,6 +16,14 @@ use Amp\Dns\StaticDnsConfigLoader;
 use Amp\Dns\UnixDnsConfigLoader;
 use Amp\Socket\UdpSocket;
 use PHPUnit\Framework\Attributes\Group;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
 use Raphp\Http\HttpClient;
 use Raphp\Network\AmpNetwork;
 use Raphp\Network\Dns;

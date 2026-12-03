@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Network;
 
-use function Amp\async;
-
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-
 use Amp\Http\Client\Request as ClientRequest;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\Response;
@@ -19,6 +12,14 @@ use Amp\Socket\ServerSocket;
 use Amp\Websocket\WebsocketClient;
 use InvalidArgumentException;
 use Psr\Log\NullLogger;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
 use Raphp\Http\HttpClient;
 use Raphp\Http\HttpClientException;
 use Raphp\Http\HttpServer;

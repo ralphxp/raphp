@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Process;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
-
-use function Amp\delay;
-
-use Amp\TimeoutCancellation;
 use Psr\Log\LoggerInterface;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+
+use function Raphp\Async\delay;
+
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Ipc\Transport\StreamTransport;
 
 /**

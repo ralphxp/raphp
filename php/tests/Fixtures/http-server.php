@@ -8,17 +8,18 @@
 
 declare(strict_types=1);
 
-use function Amp\async;
-
-use Amp\DeferredFuture;
-
-use function Amp\delay;
-
 use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\Request as ClientRequest;
 use Amp\Http\Server\Response;
 use Monolog\Handler\NullHandler;
 use Monolog\Logger;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\DeferredFuture;
+
+use function Raphp\Async\delay;
+
 use Raphp\Core\Kernel;
 use Raphp\Http\HttpServer;
 

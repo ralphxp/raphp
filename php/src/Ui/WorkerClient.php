@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Ui;
 
-use Amp\Cancellation;
 use Closure;
 use InvalidArgumentException;
+use Raphp\Async\Cancellation;
 use Raphp\Error\RpcException;
 use Raphp\Supervisor\Supervisor;
 

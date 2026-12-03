@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc\Middleware;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
-
-use function Amp\delay;
-
 use InvalidArgumentException;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+
+use function Raphp\Async\delay;
+
 use Raphp\Error\ErrorCode;
 use Raphp\Error\RequestCancelledException;
 use Raphp\Rpc\MethodCatalog;

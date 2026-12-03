@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc;
 
-use Amp\Cancellation;
+use Raphp\Async\Cancellation;
 
 /**
  * An ordered list of {@see RpcMiddleware}. {@see self::wrap()} builds the onion around a final

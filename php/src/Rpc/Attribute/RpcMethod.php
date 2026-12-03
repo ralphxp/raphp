@@ -11,7 +11,7 @@ use Attribute;
  * `#[RpcMethod('files.scan')]` (FRAMEWORK 6.4). Found by {@see \Raphp\Rpc\MethodCatalog}.
  *
  * The method's parameters are filled from the call's `params` by name and type. Three types are
- * filled by the framework instead: {@see \Raphp\Rpc\RpcRequest}, {@see \Amp\Cancellation} and
+ * filled by the framework instead: {@see \Raphp\Rpc\RpcRequest}, {@see \Raphp\Async\Cancellation} and
  * {@see \Raphp\Rpc\ProgressReporter}.
  */
 #[Attribute(Attribute::TARGET_METHOD)]

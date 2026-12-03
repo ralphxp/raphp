@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Examples\HelloGui;
 
-use Amp\DeferredCancellation;
+use Raphp\Async\DeferredCancellation;
 use Raphp\Error\RequestCancelledException;
 use Raphp\Error\RpcException;
 use Raphp\Error\WorkerCrashedException;

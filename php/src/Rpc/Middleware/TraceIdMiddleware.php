@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc\Middleware;
 
-use Amp\Cancellation;
+use Raphp\Async\Cancellation;
 use Raphp\Rpc\RpcHandler;
 use Raphp\Rpc\RpcMiddleware;
 use Raphp\Rpc\RpcRequest;

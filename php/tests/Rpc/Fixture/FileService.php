@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc\Fixture;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 use Raphp\Error\InvalidParamsException;
 use Raphp\Rpc\Attribute\Idempotent;

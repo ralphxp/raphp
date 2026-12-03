@@ -90,11 +90,11 @@ which works only from the repository; it is not meant to be packed.
 An RPC method is a public, non-static method with `#[RpcMethod('name')]`. From `examples/headless-worker`:
 
 ```php
-use Amp\Cancellation;
-use Amp\CancelledException;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
 use Raphp\Rpc\Attribute\RpcMethod;
 use Raphp\Rpc\ProgressReporter;
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 #[RpcMethod('report.build')]
 public function build(int $steps = 20, int $stepMilliseconds = 150, ?ProgressReporter $progress = null, ?Cancellation $cancellation = null): array
@@ -136,7 +136,7 @@ Parameters are filled from the call's `params` **by name**:
 - Nothing is converted. `"3"` is not an `int`. An integer is accepted for a `float`.
 - A parameter with a default may be left out. Any other is required.
 - A key in `params` that no parameter has is an error, so a typo does not pass silently.
-- Three types are given by the framework, not by the caller: `Amp\Cancellation`, `Raphp\Rpc\ProgressReporter` and
+- Three types are given by the framework, not by the caller: `Raphp\Async\Cancellation`, `Raphp\Rpc\ProgressReporter` and
   `Raphp\Rpc\RpcRequest` (the raw request).
 - Objects, enums, intersection types, variadic and by-reference parameters are refused at start.
 

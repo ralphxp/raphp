@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use function Amp\async;
-use function Amp\delay;
-use function Amp\Future\await;
-
 use Amp\Http\Server\Driver\Client;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
@@ -18,6 +14,11 @@ use InvalidArgumentException;
 use League\Uri\Http;
 use LogicException;
 use PHPUnit\Framework\Attributes\Group;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+use function Raphp\Async\delay;
+
 use Raphp\Http\Cookies;
 use Raphp\Http\MemorySessionStorage;
 use Raphp\Http\Session;

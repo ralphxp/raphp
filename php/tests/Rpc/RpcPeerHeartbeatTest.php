@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc;
 
-use function Amp\async;
-
-use Amp\Cancellation;
-use Amp\CancelledException;
-
-use function Amp\delay;
-use function Amp\Future\await;
-
 use Closure;
 use PHPUnit\Framework\Attributes\Group;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+
+use function Raphp\Async\delay;
+
 use Raphp\Error\WorkerCrashedException;
 use Raphp\Ipc\Message\Hello;
 use Raphp\Rpc\RpcPeerOptions;
@@ -324,7 +325,7 @@ final class RpcPeerHeartbeatTest extends AsyncTestCase
 
             return 'x';
         });
-        $cancel = new \Amp\DeferredCancellation();
+        $cancel = new \Raphp\Async\DeferredCancellation();
         $call = async(fn(): mixed => $pair->client->call('wait', cancellation: $cancel->getCancellation()));
         delay(0.05);
 

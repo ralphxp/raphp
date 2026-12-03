@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Support;
 
-use function Amp\delay;
-
 use PHPUnit\Framework\TestCase;
+
+use function Raphp\Async\delay;
+
 use Revolt\EventLoop;
 use Throwable;
 
@@ -45,6 +46,24 @@ abstract class AsyncTestCase extends TestCase
     {
         EventLoop::cancel($this->watchdog);
         EventLoop::setErrorHandler(null);
+    }
+
+    /**
+     * How many callbacks of a type the loop holds, referenced (they keep it running) and not.
+     *
+     * @return array{referenced: int, unreferenced: int}
+     */
+    protected function loopCallbacks(\Revolt\EventLoop\CallbackType $type): array
+    {
+        $count = ['referenced' => 0, 'unreferenced' => 0];
+        $driver = EventLoop::getDriver();
+        foreach ($driver->getIdentifiers() as $id) {
+            if ($driver->getType($id) === $type) {
+                ++$count[$driver->isReferenced($id) ? 'referenced' : 'unreferenced'];
+            }
+        }
+
+        return $count;
     }
 
     /**

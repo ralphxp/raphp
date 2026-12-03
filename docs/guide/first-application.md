@@ -134,7 +134,7 @@ The same file plays both roles. The supervisor starts the worker by running this
 
 declare(strict_types=1);
 
-use Amp\Cancellation;
+use Raphp\Async\Cancellation;
 use Amp\Http\HttpStatus;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\Response;
@@ -156,7 +156,7 @@ use Raphp\Supervisor\WorkerDefinition;
 use Raphp\Worker\WorkerArguments;
 use Raphp\Worker\WorkerRuntime;
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 require __DIR__ . '/../../vendor/autoload.php';
 

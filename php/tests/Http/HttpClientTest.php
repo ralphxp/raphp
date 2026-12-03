@@ -4,26 +4,27 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use function Amp\async;
-
 use Amp\ByteStream\ReadableIterableStream;
 use Amp\ByteStream\StreamException;
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-
-use Amp\Future;
 use Amp\Http\Client\ParseException;
 use Amp\Http\Client\Request as ClientRequest;
 use Amp\Http\Client\TimeoutException;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\Response;
 use Amp\Socket\ServerSocket;
-use Amp\TimeoutCancellation;
 use InvalidArgumentException;
 use Monolog\Handler\NullHandler;
 use Monolog\Logger;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\ClientLimits;
 use Raphp\Http\HttpClient;
 use Raphp\Http\HttpClientException;
@@ -70,7 +71,7 @@ final class HttpClientTest extends AsyncTestCase
         self::assertCount(1, $this->connections, 'one after another: one connection');
 
         $this->connections = [];
-        $bodies = Future\await(array_map(fn(int $i) => async(fn(): string => $client->request(new ClientRequest("{$this->base}/hello?n={$i}"))->getBody()->buffer()), range(1, 200)));
+        $bodies = await(array_map(fn(int $i) => async(fn(): string => $client->request(new ClientRequest("{$this->base}/hello?n={$i}"))->getBody()->buffer()), range(1, 200)));
         self::assertSame(array_fill(0, 200, 'hello'), array_values($bodies));
         self::assertSame(200, array_sum($this->connections));
         self::assertLessThanOrEqual(4, count($this->connections), '200 at once, at most 4 connections: ' . json_encode($this->connections));

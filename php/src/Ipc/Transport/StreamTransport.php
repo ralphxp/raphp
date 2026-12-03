@@ -9,10 +9,10 @@ use Amp\ByteStream\ReadableResourceStream;
 use Amp\ByteStream\ReadableStream;
 use Amp\ByteStream\WritableResourceStream;
 use Amp\ByteStream\WritableStream;
-use Amp\Cancellation;
-use Amp\DeferredFuture;
 use Closure;
 use InvalidArgumentException;
+use Raphp\Async\Cancellation;
+use Raphp\Async\DeferredFuture;
 
 /**
  * A {@see Transport} over Amp byte streams, normally the two directions of one stream socket.

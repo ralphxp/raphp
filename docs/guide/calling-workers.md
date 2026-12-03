@@ -24,11 +24,11 @@ public function call(string $worker, string $method, array $params = [], ?float 
 The samples on this page use this worker service, set up as in [defining workers](workers.md#a-complete-example):
 
 ```php
-use Amp\Cancellation;
+use Raphp\Async\Cancellation;
 use Raphp\Rpc\Attribute\Idempotent;
 use Raphp\Rpc\Attribute\RpcMethod;
 use Raphp\Rpc\ProgressReporter;
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 final class CountService
 {
@@ -97,10 +97,10 @@ This prints `1 of 3`, `2 of 3`, `3 of 3`, then `result: 3`.
 
 ## Cancelling a call
 
-Pass any `Amp\Cancellation`. A `DeferredCancellation` is the usual one:
+Pass any `Raphp\Async\Cancellation`. A `DeferredCancellation` is the usual one:
 
 ```php
-use Amp\DeferredCancellation;
+use Raphp\Async\DeferredCancellation;
 use Raphp\Error\RequestCancelledException;
 use Revolt\EventLoop;
 

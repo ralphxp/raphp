@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Batch;
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Ui\Batch\CommandBatcher;

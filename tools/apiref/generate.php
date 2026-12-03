@@ -26,7 +26,8 @@ function publicTypes(string $src): array
     /** @var SplFileInfo $file */
     foreach ($files as $file) {
         $path = $file->getPathname();
-        if (!str_ends_with($path, '.php') || str_contains($path, '/Internal/')) {
+        // functions.php holds functions, not a class (Raphp\Async): Composer loads it, and the guide describes them.
+        if (!str_ends_with($path, '.php') || str_contains($path, '/Internal/') || basename($path) === 'functions.php') {
             continue;
         }
         $name = 'Raphp\\' . str_replace('/', '\\', substr($path, strlen($src) + 1, -4));

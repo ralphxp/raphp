@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc\Internal;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
-use Amp\DeferredFuture;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredFuture;
 
 /**
  * Fibers waiting for a signal, woken one at a time in arrival order. A waiter that is cancelled

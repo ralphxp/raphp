@@ -4,20 +4,19 @@ declare(strict_types=1);
 
 namespace Raphp\Supervisor;
 
-use function Amp\async;
-
-use Amp\Cancellation;
-use Amp\CancelledException;
-use Amp\CompositeCancellation;
-
-use function Amp\Future\await;
-
-use Amp\TimeoutCancellation;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\CompositeCancellation;
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Error\RpcException;
 use Raphp\Error\WorkerUnavailableException;
 use Raphp\Ipc\Codec\Codec;

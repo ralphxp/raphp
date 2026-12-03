@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Event;
 
-use Amp\DeferredFuture;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
+use Raphp\Async\DeferredFuture;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\ShimFixture;
 use Raphp\Ui\Batch\CommandBatcher;

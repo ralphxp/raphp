@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace Raphp\Supervisor\Internal;
 
-use function Amp\async;
-
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
-use Amp\DeferredFuture;
-
-use function Amp\delay;
-use function Amp\Future\awaitFirst;
-
-use Amp\TimeoutCancellation;
 use Closure;
 use Psr\Log\LoggerInterface;
+
+use function Raphp\Async\async;
+use function Raphp\Async\awaitFirst;
+
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
+use Raphp\Async\DeferredFuture;
+
+use function Raphp\Async\delay;
+
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Error\RpcException;
 use Raphp\Ipc\Codec\Codec;
 use Raphp\Ipc\Message\EnvelopeReader;

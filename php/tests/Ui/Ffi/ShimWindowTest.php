@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Ffi;
 
-use Amp\CancelledException;
-use Amp\TimeoutCancellation;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
+use Raphp\Async\CancelledException;
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Ipc\Codec\JsonLineCodec;
 use Raphp\Ipc\Message\EnvelopeReader;
 use Raphp\Ipc\Message\Hello;

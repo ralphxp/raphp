@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc\Internal;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
 use Raphp\Error\WorkerUnavailableException;
 use SplQueue;
 

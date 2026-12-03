@@ -4,15 +4,11 @@ declare(strict_types=1);
 
 namespace Raphp\Network;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
-use Amp\CompositeCancellation;
 use Amp\Dns\DnsException;
 use Amp\Dns\DnsRecord;
 
 use function Amp\Dns\dnsResolver;
 
-use Amp\NullCancellation;
 use Amp\Socket\BindContext;
 
 use function Amp\Socket\bindUdpSocket;
@@ -30,8 +26,12 @@ use Amp\Socket\ServerTlsContext;
 use Amp\Socket\Socket;
 use Amp\Socket\SocketException;
 use Amp\Socket\UdpSocket;
-use Amp\TimeoutCancellation;
 use League\Uri\UriString;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\CompositeCancellation;
+use Raphp\Async\NullCancellation;
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Error\Text;
 
 /**

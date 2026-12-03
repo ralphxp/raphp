@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc\Internal;
 
-use function Amp\async;
+use function Raphp\Async\async;
 
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 use Raphp\Rpc\Internal\WaitList;
 use Raphp\Tests\Support\AsyncTestCase;

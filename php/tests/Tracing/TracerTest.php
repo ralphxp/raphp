@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Tracing;
 
-use function Amp\async;
-use function Amp\delay;
-use function Amp\Future\await;
-
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use Monolog\LogRecord;
 use Psr\Log\LogLevel as PsrLevel;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+use function Raphp\Async\delay;
+
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
 use Raphp\Tests\Support\AsyncTestCase;

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Filesystem\Internal;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 /**
  * Gives the event loop a turn once a slice of work has used up its time. One instance belongs to one

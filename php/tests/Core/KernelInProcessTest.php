@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Core;
 
-use function Amp\delay;
-
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use Psr\Log\AbstractLogger;
+
+use function Raphp\Async\delay;
+
 use Raphp\Core\Kernel;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\Recorder;

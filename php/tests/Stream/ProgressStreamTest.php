@@ -8,12 +8,12 @@ use function Amp\ByteStream\pipe;
 
 use Amp\ByteStream\ReadableIterableStream;
 use Amp\ByteStream\WritableBuffer;
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-
 use InvalidArgumentException;
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
 use Raphp\Filesystem\CooperativeFilesystem;
 use Raphp\Stream\ProgressStream;
 use Raphp\Tests\Support\AsyncTestCase;

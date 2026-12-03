@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ipc\Transport;
 
-use function Amp\async;
-
 use Amp\ByteStream\PendingReadError;
 use Amp\ByteStream\StreamException;
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-
 use InvalidArgumentException;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
 use Raphp\Ipc\Transport\StreamTransport;
 use Raphp\Ipc\Transport\Transport;
 use Raphp\Tests\Support\AsyncTestCase;
@@ -352,7 +353,6 @@ final class StreamTransportTest extends AsyncTestCase
 
         $received = $reader->await();
 
-        self::assertIsString($received);
         self::assertSame(1024 * 1024, strlen($received));
     }
 

@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc\Middleware;
 
-use function Amp\async;
-
-use Amp\Cancellation;
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-
 use Closure;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\DataProvider;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\Cancellation;
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
 use Raphp\Error\ApplicationException;
 use Raphp\Error\ErrorCode;
 use Raphp\Error\InternalErrorException;

@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Process;
 
-use function Amp\async;
-
 use Amp\ByteStream\ReadableStream;
-use Amp\Cancellation;
-use Amp\Future;
 use Psr\Log\LoggerInterface;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\Cancellation;
+use Raphp\Async\Future;
 use Throwable;
 
 /**
@@ -33,7 +34,7 @@ final class OutputCapture
 
     private string $pending = '';
 
-    /** @var Future<null> */
+    /** @var Future<mixed> */
     private readonly Future $done;
 
     /**
@@ -61,7 +62,7 @@ final class OutputCapture
     /**
      * Waits until the pipe has reached its end (every process holding it has exited or closed it).
      *
-     * @throws \Amp\CancelledException
+     * @throws \Raphp\Async\CancelledException
      */
     public function await(?Cancellation $cancellation = null): void
     {

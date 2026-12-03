@@ -8,11 +8,12 @@ use Amp\ByteStream\ReadableStream;
 use Amp\ByteStream\ReadableStreamIteratorAggregate;
 use Amp\ByteStream\StreamException;
 use Amp\Cancellation;
-
-use function Amp\delay;
-
 use Closure;
 use IteratorAggregate;
+
+use function Raphp\Async\delay;
+
+use Raphp\Async\Internal\AmpBridge;
 use Revolt\EventLoop;
 
 /**
@@ -52,7 +53,7 @@ final class BlobStream implements ReadableStream, IteratorAggregate
             return null;
         }
         if ($this->read > 0) {
-            delay(0, cancellation: $cancellation);
+            delay(0, cancellation: AmpBridge::optional($cancellation)); // Amp's interface hands an Amp cancellation
             if ($this->closedMeanwhile()) {
                 return null;   // closed by another fiber during the turn
             }

@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc;
 
-use function Amp\async;
-
-use Amp\Cancellation;
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-
 use Closure;
 use DI\ContainerBuilder;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\Cancellation;
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
 use Raphp\Error\InternalErrorException;
 use Raphp\Error\InvalidParamsException;
 use Raphp\Error\MethodNotFoundException;
@@ -286,7 +287,7 @@ final class AttributeHandlersTest extends AsyncTestCase
         $optional = $registry->handle(new RpcRequest('ctx.optional'));
 
         self::assertIsArray($required->result);
-        self::assertSame(\Amp\NullCancellation::class, $required->result['cancellation'], 'a parameter that cannot be null gets a cancellation that never fires');
+        self::assertSame(\Raphp\Async\NullCancellation::class, $required->result['cancellation'], 'a parameter that cannot be null gets a cancellation that never fires');
         self::assertFalse($optional->result, 'a nullable parameter gets null when there is no cancellation');
     }
 

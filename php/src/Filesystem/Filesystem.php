@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Raphp\Filesystem;
 
 use Amp\ByteStream\ReadableStream;
-use Amp\Cancellation;
-use Amp\CancelledException;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
 
 /**
  * Files and directories for application code, in place of the blocking PHP built-ins (FRAMEWORK 3.3).

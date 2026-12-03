@@ -4,21 +4,22 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc;
 
-use function Amp\async;
-
-use Amp\Cancellation;
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
-use Amp\DeferredFuture;
-
-use function Amp\delay;
-use function Amp\Future\await;
-
 use Closure;
 use InvalidArgumentException;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\Logger;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
+use Raphp\Async\DeferredFuture;
+
+use function Raphp\Async\delay;
+
 use Raphp\Error\ApplicationException;
 use Raphp\Error\ErrorCode;
 use Raphp\Error\InternalErrorException;

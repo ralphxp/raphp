@@ -4,7 +4,7 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 
 | Namespace | Types |
 |---|---|
-| [`Raphp\Async`](Async.md) | `BackgroundTasks` |
+| [`Raphp\Async`](Async.md) | `BackgroundTasks`, `Cancellation`, `CancelledException`, `CompositeCancellation`, `CompositeException`, `CompositeLengthException`, `DeferredCancellation`, `DeferredFuture`, `Future`, `NullCancellation`, `SignalCancellation`, `SignalException`, `TimeoutCancellation`, `TimeoutException`, `UnhandledFutureError` |
 | [`Raphp\Auth`](Auth.md) | `ApiTokens`, `Authenticatable`, `Authenticator`, `LoginResult`, `LoginThrottle`, `PasswordHasher`, `SodiumPasswordHasher`, `TokenUserProvider`, `UserProvider`, `WorkerPasswordHasher` |
 | [`Raphp\Core`](Core.md) | `Kernel` |
 | [`Raphp\Core\Clock`](Core-Clock.md) | `SystemClock` |

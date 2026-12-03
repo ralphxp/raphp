@@ -6,10 +6,10 @@ namespace Raphp\Rpc;
 
 use Amp\ByteStream\ReadableStream;
 use Amp\ByteStream\StreamException;
-use Amp\Cancellation;
 use InvalidArgumentException;
 use JsonSerializable;
 use LogicException;
+use Raphp\Async\Cancellation;
 use Raphp\Error\InvalidParamsException;
 use Raphp\Runtime\Libc\LibcException;
 use Raphp\Runtime\Libc\MemoryFile;

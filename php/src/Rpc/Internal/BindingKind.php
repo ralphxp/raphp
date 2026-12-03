@@ -14,7 +14,7 @@ enum BindingKind
     /** The {@see \Raphp\Rpc\RpcRequest} itself. */
     case Request;
 
-    /** The {@see \Amp\Cancellation} of the call. */
+    /** The {@see \Raphp\Async\Cancellation} of the call. */
     case Cancellation;
 
     /** The {@see \Raphp\Rpc\ProgressReporter} of the call. */

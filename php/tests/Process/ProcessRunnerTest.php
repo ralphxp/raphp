@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Process;
 
-use function Amp\async;
-
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-use function Amp\Future\await;
-
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Group;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
 use Raphp\Process\CommandException;
 use Raphp\Process\CommandOutputLimitException;
 use Raphp\Process\CommandTimeoutException;

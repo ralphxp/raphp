@@ -60,6 +60,8 @@ These come from Phase 0 findings. Each has a named step that tests it, and a lat
 | **7** | Runtime tier 2 | Sockets, HTTP client and server, WebSocket | Checkpoint 7 |
 | **8** | Tier 3 and hardening | TLS, crypto, zlib, DNS, security review, v0.1 release | Checkpoint 8 |
 | **9** | Web application layer | Cookies, sessions, forms and validation, CSRF, URL generation, authentication, tracing. **Runs between P8.5 and P8.6** (your order of 2026-12-02), so v0.1 ships with it | Checkpoint 9, then P8.6 |
+| **10** | A server of our own | The headless HTTP server and everything under it written in Raphp, so that the runtime needs no third-party package but Revolt and the PSR interfaces: our own futures and cancellation, streams, sockets, TLS, DNS, HTTP/1.1 and HTTP/2, WebSocket, sessions, container, logger, URLs, HTTP client; several server processes per port; each replacement measured; **Linux, macOS and Windows**. **Your choice of 2026-12-03** (D93, D94) | Checkpoint 10 |
+| **11** | Application services | PostgreSQL through workers, templates, errors, CORS and rate limits, commands, a scheduler and jobs, a cache, mail, an in-process test client (outline; detailed when Phase 10 ends) | Checkpoint 11 |
 
 Phases 2 and 3 are independent of each other after Phase 1 (no GUI needed for IPC, no IPC needed for the shim). I will still run them in order, so that you review one thing at a time.
 
@@ -796,8 +798,83 @@ Versioning rules, the changelog, checksums and signatures of the artefacts, the 
 
 #### P8.7 Design notes. Size S
 Accessibility through AccessKit (the roles and labels of P4.1 are the start), and what Windows and macOS would need (FRAMEWORK 11). Documents only.
+**Result (2026-12-03): written.** `docs/ACCESSIBILITY.md`: what exists (roles and labels in PHP that never reach the shim), how AccessKit's Rust crates and its winit adapter fit the shim, the changes on each side, six steps with how each is tested (Orca, and the tree read over D-Bus in the virtual compositor), costs and risks. `docs/PLATFORMS.md`: every Linux-only mechanism and its replacement on Windows and macOS, the shim's portable and per-system parts, the macOS main-thread problem with three options (a UI process recommended, measured on Linux first), and an order. D92 Proposed.
 
 **Checkpoint 8: v0.1.**
+**Prepared (2026-12-03), for your review.** v0.1.0 is tagged (`v0.1.0` on `a0515d6`, signed with the release key) and pushed; its files are signed (`dist/release/raphp-0.1.0/`). `make check` green at the release (1,876 PHP tests, 369 Rust). P8.7's notes are written. Released on GitHub on your word (https://github.com/ralphxp/raphp/releases/tag/v0.1.0). Open: Packagist (yours, later), P8.4's decisions (3ba), D88 to D90 (3bc), D92 (3bf).
+
+---
+
+### Phase 10: A server of our own (added 2026-12-03 at your request)
+
+**Goal:** a full HTTP server framework with no third-party runtime package but **Revolt** (the event loop) and the **PSR interfaces**. Every Amp package (core included), php-di, Monolog and league/uri is replaced by Raphp's own code, one at a time, behind the API applications already use. Faster per request and per process, with memory measured. **Your choices (2026-12-03, D93):** remove everything but Revolt and the PSR interfaces, Amp's core too; Raphp writes its own **HTTP/2**; request and response are **Raphp's own lean objects** (PSR-7 adapters may come later); **PostgreSQL** for the first database support (Phase 11) and the read-only benchmark. The GUI side is left as it is for now (your word of 2026-12-03). **Linux, macOS and Windows** (your word of 2026-12-03, D94): the headless server runs on all three, not Linux only.
+
+**Rules for every step.**
+- **Portable.** New code runs on Linux, macOS and Windows (x86_64 and arm64 where the runner exists). Anything system-specific sits behind a small interface with one implementation per system, chosen at start-up, and a test for each. No `/proc`, `pcntl`, Unix sockets or descriptor numbers on a path the server needs, unless behind such an interface. A feature that cannot exist on a system (for example `SO_REUSEPORT` load spreading on Windows) is said plainly in the guide, with what the server does instead.
+- **Same API.** Applications and the existing tests keep working; a test changes only where it named an Amp class.
+- **Measured.** Each step runs the P10.1 benchmark before and after; a replacement that is slower is not kept without your word.
+- **Hostile input first.** Parsers (HTTP/1.1, HPACK and frames, WebSocket, DNS, URLs) get their limits and refusals written as tests before the happy path, plus a fuzzing run.
+- `make check` green, mutation testing, PHPStan at max, a guide page where the API changes, as for every step.
+
+Baseline (F108, 2026-12-03): the bare server serves 2,514 requests/s on one process at **417 µs of CPU per request**; nginx + PHP-FPM 2,283 with one worker. Goal for Checkpoint 10: **100 µs or less per request** on one process, then a server process per core.
+
+#### P10.1 Benchmark and profile. Size M
+`tools/bench/http-compare.php`: Raphp and nginx + PHP-FPM side by side on three endpoints (a fixed response, a slow simulated wait, a CPU-heavy one); requests/s, p50, p95, p99, CPU per request, memory per idle connection and per request in flight; a profile of one request split by layer. A load tool written in C (wrk, oha or k6: installing one needs your word).
+**Done when:** one command gives repeatable numbers (three runs within 10 %); the baseline and profile are in `docs/BENCHMARKS.md`.
+
+#### P10.2 Futures and cancellation. Size M
+`Raphp\Async`: `Future`, `DeferredFuture`, `async()`, `await()`/`awaitAll()`/`awaitFirst()`/`awaitAny()`, `delay()`, `Cancellation` with timeout, deferred, composite, null and signal kinds, `CancelledException`, all on Revolt's suspensions. Every use of `Amp\` core in `php/src` moved to them. A bridge to Amp's `Cancellation` while Amp packages remain (removed in P10.12).
+**Done when:** no `php/src` file imports Amp's core except the bridge; the RPC, supervisor and HTTP tests pass unchanged; a leak test (100,000 futures, memory flat).
+
+#### P10.3 Streams, sockets, TLS and DNS. Size L
+Byte streams (readable, writable, pipes, limits), TCP and Unix servers and clients, TLS through PHP's stream crypto (certificates, SNI, ALPN for HTTP/2; whether PHP offers ALPN on server streams is checked first), and our own DNS resolver (UDP and TCP, the hosts file, a cache; the servers from `resolv.conf` on Linux and macOS and from the registry on Windows), replacing amphp/byte-stream, socket and dns. The IPC transport moves onto these streams.
+**Done when:** the network, TLS, DNS and IPC tests pass on them; no blocking call on any path (`docs/BLOCKING_CALLS.md`); the IPC soak numbers no worse.
+
+#### P10.4 The HTTP/1.1 server core. Size L
+Our own request parser (request line, headers, `Content-Length` and chunked bodies, trailers refused), connection handling (keep-alive, pipelining in order, `Expect: 100-continue`), limits and timeouts (header size and count, body, slow clients, idle), streaming request and response bodies, and **Raphp's own `Request` and `Response`**. `HttpServer`, the router and every middleware move onto them. Request smuggling cases (two lengths, a bad chunk, obsolete line folding, a bare LF) refused, each by a test.
+**Done when:** every HTTP, web-layer and example test passes on the new core; a fuzzing run of the parser finds nothing; the soak passes; the benchmark is measurably better than the baseline (the number is recorded, whatever it is).
+
+#### P10.5 Several processes on one port. Size M
+One server process per core sharing the listening socket (`SO_REUSEPORT`), started and restarted by the supervisor like workers; graceful reload (new processes first, old ones finish their requests). What is shared between them is said plainly (sessions in memory are per process: a storage that crosses processes, or affinity).
+**Per system:** Linux spreads connections with `SO_REUSEPORT`; macOS has the option but does not spread load with it, so the processes share one inherited listening socket there (each accepts from it); Windows can neither hand a socket to a child through PHP nor spread with `SO_REUSEPORT`, so there either one server process serves, or a master accepts and passes work on (decided with numbers on a Windows runner).
+**Done when:** throughput scales with the processes on this machine (numbers); a reload drops no request (test); a crashed server process is replaced; the behaviour on macOS and Windows is tested on their runners and written down.
+
+#### P10.6 HTTP/2. Size L
+HPACK (with its own Huffman tables and limits), frames, streams and their states, flow control, settings, priorities ignored as RFC 9113 allows, server push not offered; over TLS by ALPN and in clear by prior knowledge. Limits against the known attacks (rapid reset, too many streams, header lists and CONTINUATION floods, small windows).
+**Done when:** h2spec passes (a test tool, not a dependency); each attack case is refused by a test; browsers load the examples over HTTP/2.
+
+#### P10.7 WebSocket. Size M
+RFC 6455 framing, the handshake, fragmentation, control frames, close codes, size limits; per-message compression later if measured worth it. The broadcaster and heartbeat (already Raphp's) move onto it; the client too.
+**Done when:** the WebSocket tests pass; the Autobahn test suite's core cases pass.
+
+#### P10.8 Sessions, container, logger, URLs. Size M
+Our own session storage and locking (replacing amphp/http-server-session and amphp/sync), a container (explicit factories, autowiring compiled once; replacing php-di), a PSR-3 logger with the trace ids (replacing Monolog), and a URL parser for what Raphp uses (replacing league/uri).
+**Done when:** their tests pass unchanged; startup time and memory measured before and after.
+
+#### P10.9 HTTP client. Size M
+On the P10.3 sockets and the P10.4 and P10.6 parsers: pooled connections, the limits of `ClientLimits`, redirects as today (F79, F80), HTTP/2 when the server offers it.
+**Done when:** the client tests pass unchanged.
+
+#### P10.10 Processes and pipelines. Size S
+Reading workers' output and the pipelines without amphp/process and amphp/pipeline.
+**Done when:** the supervisor and process tests pass.
+
+#### P10.11 Compression and the rest. Size S
+Anything still imported from a third party in `php/src`, found by a check that fails the build.
+
+#### P10.12 The last Amp. Size S
+The bridge removed; `composer.json` requires Revolt, the PSR interfaces and the PHP extensions only (league/commonmark stays for the docs example, as a dev or example dependency).
+**Done when:** `composer why-not` style check: no runtime package but those; the single executables built and passing their self-checks.
+
+#### P10.13 Headless on macOS and Windows. Size L
+The headless steps of `docs/PLATFORMS.md` (D92), pulled in: everything under the server that is Linux-only today. Workers and IPC: the socket pair with close-on-exec set by `fcntl` on macOS, a loopback connection with a one-time token on Windows; a worker that dies with its master (`kqueue` on macOS, a job object on Windows); ending a worker without signals on Windows (`bye`, then terminate after the grace time); blobs and memory files (`shm_open` on macOS, a file mapping on Windows); process memory and the program's own path per system; stopping the server on Ctrl+C or a console close on Windows, where Revolt has no signals. The benchmark tool measures CPU and memory per system too. **CI on the three systems** (GitHub Actions runners: adding them needs your word, as it runs on your repository).
+**Done when:** `make check`'s PHP tests, the HTTP soak and the worker tests pass on Linux, macOS and Windows runners; what differs per system is listed in the guide. The order with the other steps: the portable interfaces are written as each step touches its layer; this step does what remains and turns on the three runners, and can start as soon as you say so.
+
+**Checkpoint 10:** the dependency list; the tests green on Linux, macOS and Windows; the benchmark against the baseline and against nginx + PHP-FPM; `make check` green; the soaks; h2spec and the smuggling suite.
+
+### Phase 11: Application services (outline; detailed when Phase 10 ends)
+
+PostgreSQL through a pool of workers running PDO (`pdo_pgsql` added to the managed PHP build: a rebuild, on your word), then the read-only benchmark of the comparison you shared; plain-PHP templates with escaping on by default; an error handler and error pages; CORS and general rate limiting; health and metrics endpoints; commands (`serve`, migrations, your own); a scheduler and a job queue on the workers; an in-memory cache, and a Redis client if wanted; an SMTP client; an in-process HTTP test client. An async PostgreSQL driver of our own is a later choice.
 
 ---
 

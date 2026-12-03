@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc\Internal;
 
-use Amp\Cancellation;
 use Closure;
+use Raphp\Async\Cancellation;
 use Raphp\Rpc\RpcHandler;
 use Raphp\Rpc\RpcRequest;
 use Raphp\Rpc\RpcResponse;

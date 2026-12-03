@@ -4,6 +4,20 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Added
+
+- `Raphp\Async` (plan P10.2): Raphp's own futures (`Future`, `DeferredFuture`, `async()`, `delay()`, `await()`, `awaitAll()`, `awaitFirst()`, `awaitAny()`, `awaitAnyN()`) and cancellations (`Cancellation`, `CancelledException`, `TimeoutCancellation`, `DeferredCancellation`, `CompositeCancellation`, `NullCancellation`, `SignalCancellation`), in place of Amp's core, with the same names and methods.
+- The HTTP benchmark (plan P10.1): `tools/bench/http-compare.php` measures a bare socket server, Amp's server, Raphp's server and nginx + PHP-FPM under the same load (oha): requests per second over several runs (median and spread), latency, CPU per request, memory and memory per idle connection. `tools/bench/http-target.php` is the server it measures, in three layers. Written to run on Linux, macOS and Windows; measured on Linux so far.
+- Design notes (plan P8.7): `docs/ACCESSIBILITY.md` (screen readers through AccessKit) and `docs/PLATFORMS.md` (what Windows and macOS would need).
+
+### Changed
+
+- **Breaking:** Raphp's methods now take `Raphp\Async\Cancellation`, and return and await `Raphp\Async\Future`, instead of Amp's (plan P10.2). To update, change the imports: `Amp\X` becomes `Raphp\Async\X`, and `Amp\Future\await()` becomes `Raphp\Async\await()` (the guide's event-loop page has the table). Raphp's cancellations and exceptions are still Amp's too while Raphp uses Amp packages, so they work with Amp's own functions; an RPC method declaring an `Amp\Cancellation` parameter keeps working.
+
+### Fixed
+
+- The mutation-testing tool counted a mutant as killed when PHPUnit refused its arguments and ran no test (an empty `--filter`). It now reports such a run as invalid, and an empty filter means the default one. Earlier mutation results that used an empty filter were run again (F111).
+
 ## [0.1.0] - 2026-12-03
 
 ### Security

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc\Middleware;
 
-use Amp\Cancellation;
 use InvalidArgumentException;
+use Raphp\Async\Cancellation;
 use Raphp\Error\ErrorCode;
 use Raphp\Error\RpcException;
 use Raphp\Rpc\RpcHandler;

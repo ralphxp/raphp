@@ -16,12 +16,12 @@ ends your program. `BackgroundTasks` handles every task's result for you.
 
 declare(strict_types=1);
 
-use Amp\Cancellation;
+use Raphp\Async\Cancellation;
 use Raphp\Async\BackgroundTasks;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 require __DIR__ . '/../../vendor/autoload.php';
 
@@ -82,7 +82,7 @@ A task that ends with `CancelledException` because of `cancelAll()` is logged at
 `CancelledException` from anything else, such as the task's own timeout, is a failure.
 
 There is no way to cancel one task alone through `BackgroundTasks`. For that, give the task its own
-`DeferredCancellation` and watch both, with `Amp\CompositeCancellation`.
+`DeferredCancellation` and watch both, with `Raphp\Async\CompositeCancellation`.
 
 ## Shutdown
 

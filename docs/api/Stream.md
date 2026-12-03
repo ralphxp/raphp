@@ -251,7 +251,7 @@ public function __construct(private int $maxLineBytes = \Raphp\Stream\LineBuffer
 ### LineReader::lines()
 
 ```php
-public function lines(Amp\ByteStream\ReadableStream $stream, ?Amp\Cancellation $cancellation = NULL): Generator
+public function lines(Amp\ByteStream\ReadableStream $stream, ?Raphp\Async\Cancellation $cancellation = NULL): Generator
 ```
 
 The lines of the stream, one at a time, as they arrive. A last line without a newline is delivered
@@ -264,7 +264,7 @@ too; an input that ends with a newline has no extra empty line.
 ### LineReader::pipeline()
 
 ```php
-public function pipeline(Amp\ByteStream\ReadableStream $stream, ?Amp\Cancellation $cancellation = NULL): Amp\Pipeline\Pipeline
+public function pipeline(Amp\ByteStream\ReadableStream $stream, ?Raphp\Async\Cancellation $cancellation = NULL): Amp\Pipeline\Pipeline
 ```
 
 The same lines as an `amphp/pipeline` pipeline, for `map`, `filter`, `take`, `concurrent` and the

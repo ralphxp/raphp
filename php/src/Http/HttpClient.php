@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Http;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
 use Amp\Http\Client\Connection\ConnectionLimitingPool;
 use Amp\Http\Client\Connection\DefaultConnectionFactory;
 use Amp\Http\Client\HttpClient as AmpHttpClient;
@@ -13,10 +11,12 @@ use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\HttpException;
 use Amp\Http\Client\Request;
 use Amp\Http\Client\Response;
-use Amp\NullCancellation;
 use Amp\Socket\ClientTlsContext;
 use Amp\Socket\ConnectContext;
 use Amp\Socket\DnsSocketConnector;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\NullCancellation;
 use Raphp\Error\Text;
 use Raphp\Http\Internal\BoundedConnectionFactory;
 use Raphp\Http\Internal\DropBodyOnRedirect;

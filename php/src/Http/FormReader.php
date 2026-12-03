@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Raphp\Http;
 
-use Amp\Cancellation;
 use Amp\Http\HttpStatus;
 use Amp\Http\Server\HttpErrorException;
 use Amp\Http\Server\Request;
 use InvalidArgumentException;
+use Raphp\Async\Cancellation;
 use Raphp\Http\Internal\MultipartReader;
 
 /**

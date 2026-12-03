@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Examples\HeadlessWorker;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
-
-use function Amp\delay;
-
 use Psr\Log\LoggerInterface;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+
+use function Raphp\Async\delay;
+
 use Raphp\Rpc\Attribute\Idempotent;
 use Raphp\Rpc\Attribute\RpcMethod;
 use Raphp\Rpc\ProgressReporter;

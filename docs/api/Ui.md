@@ -208,7 +208,7 @@ public function call(
     array $params = [],
     ?Closure $onProgress = NULL,
     ?float $timeout = NULL,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
 ): mixed
 ```
 

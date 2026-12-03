@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Network;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
 use Amp\Socket\ClientTlsContext;
 use Amp\Socket\ServerSocket;
 use Amp\Socket\ServerTlsContext;
 use Amp\Socket\Socket;
 use Amp\Socket\UdpSocket;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
 
 /**
  * Network services (plan P7.1, FRAMEWORK 4.2 tier 2): stream connections and listeners over TCP and Unix sockets,

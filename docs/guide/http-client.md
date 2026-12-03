@@ -88,8 +88,8 @@ The client's limits replace any set on the `Request` itself. For different limit
 To give one request less time, pass a cancellation:
 
 ```php
-use Amp\CancelledException;
-use Amp\TimeoutCancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\TimeoutCancellation;
 
 try {
     $response = $client->request(new Request('http://127.0.0.1:8080/slow'), new TimeoutCancellation(0.5));

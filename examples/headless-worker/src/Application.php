@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Raphp\Examples\HeadlessWorker;
 
-use function Amp\async;
+use function Raphp\Async\async;
 
-use Amp\DeferredCancellation;
+use Raphp\Async\DeferredCancellation;
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 use Raphp\Core\Kernel;
 use Raphp\Error\RequestCancelledException;

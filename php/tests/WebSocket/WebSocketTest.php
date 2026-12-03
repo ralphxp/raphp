@@ -4,12 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\WebSocket;
 
-use function Amp\async;
-use function Amp\delay;
-
 use Amp\Http\Server\Request;
 use Amp\Socket\Socket;
-use Amp\TimeoutCancellation;
 use Amp\Websocket\Client\WebsocketConnection;
 use Amp\Websocket\WebsocketClient;
 use Amp\Websocket\WebsocketCloseCode;
@@ -21,6 +17,11 @@ use LogicException;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\Logger;
+
+use function Raphp\Async\async;
+use function Raphp\Async\delay;
+
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\HttpServer;
 use Raphp\Network\AmpNetwork;
 use Raphp\Network\NetworkException;

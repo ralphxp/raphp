@@ -25,7 +25,7 @@ public function __construct(private array $map)
 public function process(
     Raphp\Rpc\RpcRequest $request,
     Raphp\Rpc\RpcHandler $next,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
 ): Raphp\Rpc\RpcResponse
 ```
 
@@ -64,7 +64,7 @@ public function __construct(
 public function process(
     Raphp\Rpc\RpcRequest $request,
     Raphp\Rpc\RpcHandler $next,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
 ): Raphp\Rpc\RpcResponse
 ```
 
@@ -87,7 +87,7 @@ public function __construct(private Psr\Log\LoggerInterface $logger)
 public function process(
     Raphp\Rpc\RpcRequest $request,
     Raphp\Rpc\RpcHandler $next,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
 ): Raphp\Rpc\RpcResponse
 ```
 
@@ -104,6 +104,6 @@ matched. Put it in the outbound stack.
 public function process(
     Raphp\Rpc\RpcRequest $request,
     Raphp\Rpc\RpcHandler $next,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
 ): Raphp\Rpc\RpcResponse
 ```

@@ -13,7 +13,7 @@
 
 declare(strict_types=1);
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 use Raphp\Filesystem\CooperativeFilesystem;
 use Revolt\EventLoop;

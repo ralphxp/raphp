@@ -12,7 +12,7 @@ host names, all without blocking the event loop. For HTTP use the [HTTP client](
 declare(strict_types=1);
 
 use Raphp\Network\AmpNetwork;
-use function Amp\async;
+use function Raphp\Async\async;
 
 require __DIR__ . '/../../vendor/autoload.php';
 
@@ -62,7 +62,7 @@ $listener->close();
 > ```
 >
 > A cancellation does not cut this short either: the pauses between attempts (2 then 4 seconds) do not watch it, so
-> with `cancellation: new Amp\TimeoutCancellation(0.5)` the same connect threw `CancelledException` after 2 seconds.
+> with `cancellation: new Raphp\Async\TimeoutCancellation(0.5)` the same connect threw `CancelledException` after 2 seconds.
 > Plan for a refused connection to take 2 to 6 seconds to report.
 
 With TLS, the handshake gets what is left of the timeout. A server that accepts but never answers the handshake fails
@@ -90,9 +90,9 @@ WebSocket connector install Raphp's resolver for you. If you open Amp sockets di
 development and tests, `SelfSignedCertificate::create()` writes a certificate and key into a directory:
 
 ```php
-use Amp\CancelledException;
+use Raphp\Async\CancelledException;
 use Amp\Socket\SocketException;
-use Amp\TimeoutCancellation;
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Network\SelfSignedCertificate;
 use Raphp\Network\Tls;
 

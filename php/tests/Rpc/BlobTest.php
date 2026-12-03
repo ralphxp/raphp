@@ -4,17 +4,16 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc;
 
-use function Amp\async;
-
 use Amp\ByteStream\ReadableIterableStream;
 use Amp\ByteStream\ReadableStream;
-
-use function Amp\delay;
-
 use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
+
+use function Raphp\Async\async;
+use function Raphp\Async\delay;
+
 use Raphp\Error\InvalidParamsException;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;

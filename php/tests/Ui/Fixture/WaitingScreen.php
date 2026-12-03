@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Fixture;
 
-use Amp\DeferredFuture;
+use Raphp\Async\DeferredFuture;
 use Raphp\Ui\Screen\Screen;
 use Raphp\Ui\Screen\ScreenState;
 use Raphp\Ui\Widget\Button;

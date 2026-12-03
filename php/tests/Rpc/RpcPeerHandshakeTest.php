@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc;
 
-use function Amp\async;
-use function Amp\delay;
-
 use Closure;
 use LogicException;
+
+use function Raphp\Async\async;
+use function Raphp\Async\delay;
+
 use Raphp\Error\ProtocolException;
 use Raphp\Error\WorkerUnavailableException;
 use Raphp\Ipc\Message\Hello;
@@ -128,13 +129,13 @@ final class RpcPeerHandshakeTest extends AsyncTestCase
     public function testWaitingForTheHandshakeCanBeCancelled(): void
     {
         $connection = $this->connect();
-        $cancel = new \Amp\DeferredCancellation();
+        $cancel = new \Raphp\Async\DeferredCancellation();
         $wait = async(fn() => $connection->peer->awaitHandshake($cancel->getCancellation()));
         delay(0.02);
 
         $cancel->cancel();
 
-        self::assertInstanceOf(\Amp\CancelledException::class, $this->thrownBy(fn() => $wait->await()));
+        self::assertInstanceOf(\Raphp\Async\CancelledException::class, $this->thrownBy(fn() => $wait->await()));
     }
 
     public function testPingPongAndByeMayComeBeforeTheHello(): void

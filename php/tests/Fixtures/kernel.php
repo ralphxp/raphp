@@ -9,7 +9,7 @@
 
 declare(strict_types=1);
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;

@@ -335,7 +335,7 @@ public function __construct(
 ### FormReader::read()
 
 ```php
-public function read(Amp\Http\Server\Request $request, ?Amp\Cancellation $cancellation = NULL): Raphp\Http\Form
+public function read(Amp\Http\Server\Request $request, ?Raphp\Async\Cancellation $cancellation = NULL): Raphp\Http\Form
 ```
 
 A request's body can be read once: the form is kept on the request, and a second `read()` (yours, after the
@@ -379,7 +379,7 @@ public function __construct(
 ### HttpClient::request()
 
 ```php
-public function request(Amp\Http\Client\Request $request, ?Amp\Cancellation $cancellation = NULL): Amp\Http\Client\Response
+public function request(Amp\Http\Client\Request $request, ?Raphp\Async\Cancellation $cancellation = NULL): Amp\Http\Client\Response
 ```
 
 Sends a request and returns once its headers have arrived; the body is read from the response. The client's

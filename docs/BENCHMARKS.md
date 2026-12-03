@@ -215,6 +215,54 @@ The soak's requests per second (712 to 772 above) were limited by its load clien
 
 Over 30,000 requests the server used 86 % of one core: **417 µs of CPU per request**, so one process tops out near 2,400 requests/s. No request failed. The scripts were throwaway; a repeatable benchmark is part of the headless work (PROGRESS 3be).
 
+## The HTTP benchmark by layer (plan P10.1, 2026-12-03)
+
+`php tools/bench/http-compare.php` (needs `oha`; nginx and `php-fpm` for the FPM rows). It starts each server, puts the same load on it with oha (50 keep-alive connections), and reads the server's CPU and memory from the system. The servers are `tools/bench/http-target.php` in three modes, each adding one layer, so **the difference between two modes is that layer's cost**:
+
+- **raw:** Revolt and a listening socket; reads a request up to its blank line and answers. The floor of any server on this loop.
+- **amp:** plus Amp's HTTP server, configured as Raphp configures it (limits, `TCP_NODELAY`), with a bare handler.
+- **raphp:** plus Raphp's `HttpServer`: its router and error boundary, no other middleware.
+- **fpm1, fpm4:** nginx (one worker) in front of PHP-FPM with 1 or 4 PHP processes, the usual PHP setup.
+
+Endpoints: `hello` (17 bytes of JSON), `wait` (the same after 50 ms, the loop free meanwhile; `usleep` in FPM), `cpu` (2,000 chained SHA-256 hashes). Each row is the **median of three 10 s runs** after a 5 s warm-up; spread is (fastest − slowest) ÷ median. CPU per request counts the server's PHP processes only (FPM's master and children; not nginx). Four cores, PHP 8.5.12, OPcache on, no JIT, the `stream_select` loop. The raw results are in `docs/bench/http-compare-2026-12-03.json`.
+
+| Server | Endpoint | Requests/s | Spread | p50 ms | p99 ms | CPU µs per request | RSS MiB | KiB per idle connection |
+|---|---|---|---|---|---|---|---|---|
+| raw | hello | 33,627 | 48 % | 1.23 | 6.22 | 20.1 | 61.8 | 6.5 |
+| raw | wait | 981 | 0 % | 50.57 | 53.98 | 132.5 | 62.2 | 6.5 |
+| raw | cpu | 548 | 14 % | 84.42 | 187.35 | 1,788.8 | 62.1 | 6.5 |
+| amp | hello | 3,966 | 17 % | 10.42 | 28.71 | 227.1 | 79.6 | 27.8 |
+| amp | wait | 969 | 1 % | 50.75 | 60.56 | 462.4 | 80.0 | 27.8 |
+| amp | cpu | 452 | 4 % | 109.79 | 151.77 | 2,156.1 | 79.9 | 27.8 |
+| raphp | hello | 4,196 | 38 % | 10.41 | 29.72 | 215.1 | 79.7 | 28.1 |
+| raphp | wait | 977 | 0 % | 50.68 | 58.60 | 350.8 | 80.1 | 28.1 |
+| raphp | cpu | 477 | 5 % | 99.13 | 159.69 | 2,040.2 | 80.0 | 28.1 |
+| fpm1 | hello | 5,608 | 28 % | 8.14 | 24.98 | 138.7 | 71.3 | – |
+| fpm1 | wait | 15 | 1 % | 2,535.65 | 4,970.31 | 540.5 | 71.9 | – |
+| fpm1 | cpu | 433 | 10 % | 103.32 | 170.57 | 2,162.2 | 72.2 | – |
+| fpm4 | hello | 6,714 | 27 % | 6.32 | 17.90 | 200.2 | 136.2 | – |
+| fpm4 | wait | 74 | 1 % | 648.47 | 1,146.08 | 392.4 | 138.2 | – |
+| fpm4 | cpu | 799 | 8 % | 59.39 | 86.67 | 3,638.4 | 139.1 | – |
+
+**The profile by layer (hello, CPU per request):**
+
+| Layer | Cost | Share of Raphp's 215 µs |
+|---|---|---|
+| The loop and a socket (raw) | 20 µs | 9 % |
+| Amp's HTTP server (amp − raw) | about 207 µs | about 96 % |
+| Raphp's router and error boundary (raphp − amp) | none measurable (−12 µs, inside the noise) | – |
+
+What it says:
+
+- **Amp's HTTP layer is nearly all of the cost** of a small request. Replacing it (P10.4) is where the 100 µs target is won or lost. The raw server shows the floor is about a tenth of that.
+- **Memory per idle connection:** 28 KiB with Amp's server, 6.5 KiB on the bare loop.
+- **Waiting:** a 50 ms wait costs a Raphp process nothing but the wait: 977 requests/s from one process, against 15 from one FPM process and 74 from four.
+- **CPU-heavy requests** run at the speed of PHP itself in every setup (about 2 ms of hashing each); four FPM processes use four cores, one Raphp process one. Several server processes per port is P10.5.
+- **Spread:** the `wait` and `cpu` rows are within the plan's 10 % (except raw cpu, 14 %). The `hello` rows are not (17 to 48 %): this machine was also running a desktop and browsers (load about 4 on 4 cores), and the fastest server is the most disturbed. F110.
+- F108's ApacheBench figures (2,514 requests/s for Raphp, 417 µs) were measured with ab sharing the same cores; with oha and this method the same server shows 4,196 and 215 µs. Later steps compare against **this** table, run the same way.
+
+A function-level profile inside Amp's layer needs a profiler extension (excimer or SPX), which this PHP lacks; installing one needs your word. The layer split is enough to choose what to replace first.
+
 ## Findings
 
 - **F48 (measured, P2.13): the queues are bounded by message count, not bytes.** Several large calls in flight make the master's memory grow linearly with their number, with no limit but PHP's `memory_limit`. The cap on a single message (8 MiB) is the only byte limit. I have **not** changed anything. A byte budget for the outbound queue (and for the bytes of calls in flight) is the obvious fix; it is a design change to decide, not a tuning. It is recorded as risk R26. **Addressed at P8.3 (D84, proposed):** see the table after section L.

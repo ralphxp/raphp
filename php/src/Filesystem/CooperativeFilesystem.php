@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Raphp\Filesystem;
 
 use Amp\ByteStream\ReadableStream;
-use Amp\Cancellation;
 use InvalidArgumentException;
+use Raphp\Async\Cancellation;
 use Raphp\Filesystem\Internal\TimeSlice;
 
 /**

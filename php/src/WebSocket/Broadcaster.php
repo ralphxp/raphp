@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\WebSocket;
 
-use function Amp\async;
-
 use Amp\Websocket\WebsocketClient;
 use Amp\Websocket\WebsocketCloseCode;
 use InvalidArgumentException;
+
+use function Raphp\Async\async;
+
 use SplQueue;
 use Throwable;
 
@@ -100,7 +101,7 @@ final class Broadcaster
             ++$queued;
             if (!$this->clients[$id]['sending']) {
                 $this->clients[$id]['sending'] = true;
-                async($this->drain(...), $id)->ignore();
+                async(fn() => $this->drain($id))->ignore();
             }
         }
 

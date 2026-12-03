@@ -12,7 +12,7 @@
 
 declare(strict_types=1);
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 use Raphp\Filesystem\CooperativeFilesystem;
 use Raphp\Process\ProcessRunner;
@@ -51,8 +51,8 @@ EventLoop::queue(static function (): void {
 
     echo "== Longest stall of the event loop (1 ms timer), on this machine\n";
     echo "  -- blocking built-ins\n";
-    stall('usleep(50_000)', 'Amp\delay(0.05)', static fn() => usleep(50_000));
-    stall('time_nanosleep(0, 50_000_000)', 'Amp\delay(0.05)', static fn() => time_nanosleep(0, 50_000_000));
+    stall('usleep(50_000)', 'Raphp\Async\delay(0.05)', static fn() => usleep(50_000));
+    stall('time_nanosleep(0, 50_000_000)', 'Raphp\Async\delay(0.05)', static fn() => time_nanosleep(0, 50_000_000));
     stall("exec('sleep 0.05')", 'ProcessRunner::run()', static fn() => exec('sleep 0.05'));
     stall("shell_exec('sleep 0.05')", 'ProcessRunner::run()', static fn() => shell_exec('sleep 0.05'));
     stall("system('sleep 0.05 > /dev/null')", 'ProcessRunner::run()', static fn() => system('sleep 0.05 > /dev/null'));
@@ -80,7 +80,7 @@ EventLoop::queue(static function (): void {
     echo "  -- their replacements\n";
     $fs = new CooperativeFilesystem();
     $runner = new ProcessRunner();
-    stall('Amp\delay(0.05)', '', static fn() => delay(0.05));
+    stall('Raphp\Async\delay(0.05)', '', static fn() => delay(0.05));
     stall("ProcessRunner::run(['sleep', '0.05']), the first call", 'loads classes, starts the machinery', static fn() => $runner->run(['sleep', '0.05']));
     stall("ProcessRunner::run(['sleep', '0.05']), later calls", 'the fork is the stall', static fn() => $runner->run(['sleep', '0.05']));
     stall("ProcessRunner::run(['sleep', '0.05']), later calls", 'the fork is the stall', static fn() => $runner->run(['sleep', '0.05']));

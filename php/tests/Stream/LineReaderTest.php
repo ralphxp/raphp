@@ -9,12 +9,12 @@ use Amp\ByteStream\ReadableStream;
 
 use function Amp\ByteStream\splitLines;
 
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-
 use InvalidArgumentException;
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
 use Raphp\Filesystem\CooperativeFilesystem;
 use Raphp\Stream\LineReader;
 use Raphp\Stream\LineTooLongException;

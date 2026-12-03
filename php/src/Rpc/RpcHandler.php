@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc;
 
-use Amp\Cancellation;
+use Raphp\Async\Cancellation;
 
 /**
  * Something that answers a call: the end of a middleware chain, or the next link in it.

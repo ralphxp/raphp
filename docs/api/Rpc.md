@@ -83,7 +83,7 @@ public static function fromString(string $bytes): Raphp\Rpc\Blob
 public static function fromStream(
     Amp\ByteStream\ReadableStream $source,
     int $maxBytes,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
 ): Raphp\Rpc\Blob
 ```
 
@@ -186,7 +186,7 @@ public function methods(): array
 ### HandlerRegistry::handle()
 
 ```php
-public function handle(Raphp\Rpc\RpcRequest $request, ?Amp\Cancellation $cancellation = NULL): Raphp\Rpc\RpcResponse
+public function handle(Raphp\Rpc\RpcRequest $request, ?Raphp\Async\Cancellation $cancellation = NULL): Raphp\Rpc\RpcResponse
 ```
 
 ## MethodCatalog
@@ -313,7 +313,7 @@ It may wait for I/O; because it runs in a Fiber it reads as ordinary sequential 
 ### RpcHandler::handle()
 
 ```php
-abstract public function handle(Raphp\Rpc\RpcRequest $request, ?Amp\Cancellation $cancellation = NULL): Raphp\Rpc\RpcResponse
+abstract public function handle(Raphp\Rpc\RpcRequest $request, ?Raphp\Async\Cancellation $cancellation = NULL): Raphp\Rpc\RpcResponse
 ```
 
 ## RpcMiddleware
@@ -330,7 +330,7 @@ short circuit). Layers run in registration order, the first outermost.
 abstract public function process(
     Raphp\Rpc\RpcRequest $request,
     Raphp\Rpc\RpcHandler $next,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
 ): Raphp\Rpc\RpcResponse
 ```
 
@@ -412,7 +412,7 @@ The other side's `hello`, or null while it has not arrived (or when no handshake
 ### RpcPeer::awaitHandshake()
 
 ```php
-public function awaitHandshake(?Amp\Cancellation $cancellation = NULL): Raphp\Ipc\Message\Hello
+public function awaitHandshake(?Raphp\Async\Cancellation $cancellation = NULL): Raphp\Ipc\Message\Hello
 ```
 
 Waits for the other side's `hello` and returns it.
@@ -440,7 +440,7 @@ public function call(
     array $params = [],
     ?float $timeout = NULL,
     ?Closure $onProgress = NULL,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
 ): mixed
 ```
 
@@ -454,7 +454,7 @@ Calls a method on the other side and waits for the result.
 ### RpcPeer::notify()
 
 ```php
-public function notify(string $method, array $params = [], ?Amp\Cancellation $cancellation = NULL): void
+public function notify(string $method, array $params = [], ?Raphp\Async\Cancellation $cancellation = NULL): void
 ```
 
 Sends an event that belongs to no request and expects no answer. Waits when the outbound
@@ -490,7 +490,7 @@ Why the connection ended: the error calls were failed with. Null while it is ope
 ### RpcPeer::awaitClosed()
 
 ```php
-public function awaitClosed(?Amp\Cancellation $cancellation = NULL): void
+public function awaitClosed(?Raphp\Async\Cancellation $cancellation = NULL): void
 ```
 
 Waits until the connection is closed and every request being handled has finished.

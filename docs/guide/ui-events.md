@@ -38,7 +38,7 @@ The [`UiEvent`](../api/Ui-Event.md#uievent) carries the event's `type`, its raw 
 Handlers run in the master process, on the same [event loop](event-loop.md) that keeps the window alive. While a
 handler computes, nothing else in the master runs.
 
-- **Fine:** changing state, short calculations, awaiting something asynchronous (a worker call, `Amp\delay()`, an
+- **Fine:** changing state, short calculations, awaiting something asynchronous (a worker call, `Raphp\Async\delay()`, an
   HTTP request with Raphp's [HTTP client](http-client.md), reading a file through the [filesystem](filesystem.md)
   service).
 - **Not fine:** anything that blocks the process: `sleep()`, `file_get_contents()` of a large file, `exec()`, a
@@ -83,7 +83,7 @@ declare(strict_types=1);
 
 namespace App;
 
-use Amp\DeferredCancellation;
+use Raphp\Async\DeferredCancellation;
 use Raphp\Error\RequestCancelledException;
 use Raphp\Error\RpcException;
 use Raphp\Error\WorkerCrashedException;
@@ -227,7 +227,7 @@ $events->onKey = static function (UiEvent $event) use ($app, $window): void {
 A key event's fields are `key` (what it types, or a name such as `Enter`, `Escape`, `ArrowLeft`), `code` (the
 physical key, such as `KeyA`), `repeat`, `shift`, `ctrl`, `alt`, `meta` and `target` (the focused widget's id).
 Tab is not reported: it moves the focus. A listener runs directly, not in a Fiber of its own; keep it quick, and
-start anything that waits with `Amp\async()`.
+start anything that waits with `Raphp\Async\async()`.
 
 The application also publishes `HandlerFailed` to that dispatcher when a handler throws.
 

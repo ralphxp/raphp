@@ -4,14 +4,16 @@ declare(strict_types=1);
 
 namespace Raphp\Ui\Event;
 
-use function Amp\async;
-
-use Amp\CancelledException;
-use Amp\Future;
 use Closure;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
+
+use function Raphp\Async\async;
+use function Raphp\Async\awaitAll;
+
+use Raphp\Async\CancelledException;
+use Raphp\Async\Future;
 use Raphp\Ui\Batch\CommandBatcher;
 use Raphp\Ui\Ffi\ShimEvent;
 use Raphp\Ui\Tree\TextRevisions;
@@ -193,7 +195,7 @@ final class UiEventDispatcher
     public function awaitIdle(): void
     {
         while ($this->running !== []) {
-            Future\awaitAll($this->running);
+            awaitAll($this->running);
         }
     }
 

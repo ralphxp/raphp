@@ -4,14 +4,15 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc;
 
-use function Amp\async;
-
-use Amp\Cancellation;
-use Amp\CancelledException;
-
-use function Amp\delay;
-
 use Closure;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+
+use function Raphp\Async\delay;
+
 use Raphp\Error\PayloadTooLargeException;
 use Raphp\Error\ProtocolException;
 use Raphp\Error\RequestTimeoutException;

@@ -7,9 +7,9 @@ namespace Raphp\Ipc\Transport;
 use Amp\ByteStream\ClosedException;
 use Amp\ByteStream\PendingReadError;
 use Amp\ByteStream\StreamException;
-use Amp\Cancellation;
-use Amp\CancelledException;
 use Closure;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
 
 /**
  * A two-way stream of bytes between two processes (FRAMEWORK 6.1). It knows nothing about

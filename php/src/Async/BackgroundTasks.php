@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Async;
 
-use function Amp\async;
-
-use Amp\Cancellation;
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
-use Amp\Future;
 use Closure;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
@@ -29,7 +23,7 @@ use Throwable;
  */
 final class BackgroundTasks
 {
-    /** @var array<int, Future<null>> */
+    /** @var array<int, Future<mixed>> */
     private array $running = [];
 
     private int $nextId = 0;

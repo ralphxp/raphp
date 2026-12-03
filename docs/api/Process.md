@@ -230,7 +230,7 @@ public function __construct(
 ```php
 public function run(
     array $command,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
     ?string $workingDirectory = NULL,
     array $environment = [],
     ?string $input = NULL,
@@ -415,7 +415,7 @@ Ends the worker: SIGTERM, then SIGKILL if it is still running after the grace ti
 ### WorkerHandle::waitForExit()
 
 ```php
-public function waitForExit(?Amp\Cancellation $cancellation = NULL): Raphp\Process\ExitStatus
+public function waitForExit(?Raphp\Async\Cancellation $cancellation = NULL): Raphp\Process\ExitStatus
 ```
 
 Waits until the process has ended and been reaped, and its output has been read.

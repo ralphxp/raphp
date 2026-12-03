@@ -4,16 +4,17 @@ declare(strict_types=1);
 
 namespace Raphp\Examples\HttpServer;
 
-use function Amp\async;
-use function Amp\delay;
-
-use Amp\Future;
 use Amp\Http\Client\Request;
 use Amp\Http\Client\Response;
 use Amp\Socket\ClientTlsContext;
-use Amp\TimeoutCancellation;
 use Amp\Websocket\Client\WebsocketConnection;
 use Closure;
+
+use function Raphp\Async\async;
+use function Raphp\Async\delay;
+
+use Raphp\Async\Future;
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\HttpClient;
 use Raphp\WebSocket\WebSocketConnector;
 use Throwable;
@@ -161,7 +162,7 @@ final class SelfCheck
     /** @return Future<Response> */
     private function postLater(string $path, string $body): Future
     {
-        return async($this->post(...), $path, $body);
+        return async(fn(): Response => $this->post($path, $body));
     }
 
     /** @return array{ok: mixed, type: mixed, primes: mixed, pid: mixed, code: mixed, milliseconds: mixed} */

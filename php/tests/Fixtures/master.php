@@ -10,9 +10,10 @@
 
 declare(strict_types=1);
 
-use function Amp\delay;
-
 use Psr\Log\NullLogger;
+
+use function Raphp\Async\delay;
+
 use Raphp\Ipc\Codec\JsonLineCodec;
 use Raphp\Ipc\Message\EnvelopeReader;
 use Raphp\Ipc\Message\Hello;

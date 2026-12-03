@@ -9,11 +9,11 @@
 
 declare(strict_types=1);
 
-use function Amp\async;
-use function Amp\Future\await;
-
 use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\Request;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
 
 require __DIR__ . '/../../vendor/autoload.php';
 

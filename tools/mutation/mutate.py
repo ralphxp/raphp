@@ -124,6 +124,11 @@ def phpunit(work: Path, args: list[str], timeout: int) -> tuple[int, str]:
     return done.returncode, (done.stdout + done.stderr).decode('utf-8', 'replace')
 
 
+def ran_tests(output: str) -> bool:
+    """Whether PHPUnit ran at least one test: its summary line ("OK (", "Tests: ") or a failure report is there."""
+    return 'OK (' in output or 'Tests: ' in output or 'FAILURES!' in output or 'ERRORS!' in output
+
+
 def main() -> int:
     arguments = sys.argv[1:]
     verbose = '-v' in arguments
@@ -166,7 +171,7 @@ def main() -> int:
             return 1
         print(f'baseline ok ({time.time() - started:.0f}s to copy and run it once)', flush=True)
 
-        killed = survived = missing = 0
+        killed = survived = missing = invalid = 0
         slowest = []
         for entry in mutants:
             file, old, new, label = entry[:4]
@@ -177,7 +182,9 @@ def main() -> int:
                 missing += 1
                 continue
 
-            pattern = entry[4] if len(entry) > 4 else default_filter(file)
+            # An empty filter means the default too: `--filter=` with nothing after it is a PHPUnit usage error, which
+            # exits non-zero and was once counted as a kill (F111).
+            pattern = entry[4] if len(entry) > 4 and entry[4] else default_filter(file)
             path.write_text(original.replace(old, new, 1))
             began = time.time()
             try:
@@ -190,7 +197,11 @@ def main() -> int:
 
             took = time.time() - began
             slowest.append((took, label))
-            if code == 0:
+            if code != 0 and code != 124 and not ran_tests(output):  # 124: the tests hung, which detects the mutant
+                # PHPUnit stopped before running a test (a usage or configuration error): the mutant proves nothing.
+                print(f'  INVALID   {label}  (no test ran: {output.strip().splitlines()[-1] if output.strip() else "no output"})', flush=True)
+                invalid += 1
+            elif code == 0:
                 print(f'  SURVIVED  {label}', flush=True)
                 survived += 1
             else:
@@ -199,11 +210,11 @@ def main() -> int:
                     print(f'  killed    {label}  ({took:.1f}s)', flush=True)
 
         slowest.sort(reverse=True)
-        print(f'\nmutants: {killed + survived + missing}   killed: {killed}   SURVIVED: {survived}   not applicable: {missing}   '
-              f'time: {time.time() - started:.0f}s')
+        print(f'\nmutants: {killed + survived + missing + invalid}   killed: {killed}   SURVIVED: {survived}   not applicable: {missing}   '
+              f'INVALID: {invalid}   time: {time.time() - started:.0f}s')
         if verbose and slowest:
             print('slowest: ' + ', '.join(f'{t:.1f}s {l}' for t, l in slowest[:3]))
-        return 0
+        return 1 if invalid else 0
     finally:
         shutil.rmtree(work, ignore_errors=True)
 

@@ -1,0 +1,286 @@
+{
+    "machine": {
+        "cpus": 4,
+        "php": "8.5.12",
+        "opcache": true,
+        "jit": "disable",
+        "uv": false,
+        "oha": "oha 1.17.0"
+    },
+    "seconds": 10,
+    "runs": 3,
+    "warmup": 5,
+    "connections": 50,
+    "results": [
+        {
+            "server": "raw",
+            "endpoint": "hello",
+            "requests_per_second": 33627,
+            "ok": 336360,
+            "other_status": 0,
+            "p50_ms": 1.23,
+            "p99_ms": 6.22,
+            "cpu_us_per_request": 20.1,
+            "runs": [
+                22275.2,
+                33627,
+                38339.5
+            ],
+            "spread": 0.478,
+            "rss_mib": 61.8,
+            "kib_per_idle_connection": 6.5
+        },
+        {
+            "server": "raw",
+            "endpoint": "wait",
+            "requests_per_second": 980.9,
+            "ok": 9812,
+            "other_status": 0,
+            "p50_ms": 50.57,
+            "p99_ms": 53.98,
+            "cpu_us_per_request": 132.5,
+            "runs": [
+                979.8,
+                980.9,
+                982.3
+            ],
+            "spread": 0.003,
+            "rss_mib": 62.2,
+            "kib_per_idle_connection": 6.5
+        },
+        {
+            "server": "raw",
+            "endpoint": "cpu",
+            "requests_per_second": 548.2,
+            "ok": 5484,
+            "other_status": 0,
+            "p50_ms": 84.42,
+            "p99_ms": 187.35,
+            "cpu_us_per_request": 1788.8,
+            "runs": [
+                487.7,
+                548.2,
+                564.1
+            ],
+            "spread": 0.139,
+            "rss_mib": 62.1,
+            "kib_per_idle_connection": 6.5
+        },
+        {
+            "server": "amp",
+            "endpoint": "hello",
+            "requests_per_second": 3966.4,
+            "ok": 39674,
+            "other_status": 0,
+            "p50_ms": 10.42,
+            "p99_ms": 28.71,
+            "cpu_us_per_request": 227.1,
+            "runs": [
+                3833.1,
+                3966.4,
+                4516
+            ],
+            "spread": 0.172,
+            "rss_mib": 79.6,
+            "kib_per_idle_connection": 27.8
+        },
+        {
+            "server": "amp",
+            "endpoint": "wait",
+            "requests_per_second": 968.6,
+            "ok": 9689,
+            "other_status": 0,
+            "p50_ms": 50.75,
+            "p99_ms": 60.56,
+            "cpu_us_per_request": 462.4,
+            "runs": [
+                958.1,
+                968.6,
+                969.4
+            ],
+            "spread": 0.012,
+            "rss_mib": 80,
+            "kib_per_idle_connection": 27.8
+        },
+        {
+            "server": "amp",
+            "endpoint": "cpu",
+            "requests_per_second": 452.1,
+            "ok": 4522,
+            "other_status": 0,
+            "p50_ms": 109.79,
+            "p99_ms": 151.77,
+            "cpu_us_per_request": 2156.1,
+            "runs": [
+                450.9,
+                452.1,
+                468.7
+            ],
+            "spread": 0.039,
+            "rss_mib": 79.9,
+            "kib_per_idle_connection": 27.8
+        },
+        {
+            "server": "raphp",
+            "endpoint": "hello",
+            "requests_per_second": 4196,
+            "ok": 41972,
+            "other_status": 0,
+            "p50_ms": 10.41,
+            "p99_ms": 29.72,
+            "cpu_us_per_request": 215.1,
+            "runs": [
+                2913.2,
+                4196,
+                4491.4
+            ],
+            "spread": 0.376,
+            "rss_mib": 79.7,
+            "kib_per_idle_connection": 28.1
+        },
+        {
+            "server": "raphp",
+            "endpoint": "wait",
+            "requests_per_second": 977.4,
+            "ok": 9777,
+            "other_status": 0,
+            "p50_ms": 50.68,
+            "p99_ms": 58.6,
+            "cpu_us_per_request": 350.8,
+            "runs": [
+                975.9,
+                977.4,
+                978.3
+            ],
+            "spread": 0.002,
+            "rss_mib": 80.1,
+            "kib_per_idle_connection": 28.1
+        },
+        {
+            "server": "raphp",
+            "endpoint": "cpu",
+            "requests_per_second": 477.1,
+            "ok": 4774,
+            "other_status": 0,
+            "p50_ms": 99.13,
+            "p99_ms": 159.69,
+            "cpu_us_per_request": 2040.2,
+            "runs": [
+                460.1,
+                477.1,
+                481.9
+            ],
+            "spread": 0.046,
+            "rss_mib": 80,
+            "kib_per_idle_connection": 28.1
+        },
+        {
+            "server": "fpm1",
+            "endpoint": "hello",
+            "requests_per_second": 5608.3,
+            "ok": 56093,
+            "other_status": 0,
+            "p50_ms": 8.14,
+            "p99_ms": 24.98,
+            "cpu_us_per_request": 138.7,
+            "runs": [
+                4094.8,
+                5608.3,
+                5653
+            ],
+            "spread": 0.278,
+            "rss_mib": 71.3,
+            "kib_per_idle_connection": null
+        },
+        {
+            "server": "fpm1",
+            "endpoint": "wait",
+            "requests_per_second": 14.8,
+            "ok": 148,
+            "other_status": 0,
+            "p50_ms": 2535.65,
+            "p99_ms": 4970.31,
+            "cpu_us_per_request": 540.5,
+            "runs": [
+                14.7,
+                14.8,
+                14.8
+            ],
+            "spread": 0.007,
+            "rss_mib": 71.9,
+            "kib_per_idle_connection": null
+        },
+        {
+            "server": "fpm1",
+            "endpoint": "cpu",
+            "requests_per_second": 432.8,
+            "ok": 4329,
+            "other_status": 0,
+            "p50_ms": 103.32,
+            "p99_ms": 170.57,
+            "cpu_us_per_request": 2162.2,
+            "runs": [
+                417.4,
+                432.8,
+                459.8
+            ],
+            "spread": 0.098,
+            "rss_mib": 72.2,
+            "kib_per_idle_connection": null
+        },
+        {
+            "server": "fpm4",
+            "endpoint": "hello",
+            "requests_per_second": 6713.6,
+            "ok": 67182,
+            "other_status": 0,
+            "p50_ms": 6.32,
+            "p99_ms": 17.9,
+            "cpu_us_per_request": 200.2,
+            "runs": [
+                5630.2,
+                6713.6,
+                7430.3
+            ],
+            "spread": 0.268,
+            "rss_mib": 136.2,
+            "kib_per_idle_connection": null
+        },
+        {
+            "server": "fpm4",
+            "endpoint": "wait",
+            "requests_per_second": 73.9,
+            "ok": 739,
+            "other_status": 0,
+            "p50_ms": 648.47,
+            "p99_ms": 1146.08,
+            "cpu_us_per_request": 392.4,
+            "runs": [
+                73.6,
+                73.9,
+                74.2
+            ],
+            "spread": 0.008,
+            "rss_mib": 138.2,
+            "kib_per_idle_connection": null
+        },
+        {
+            "server": "fpm4",
+            "endpoint": "cpu",
+            "requests_per_second": 799.3,
+            "ok": 7998,
+            "other_status": 0,
+            "p50_ms": 59.39,
+            "p99_ms": 86.67,
+            "cpu_us_per_request": 3638.4,
+            "runs": [
+                798,
+                799.3,
+                858.4
+            ],
+            "spread": 0.076,
+            "rss_mib": 139.1,
+            "kib_per_idle_connection": null
+        }
+    ]
+}

@@ -10,12 +10,12 @@ use Amp\Http\Server\Driver\Client;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
 use Amp\Http\Server\Response;
-use Amp\TimeoutCancellation;
 use League\Uri\Http;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use Monolog\LogRecord;
 use PHPUnit\Framework\Attributes\Group;
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\HttpServer;
 use Raphp\Http\RequestTracing;
 use Raphp\Process\ChannelFactory;
@@ -101,7 +101,7 @@ final class RequestTracingTest extends AsyncTestCase
             // the worker's stderr line reaches the master's log a moment later
             $deadline = microtime(true) + 5.0;
             while ($this->workerLine() === null && microtime(true) < $deadline) {
-                \Amp\delay(0.02);
+                \Raphp\Async\delay(0.02);
             }
         } finally {
             $server->stop();

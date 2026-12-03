@@ -14,12 +14,12 @@
 
 declare(strict_types=1);
 
-use Amp\Cancellation;
-
-use function Amp\delay;
-
 use DI\ContainerBuilder;
 use Psr\Log\NullLogger;
+use Raphp\Async\Cancellation;
+
+use function Raphp\Async\delay;
+
 use Raphp\Rpc\Attribute\RpcMethod;
 use Raphp\Rpc\AttributeHandlers;
 use Raphp\Rpc\Blob;

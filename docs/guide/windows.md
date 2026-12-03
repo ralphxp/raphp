@@ -32,7 +32,7 @@ use Raphp\Ui\Application;
 use Raphp\Ui\Ffi\Loader;
 use Raphp\Ui\Window;
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 require __DIR__ . '/../../vendor/autoload.php';
 

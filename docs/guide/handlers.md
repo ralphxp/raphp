@@ -93,7 +93,7 @@ Each request runs in its own fiber. When a handler waits (for a timer, a socket,
 server serves other requests meanwhile. Use Amp's functions to wait:
 
 ```php
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 $server->route('GET', '/slow', static function (Request $request): Response {
     delay(1.0);   // waits without blocking: other requests are served meanwhile
@@ -111,8 +111,8 @@ To run several things at once inside one handler, start them with `async()` and 
 use Amp\Http\Client\Request as ClientRequest;
 use Raphp\Http\HttpClient;
 
-use function Amp\async;
-use function Amp\Future\await;
+use function Raphp\Async\async;
+use function Raphp\Async\await;
 
 $server->route('GET', '/both', static function (Request $request) use ($client): Response {
     [$a, $b] = await([

@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Process;
 
-use function Amp\delay;
-
 use Closure;
 use PHPUnit\Framework\Attributes\Group;
+
+use function Raphp\Async\delay;
+
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\ChildProcess;
 use Raphp\Tests\Support\WorkerFixture;

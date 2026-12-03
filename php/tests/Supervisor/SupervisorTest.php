@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Supervisor;
 
-use function Amp\async;
-use function Amp\delay;
-
-use Amp\TimeoutCancellation;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
+
+use function Raphp\Async\async;
+use function Raphp\Async\delay;
+
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Error\RequestTimeoutException;
 use Raphp\Error\WorkerCrashedException;
 use Raphp\Error\WorkerUnavailableException;
@@ -411,7 +412,6 @@ final class SupervisorTest extends AsyncTestCase
         $this->answeredBy(); // the second finished call: the limit is reached
         $finishedAt = $long->await();
 
-        self::assertIsFloat($finishedAt);
         self::assertTrue($this->eventually(fn(): bool => $this->events->count(WorkerEventType::Recycled) === 1));
         $index = array_search(WorkerEventType::Recycled, $this->events->types(), true);
         self::assertIsInt($index);

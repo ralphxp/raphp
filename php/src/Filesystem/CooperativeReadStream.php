@@ -9,6 +9,7 @@ use Amp\ByteStream\ReadableStreamIteratorAggregate;
 use Amp\Cancellation;
 use Closure;
 use IteratorAggregate;
+use Raphp\Async\Internal\AmpBridge;
 use Raphp\Filesystem\Internal\TimeSlice;
 
 /**
@@ -45,7 +46,7 @@ final class CooperativeReadStream implements ReadableStream, IteratorAggregate
     public function read(?Cancellation $cancellation = null): ?string
     {
         while ($this->handle !== null) {
-            $this->slice->checkpoint($cancellation);
+            $this->slice->checkpoint(AmpBridge::optional($cancellation)); // Amp's interface hands an Amp cancellation
 
             $chunk = fread($this->handle, $this->chunkBytes);
             if ($chunk === false) {

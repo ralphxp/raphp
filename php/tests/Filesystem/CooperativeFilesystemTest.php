@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Filesystem;
 
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
 use InvalidArgumentException;
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
 use Raphp\Filesystem\CooperativeFilesystem;
 use Raphp\Filesystem\FileNotFoundException;
 use Raphp\Filesystem\FilesystemException;

@@ -7,8 +7,8 @@
 
 declare(strict_types=1);
 
-use Amp\Cancellation;
 use Psr\Log\NullLogger;
+use Raphp\Async\Cancellation;
 use Raphp\Rpc\HandlerRegistry;
 use Raphp\Rpc\RpcPeerOptions;
 use Raphp\Rpc\RpcRequest;
@@ -62,7 +62,7 @@ $handlers->register('stream', static function (RpcRequest $request, ?Cancellatio
     $count = is_int($count) ? $count : 1000;
     $pause = is_float($pause) || is_int($pause) ? (float) $pause : 0.002;
     for ($i = 1; $i <= $count; ++$i) {
-        \Amp\delay($pause, true, $cancellation);
+        \Raphp\Async\delay($pause, true, $cancellation);
         $request->progress->report(['done' => $i, 'total' => $count]);
     }
 

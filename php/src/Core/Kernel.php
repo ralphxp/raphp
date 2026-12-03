@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Raphp\Core;
 
-use function Amp\async;
-
-use Amp\CancelledException;
-use Amp\TimeoutCancellation;
 use Closure;
 use LogicException;
 use Psr\Log\LoggerInterface;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\CancelledException;
+use Raphp\Async\TimeoutCancellation;
 use Revolt\EventLoop;
 use Revolt\EventLoop\Suspension;
 use Throwable;

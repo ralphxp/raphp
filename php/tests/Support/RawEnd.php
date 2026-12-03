@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Support;
 
-use Amp\TimeoutCancellation;
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Error\RpcException;
 use Raphp\Ipc\Codec\Codec;
 use Raphp\Ipc\Codec\Decoder;

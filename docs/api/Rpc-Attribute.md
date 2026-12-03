@@ -18,7 +18,7 @@ Marks a public method as callable over RPC under the given name, for example
 `#[RpcMethod('files.scan')]` (FRAMEWORK 6.4). Found by `\Raphp\Rpc\MethodCatalog`.
 
 The method's parameters are filled from the call's `params` by name and type. Three types are
-filled by the framework instead: `\Raphp\Rpc\RpcRequest`, `\Amp\Cancellation` and
+filled by the framework instead: `\Raphp\Rpc\RpcRequest`, `\Raphp\Async\Cancellation` and
 `\Raphp\Rpc\ProgressReporter`.
 
 ### RpcMethod::__construct()

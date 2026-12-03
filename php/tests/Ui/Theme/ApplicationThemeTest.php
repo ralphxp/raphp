@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Theme;
 
-use function Amp\delay;
-
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
+
+use function Raphp\Async\delay;
+
 use Raphp\Core\Kernel;
 use Raphp\Tests\Support\ShimFixture;
 use Raphp\Tests\Ui\Fixture\CounterScreen;

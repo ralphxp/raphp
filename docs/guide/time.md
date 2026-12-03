@@ -26,7 +26,7 @@ Convert to the user's time zone only when you display a date: `$now->setTimezone
 > change). Use `Amp\now()` or `hrtime(true)`, which only go forward:
 >
 > ```php
-> use function Amp\delay;
+> use function Raphp\Async\delay;
 > use function Amp\now;
 >
 > $started = now();
@@ -88,11 +88,11 @@ fixed times. See [testing](testing.md).
 
 ## Waiting
 
-`Amp\delay($seconds)` suspends the current fiber; everything else keeps running. Never use `sleep()` or `usleep()`,
+`Raphp\Async\delay($seconds)` suspends the current fiber; everything else keeps running. Never use `sleep()` or `usleep()`,
 which stop the whole process.
 
 ```php
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 delay(0.5);                              // half a second
 delay(5.0, true, $cancellation);         // ends early with CancelledException when $cancellation is triggered

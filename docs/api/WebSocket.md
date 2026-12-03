@@ -94,7 +94,7 @@ public function __construct(
 ### WebSocketConnector::connect()
 
 ```php
-public function connect(string $url, array $headers = [], ?Amp\Cancellation $cancellation = NULL): Amp\Websocket\Client\WebsocketConnection
+public function connect(string $url, array $headers = [], ?Raphp\Async\Cancellation $cancellation = NULL): Amp\Websocket\Client\WebsocketConnection
 ```
 
 - `@param` array<non-empty-string, string> $headers sent with the handshake

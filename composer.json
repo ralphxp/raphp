@@ -43,7 +43,10 @@
   "autoload": {
     "psr-4": {
       "Raphp\\": "php/src/"
-    }
+    },
+    "files": [
+      "php/src/Async/functions.php"
+    ]
   },
   "autoload-dev": {
     "psr-4": {

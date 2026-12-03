@@ -15,13 +15,14 @@
 
 declare(strict_types=1);
 
-use function Amp\async;
-
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-
 use Psr\Log\NullLogger;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
 use Raphp\Core\Kernel;
 use Raphp\Error\RequestCancelledException;
 use Raphp\Process\ChannelFactory;

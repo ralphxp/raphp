@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Support;
 
-use Amp\DeferredFuture;
-use Amp\TimeoutCancellation;
 use Closure;
+use Raphp\Async\DeferredFuture;
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Ui\Ffi\Shim;
 use Raphp\Ui\Ffi\ShimEvent;
 

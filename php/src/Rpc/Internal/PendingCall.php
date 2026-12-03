@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc\Internal;
 
-use Amp\DeferredFuture;
 use Closure;
+use Raphp\Async\DeferredFuture;
 use Raphp\Rpc\RpcResponse;
 
 /**

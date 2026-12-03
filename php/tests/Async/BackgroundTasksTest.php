@@ -4,15 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Async;
 
-use function Amp\async;
-
-use Amp\Cancellation;
-use Amp\CancelledException;
-
-use function Amp\delay;
-
-use Amp\Future;
-use Amp\TimeoutCancellation;
 use ArrayObject;
 use Error;
 use Monolog\Handler\TestHandler;
@@ -20,7 +11,17 @@ use Monolog\Level;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
+
+use function Raphp\Async\async;
+
 use Raphp\Async\BackgroundTasks;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+
+use function Raphp\Async\delay;
+
+use Raphp\Async\Future;
+use Raphp\Async\TimeoutCancellation;
 use Revolt\EventLoop;
 use RuntimeException;
 use Stringable;

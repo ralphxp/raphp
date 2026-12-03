@@ -35,7 +35,7 @@ public function __construct(int $chunkBytes = self::DEFAULT_CHUNK_BYTES, private
 ### CooperativeFilesystem::read()
 
 ```php
-public function read(string $path, ?Amp\Cancellation $cancellation = NULL, ?int $maxBytes = NULL): string
+public function read(string $path, ?Raphp\Async\Cancellation $cancellation = NULL, ?int $maxBytes = NULL): string
 ```
 
 ### CooperativeFilesystem::write()
@@ -44,7 +44,7 @@ public function read(string $path, ?Amp\Cancellation $cancellation = NULL, ?int 
 public function write(
     string $path,
     string $contents,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
     bool $append = false,
 ): void
 ```
@@ -64,7 +64,7 @@ public function stat(string $path, bool $followLinks = true): Raphp\Filesystem\F
 ### CooperativeFilesystem::list()
 
 ```php
-public function list(string $path, ?Amp\Cancellation $cancellation = NULL): array
+public function list(string $path, ?Raphp\Async\Cancellation $cancellation = NULL): array
 ```
 
 ## CooperativeReadStream
@@ -186,7 +186,7 @@ ext-uv, and none is required.
 ### Filesystem::read()
 
 ```php
-abstract public function read(string $path, ?Amp\Cancellation $cancellation = NULL, ?int $maxBytes = NULL): string
+abstract public function read(string $path, ?Raphp\Async\Cancellation $cancellation = NULL, ?int $maxBytes = NULL): string
 ```
 
 The whole content of a file. It is for files that fit comfortably in memory (settings, source,
@@ -219,7 +219,7 @@ runs between chunks.
 abstract public function write(
     string $path,
     string $contents,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
     bool $append = false,
 ): void
 ```
@@ -243,7 +243,7 @@ abstract public function stat(string $path, bool $followLinks = true): Raphp\Fil
 ### Filesystem::list()
 
 ```php
-abstract public function list(string $path, ?Amp\Cancellation $cancellation = NULL): array
+abstract public function list(string $path, ?Raphp\Async\Cancellation $cancellation = NULL): array
 ```
 
 The names (not paths) in a directory, sorted, without "." and "..".

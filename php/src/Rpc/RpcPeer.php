@@ -4,22 +4,23 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc;
 
-use function Amp\async;
-
 use Amp\ByteStream\StreamException;
-use Amp\Cancellation;
-use Amp\CancelledException;
-use Amp\CompositeCancellation;
-use Amp\DeferredCancellation;
-use Amp\DeferredFuture;
-
-use function Amp\delay;
-
-use Amp\TimeoutCancellation;
 use Closure;
 use LogicException;
 use Psr\Log\LoggerInterface;
+
+use function Raphp\Async\async;
+
 use Raphp\Async\BackgroundTasks;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\CompositeCancellation;
+use Raphp\Async\DeferredCancellation;
+use Raphp\Async\DeferredFuture;
+
+use function Raphp\Async\delay;
+
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Error\ErrorCode;
 use Raphp\Error\InternalErrorException;
 use Raphp\Error\PayloadTooLargeException;

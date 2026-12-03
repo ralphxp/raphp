@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Event;
 
-use function Amp\delay;
-
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
+
+use function Raphp\Async\delay;
+
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Ui\Event\UiEventDispatcher;
 use Raphp\Ui\Ffi\ShimEvent;

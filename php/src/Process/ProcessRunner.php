@@ -4,23 +4,24 @@ declare(strict_types=1);
 
 namespace Raphp\Process;
 
-use function Amp\async;
-
 use Amp\ByteStream\ReadableStream;
 use Amp\ByteStream\StreamException;
-use Amp\Cancellation;
-use Amp\CancelledException;
-use Amp\CompositeCancellation;
-use Amp\DeferredCancellation;
-
-use function Amp\delay;
-use function Amp\Future\await;
-
 use Amp\Process\Process;
 use Amp\Process\ProcessException;
-use Amp\TimeoutCancellation;
 use Closure;
 use InvalidArgumentException;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\CompositeCancellation;
+use Raphp\Async\DeferredCancellation;
+
+use function Raphp\Async\delay;
+
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Process\Internal\ExecutableFinder;
 use Raphp\Process\Internal\RunningCommand;
 use Throwable;
@@ -181,8 +182,8 @@ final class ProcessRunner
         };
 
         $readers = [
-            async($drain, $process->getStdout(), OutputStream::Stdout),
-            async($drain, $process->getStderr(), OutputStream::Stderr),
+            async(static fn() => $drain($process->getStdout(), OutputStream::Stdout)),
+            async(static fn() => $drain($process->getStderr(), OutputStream::Stderr)),
             async(static function () use ($process, $input): void {
                 try {
                     if ($input !== null && $input !== '') {
@@ -251,7 +252,8 @@ final class ProcessRunner
         $futures = [];
         foreach ($this->running as $command) {
             $command->stopRequested = true;
-            $futures[] = async($this->stopGroup(...), $command, $grace ?? $this->terminateGrace);
+            $wait = $grace ?? $this->terminateGrace;
+            $futures[] = async(fn() => $this->stopGroup($command, $wait));
         }
 
         await($futures);

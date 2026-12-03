@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc\Middleware;
 
-use Amp\Cancellation;
-use Amp\DeferredCancellation;
 use InvalidArgumentException;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
+use Raphp\Async\Cancellation;
+use Raphp\Async\DeferredCancellation;
 use Raphp\Error\ErrorCode;
 use Raphp\Error\InternalErrorException;
 use Raphp\Error\InvalidParamsException;

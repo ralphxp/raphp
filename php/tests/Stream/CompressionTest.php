@@ -170,7 +170,7 @@ final class CompressionTest extends AsyncTestCase
             $closed = true;
         });
         $stream->close();
-        \Amp\delay(0);   // close callbacks run on the next tick
+        \Raphp\Async\delay(0);   // close callbacks run on the next tick
         self::assertTrue($stream->isClosed());
         self::assertTrue($source->isClosed());
         self::assertTrue($closed);

@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Auth;
 
-use function Amp\async;
-use function Amp\delay;
-use function Amp\Future\await;
-
 use Amp\Http\Server\Driver\Client;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
 use Amp\Http\Server\Response;
-use Amp\TimeoutCancellation;
 use Closure;
 use InvalidArgumentException;
 use League\Uri\Http;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+use function Raphp\Async\delay;
+
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Auth\Authenticator;
 use Raphp\Auth\LoginResult;
 use Raphp\Auth\PasswordHasher;
@@ -85,7 +86,7 @@ final class WorkerPasswordHasherTest extends AsyncTestCase
         }
 
         [$gap, $results] = self::watch(static fn(): array => await(array_map(
-            static fn(array $login): \Amp\Future => async(static fn(): bool => self::login($auth, ...$login)->succeeded),
+            static fn(array $login): \Raphp\Async\Future => async(static fn(): bool => self::login($auth, ...$login)->succeeded),
             $logins,
         )));
 

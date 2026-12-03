@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Examples;
 
-use function Amp\delay;
-
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+
+use function Raphp\Async\delay;
+
 use Raphp\Core\Kernel;
 use Raphp\Examples\HelloGui\FilesScreen;
 use Raphp\Examples\HelloGui\FilesState;

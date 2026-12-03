@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\WebSocket;
 
-use Amp\Cancellation;
-use Amp\CancelledException;
 use Amp\Http\Client\Connection\DefaultConnectionFactory;
 use Amp\Http\Client\Connection\UnlimitedConnectionPool;
 use Amp\Http\Client\HttpClientBuilder;
@@ -18,6 +16,8 @@ use Amp\Websocket\Client\Rfc6455Connector;
 use Amp\Websocket\Client\WebsocketConnection;
 use Amp\Websocket\Client\WebsocketHandshake;
 use InvalidArgumentException;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
 use Raphp\Error\Text;
 use Raphp\Http\Internal\BoundedConnectionFactory;
 use Raphp\Network\Dns;

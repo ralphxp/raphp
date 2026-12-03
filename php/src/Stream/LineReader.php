@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Raphp\Stream;
 
 use Amp\ByteStream\ReadableStream;
-use Amp\Cancellation;
-use Amp\CancelledException;
 use Amp\Pipeline\Pipeline;
 use Generator;
 use InvalidArgumentException;
+use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
 
 /**
  * Reads a stream line by line, with a limit on the length of a line (see {@see LineBuffer}).

@@ -25,7 +25,7 @@ public function __construct()
 public function connect(
     string $uri,
     float $timeout = 10.0,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
     ?Amp\Socket\ClientTlsContext $tls = NULL,
 ): Amp\Socket\Socket
 ```
@@ -39,7 +39,7 @@ public function listen(string $uri, int $backlog = 128, ?Amp\Socket\ServerTlsCon
 ### AmpNetwork::resolve()
 
 ```php
-public function resolve(string $name, float $timeout = 10.0, ?Amp\Cancellation $cancellation = NULL): array
+public function resolve(string $name, float $timeout = 10.0, ?Raphp\Async\Cancellation $cancellation = NULL): array
 ```
 
 ### AmpNetwork::bindUdp()
@@ -96,7 +96,7 @@ resolved without blocking (`Dns`). TLS (P8.1): see `Tls` for the contexts.
 abstract public function connect(
     string $uri,
     float $timeout = 10.0,
-    ?Amp\Cancellation $cancellation = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
     ?Amp\Socket\ClientTlsContext $tls = NULL,
 ): Amp\Socket\Socket
 ```
@@ -123,7 +123,7 @@ your choice) before reading, as Amp has it.
 ### Network::resolve()
 
 ```php
-abstract public function resolve(string $name, float $timeout = 10.0, ?Amp\Cancellation $cancellation = NULL): array
+abstract public function resolve(string $name, float $timeout = 10.0, ?Raphp\Async\Cancellation $cancellation = NULL): array
 ```
 
 Resolves a host name to its addresses, IPv4 and IPv6, without blocking the loop (`Dns`): the hosts file

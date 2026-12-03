@@ -90,13 +90,13 @@ Both streams are read at the same time, so a command that writes a lot to one ne
 ## Timeouts and cancellation
 
 ```php
-use Amp\DeferredCancellation;
+use Raphp\Async\DeferredCancellation;
 
 $runner->run(['sleep', '10'], timeout: 0.5);
 // CommandTimeoutException: sleep did not finish within 0.5 seconds and was stopped
 
 $cancel = new DeferredCancellation();
-$runner->run(['sleep', '5'], $cancel->getCancellation());   // Amp\CancelledException once $cancel->cancel() is called
+$runner->run(['sleep', '5'], $cancel->getCancellation());   // Raphp\Async\CancelledException once $cancel->cancel() is called
 ```
 
 Stopping a command sends SIGTERM to it and to everything it started, then SIGKILL after `terminateGrace` seconds
@@ -121,7 +121,7 @@ Set the limit in the constructor. When you only stream output with `captureOutpu
 | `Raphp\Process\CommandException` | the command cannot start: `cannot run no-such-program: no such executable (searched PATH)` |
 | `Raphp\Process\CommandTimeoutException` | it ran past `timeout` and was stopped |
 | `Raphp\Process\CommandOutputLimitException` | it wrote more than `maxOutputBytes` to one stream and was stopped |
-| `Amp\CancelledException` | your cancellation was triggered; the command has been stopped |
+| `Raphp\Async\CancelledException` | your cancellation was triggered; the command has been stopped |
 | `InvalidArgumentException` | the command is not a list of strings, a part holds a NUL byte, the program name is empty, or `timeout` is not above 0 |
 
 The timeout and output-limit exceptions extend `CommandException`.

@@ -18,11 +18,12 @@
 
 declare(strict_types=1);
 
-use function Amp\async;
-use function Amp\delay;
-use function Amp\Future\await;
-
 use Psr\Log\NullLogger;
+
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+use function Raphp\Async\delay;
+
 use Raphp\Error\PayloadTooLargeException;
 use Raphp\Error\RpcException;
 use Raphp\Ipc\Codec\JsonLineCodec;

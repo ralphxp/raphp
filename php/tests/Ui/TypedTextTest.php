@@ -4,15 +4,16 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui;
 
-use function Amp\async;
-use function Amp\delay;
-
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\NullLogger;
+
+use function Raphp\Async\async;
+use function Raphp\Async\delay;
+
 use Raphp\Core\Kernel;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;

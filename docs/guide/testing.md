@@ -115,9 +115,9 @@ namespace App\Tests;
 
 use PHPUnit\Framework\TestCase;
 
-use function Amp\async;
-use function Amp\delay;
-use function Amp\Future\await;
+use function Raphp\Async\async;
+use function Raphp\Async\delay;
+use function Raphp\Async\await;
 
 final class AsyncTest extends TestCase
 {
@@ -140,7 +140,7 @@ Two things to watch:
 
 - An exception thrown in a loop callback (a timer, a fiber nobody awaits) does not fail the test by itself. Collect
   them with `Revolt\EventLoop::setErrorHandler()` in `setUp()` and assert there were none in `tearDown()`.
-- A test that waits for something that never happens hangs. Give waits a limit: `new Amp\TimeoutCancellation(5.0)`.
+- A test that waits for something that never happens hangs. Give waits a limit: `new Raphp\Async\TimeoutCancellation(5.0)`.
 
 ## Testing a worker
 
@@ -156,14 +156,14 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
 use App\CountService;
 use PHPUnit\Framework\TestCase;
 use Raphp\Rpc\ProgressReporter;
 
-use function Amp\async;
-use function Amp\delay;
+use function Raphp\Async\async;
+use function Raphp\Async\delay;
 
 final class CountServiceTest extends TestCase
 {
@@ -212,7 +212,7 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
-use Amp\TimeoutCancellation;
+use Raphp\Async\TimeoutCancellation;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -318,7 +318,7 @@ use Raphp\Ui\Ffi\Shim;
 use Raphp\Ui\Window;
 use Revolt\EventLoop;
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 final class CounterWindowTest extends TestCase
 {

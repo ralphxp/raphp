@@ -14,7 +14,7 @@ Step P2B.5. Everything in Raphp runs on one event loop per process. While one pi
 
 | Blocking call | Longest stall | Use instead | Available |
 |---|---|---|---|
-| `usleep(50_000)`, `time_nanosleep(...)` (and `sleep()`, whole seconds) | the whole wait (50 ms) | `Amp\delay(0.05)`: 2 ms | now |
+| `usleep(50_000)`, `time_nanosleep(...)` (and `sleep()`, whole seconds) | the whole wait (50 ms) | `Raphp\Async\delay(0.05)`: 2 ms | now |
 | `exec()`, `shell_exec()`, `system()`, `passthru()`, `popen()` + `fgets()`, backticks | the whole command (56 to 59 ms for a 50 ms command) | `ProcessRunner::run([...])` | now |
 | `file_get_contents()` of a local file | 63 to 124 ms for 32 MiB | `Filesystem::openRead()`: 7 ms for 32 MiB. For a small file `Filesystem::read()` | now |
 | `file_put_contents()`, `fwrite()` of a large string | 78 to 139 ms for 32 MiB | `Filesystem::write()` writes in slices, but the string must already be in memory | now (no chunked write stream yet) |
@@ -24,7 +24,7 @@ Step P2B.5. Everything in Raphp runs on one event loop per process. While one pi
 | `fgets(STDIN)`, `readline()`, `stream_get_line()` on stdin | until a line arrives | `Amp\ByteStream\getStdin()` with `LineReader`: the loop kept ticking between lines (checked) | now |
 | `file_get_contents('http://...')`, `curl_exec()`, `fsockopen()`, `stream_socket_client()`, `socket_accept()`, `mysqli`/`PDO` queries | the whole round trip | `Raphp\Network\Network` (sockets, DNS, TLS) and `Raphp\Http\HttpClient` ([guide: networking](guide/networking.md), [HTTP client](guide/http-client.md)); a database driver that blocks belongs in a worker | done (Phase 7) |
 | `gethostbyname()`, `gethostbynamel()`, `dns_get_record()` | until the resolver answers (seconds when a server is down) | `Network::resolve()` (amphp/dns, P8.1): a 300 ms answer, no pause of the loop above 50 ms. **Amp's own resolver falls back to `gethostbynamel()` for good when `/etc/resolv.conf` is missing (F87); Raphp's does not** (`docs/protocol/tier3.md`) | now |
-| `flock()` with `LOCK_EX` / `LOCK_SH` (without `LOCK_NB`) | until the lock is free | `LOCK_NB` in a loop with `Amp\delay()`, or do it in a worker | now (by hand) |
+| `flock()` with `LOCK_EX` / `LOCK_SH` (without `LOCK_NB`) | until the lock is free | `LOCK_NB` in a loop with `Raphp\Async\delay()`, or do it in a worker | now (by hand) |
 | `pcntl_wait()`, `pcntl_waitpid()` without `WNOHANG`, `proc_close()`, `stream_get_contents()` on a child's pipe | until the child acts | `ProcessRunner`. Never call `waitpid` on a Raphp worker: its exit status belongs to `WorkerHandle` (`FRAMEWORK.md` 5.1) | now |
 | `stream_select()`, `stream_set_blocking(..., true)` reads on sockets | until something happens | the loop's own streams (`Amp\ByteStream`), never your own select loop | now |
 
@@ -32,7 +32,7 @@ Step P2B.5. Everything in Raphp runs on one event loop per process. While one pi
 
 | Replacement | Longest stall |
 |---|---|
-| `Amp\delay(0.05)` | 1 to 2 ms |
+| `Raphp\Async\delay(0.05)` | 1 to 2 ms |
 | `ProcessRunner::run(['sleep', '0.05'])`, the first call in a process | 25 to 54 ms (loading classes, starting the machinery) |
 | `ProcessRunner::run(...)`, later calls | 5 to 11 ms: the fork |
 | `Filesystem::openRead()` reading 32 MiB to the end | 2 to 7 ms |
@@ -68,7 +68,7 @@ The test `php/tests/Filesystem/BlockingCallDetectorTest.php` uses the same idea.
 parameters:
     disallowedFunctionCalls:
         - function: ['usleep()', 'sleep()', 'time_nanosleep()']
-          message: 'Blocks the event loop: use Amp\delay()'
+          message: 'Blocks the event loop: use Raphp\Async\delay()'
         - function: ['exec()', 'shell_exec()', 'system()', 'passthru()', 'popen()']
           message: 'Blocks the event loop: use Raphp\Process\ProcessRunner'
         - function: ['file_get_contents()', 'file_put_contents()', 'fopen()', 'scandir()', 'glob()']

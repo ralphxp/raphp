@@ -59,7 +59,7 @@ final class BlockingCallDetectorTest extends AsyncTestCase
         });
 
         $work();
-        \Amp\delay(0.003); // let a tick happen, so a stall that ended with the work is recorded
+        \Raphp\Async\delay(0.003); // let a tick happen, so a stall that ended with the work is recorded
         EventLoop::cancel($timer);
 
         return [$longest, $ticks];
@@ -104,7 +104,7 @@ final class BlockingCallDetectorTest extends AsyncTestCase
             });
             [$blocking[]] = $this->watchTicks(function () use (&$content): void {
                 // Let the timer start ticking first, so that its next tick is overdue by the length of the stall.
-                \Amp\delay(0.003);
+                \Raphp\Async\delay(0.003);
                 $content = file_get_contents($this->file);
             });
         }

@@ -71,7 +71,7 @@ Ctrl-C in a terminal reaches every process of the group, workers included. Worke
 
 ## 5. Shutdown hooks
 
-`$kernel->onShutdown($closure, 'name')` registers work for the end. Hooks run one at a time, **last registered first**, so what you set up later is taken down earlier. Each hook runs in a fiber and may wait (`Amp\delay()`, a network call, `$supervisor->stop()`).
+`$kernel->onShutdown($closure, 'name')` registers work for the end. Hooks run one at a time, **last registered first**, so what you set up later is taken down earlier. Each hook runs in a fiber and may wait (`Raphp\Async\delay()`, a network call, `$supervisor->stop()`).
 
 All hooks together share one time budget: 5 seconds by default, set with `new Kernel($logger, shutdownTimeout: ...)`.
 
@@ -84,7 +84,7 @@ use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
 
-use function Amp\delay;
+use function Raphp\Async\delay;
 
 require __DIR__ . '/../../vendor/autoload.php';
 

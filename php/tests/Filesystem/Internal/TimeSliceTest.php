@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Filesystem\Internal;
 
-use Amp\CancelledException;
-use Amp\DeferredCancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredCancellation;
 use Raphp\Filesystem\Internal\TimeSlice;
 use Raphp\Tests\Support\AsyncTestCase;
 use Revolt\EventLoop;

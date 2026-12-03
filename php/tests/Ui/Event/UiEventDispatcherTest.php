@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Event;
 
-use Amp\CancelledException;
-use Amp\DeferredFuture;
-
-use function Amp\delay;
-
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\Logger;
+use Raphp\Async\CancelledException;
+use Raphp\Async\DeferredFuture;
+
+use function Raphp\Async\delay;
+
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Ui\Batch\RecordingSink;
 use Raphp\Ui\Batch\CommandBatcher;

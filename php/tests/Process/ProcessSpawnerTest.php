@@ -4,18 +4,19 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Process;
 
-use function Amp\async;
-
-use Amp\CancelledException;
-
-use function Amp\delay;
-
-use Amp\TimeoutCancellation;
 use Closure;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\CancelledException;
+
+use function Raphp\Async\delay;
+
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Error\WorkerCrashedException;
 use Raphp\Ipc\Codec\JsonLineCodec;
 use Raphp\Ipc\Message\EnvelopeReader;

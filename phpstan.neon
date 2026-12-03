@@ -57,6 +57,13 @@ parameters:
       message: '#^Access to an undefined property FFI::\$RAPHP_[A-Z_]+\.$#'
       paths:
         - php/tests/Ui/Ffi/*
+    # Raphp's Cancellation extends Amp's while Amp packages remain (plan P10.2 to P10.12): its callbacks receive Raphp's
+    # CancelledException, which is Amp's too, but PHPStan reads the narrower closure type as a broken contract.
+    -
+      identifier: method.childParameterType
+      paths:
+        - php/src/Async/*
+        - php/tests/Async/*
     # A C scalar made with $ffi->new() is read through its ->cdata property.
     -
       message: '#^Access to an undefined property FFI\\CData::\$cdata\.$#'
@@ -74,14 +81,57 @@ parameters:
         - php/src/Process/ProcessRunner.php
   disallowedFunctionCalls:
     -
+      function:
+        - 'Amp\async()'
+        - 'Amp\delay()'
+        - 'Amp\Future\await()'
+        - 'Amp\Future\awaitAll()'
+        - 'Amp\Future\awaitAny()'
+        - 'Amp\Future\awaitAnyN()'
+        - 'Amp\Future\awaitFirst()'
+      message: 'use Raphp\Async\async(), delay() and the await family instead (plan P10.2)'
+      allowIn:
+        - php/tests/Async/*   # tests of the bridge
+    -
       function: 'proc_open()'
       message: 'Workers are spawned only by the process spawner, with an array command (FRAMEWORK 5.1, D18). Tests may spawn throwaway scripts through php/tests/Support only, with an array command and pipes (never sockets).'
       allowIn:
         - php/src/Process/ProcessSpawner.php
         - php/tests/Support/*
         - tools/release/*   # the release script runs git, tar and ssh-keygen (P8.6), with array commands
+        - tools/bench/http-compare.php   # starts the servers it measures and oha (P10.1), with array commands
     -
       function: 'stream_socket_pair()'
       message: 'Use socket_create_pair() with SOCK_CLOEXEC. stream_socket_pair() leaks descriptors into child processes (F1). Allowed in tests only.'
       allowIn:
         - php/tests/*
+  # Amp's core is replaced by Raphp\Async (plan P10.2). Only the bridge may name it, and the classes that implement an Amp
+  # package's interface (their signatures must take Amp's Cancellation) until that package goes (P10.3, P10.9).
+  disallowedNamespaces:
+    -
+      namespace:
+        - 'Amp\Future'
+        - 'Amp\DeferredFuture'
+        - 'Amp\Cancellation'
+        - 'Amp\CancelledException'
+        - 'Amp\TimeoutCancellation'
+        - 'Amp\DeferredCancellation'
+        - 'Amp\CompositeCancellation'
+        - 'Amp\NullCancellation'
+        - 'Amp\SignalCancellation'
+        - 'Amp\TimeoutException'
+        - 'Amp\SignalException'
+        - 'Amp\CompositeException'
+        - 'Amp\CompositeLengthException'
+      message: 'use Raphp\Async instead (plan P10.2): the same names and methods'
+      allowIn:
+        - php/src/Async/*   # the bridge: Raphp's types extend Amp's until P10.12
+        - php/src/Stream/ProgressStream.php   # implements Amp\ByteStream\ReadableStream
+        - php/src/Stream/CompressingStream.php   # implements Amp\ByteStream\ReadableStream
+        - php/src/Stream/DecompressingStream.php   # implements Amp\ByteStream\ReadableStream
+        - php/src/Filesystem/CooperativeReadStream.php   # implements Amp\ByteStream\ReadableStream
+        - php/src/Rpc/Internal/BlobStream.php   # implements Amp\ByteStream\ReadableStream
+        - php/src/Http/Internal/BoundedConnectionFactory.php   # implements Amp\Http\Client\Connection\ConnectionFactory
+        - php/src/Http/Internal/DropBodyOnRedirect.php   # implements Amp\Http\Client\ApplicationInterceptor
+        - php/src/Http/Internal/RetryUnprocessed.php   # implements Amp\Http\Client\ApplicationInterceptor
+        - php/tests/Async/*   # tests of the bridge

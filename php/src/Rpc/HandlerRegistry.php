@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc;
 
-use Amp\Cancellation;
 use Closure;
 use LogicException;
+use Raphp\Async\Cancellation;
 use Raphp\Error\MethodNotFoundException;
 
 /**

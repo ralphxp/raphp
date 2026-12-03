@@ -45,7 +45,7 @@ The transport takes over the resource: do not read, write or close it yourself a
 ### StreamTransport::read()
 
 ```php
-public function read(?Amp\Cancellation $cancellation = NULL): ?string
+public function read(?Raphp\Async\Cancellation $cancellation = NULL): ?string
 ```
 
 ### StreamTransport::write()
@@ -102,7 +102,7 @@ finished sending, but this side may still write until it calls `self::end()` or
 ### Transport::read()
 
 ```php
-abstract public function read(?Amp\Cancellation $cancellation = NULL): ?string
+abstract public function read(?Raphp\Async\Cancellation $cancellation = NULL): ?string
 ```
 
 Waits for the next chunk of bytes. Returns null when the peer has finished sending (end of

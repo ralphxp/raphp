@@ -130,8 +130,8 @@ Push pieces into an Amp `Queue` from another fiber, and return its stream:
 use Amp\ByteStream\ReadableIterableStream;
 use Amp\Pipeline\Queue;
 
-use function Amp\async;
-use function Amp\delay;
+use function Raphp\Async\async;
+use function Raphp\Async\delay;
 
 $server->route('GET', '/ticks', static function (Request $request): Response {
     $queue = new Queue();

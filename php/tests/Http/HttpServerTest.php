@@ -4,12 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use function Amp\async;
-
-use Amp\DeferredFuture;
-
-use function Amp\delay;
-
 use Amp\Http\Client\HttpClient;
 use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\Request as ClientRequest;
@@ -19,13 +13,20 @@ use Amp\Http\Server\Middleware;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\RequestHandler;
 use Amp\Http\Server\Response;
-use Amp\TimeoutCancellation;
 use InvalidArgumentException;
 use LogicException;
 use Monolog\Handler\TestHandler;
 use Monolog\Level;
 use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Group;
+
+use function Raphp\Async\async;
+
+use Raphp\Async\DeferredFuture;
+
+use function Raphp\Async\delay;
+
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Router;
 use Raphp\Http\ServerLimits;

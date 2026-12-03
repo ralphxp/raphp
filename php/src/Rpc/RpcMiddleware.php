@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc;
 
-use Amp\Cancellation;
+use Raphp\Async\Cancellation;
 
 /**
  * One layer around a call, shaped like PSR-15 (FRAMEWORK 4.8). It may change the request, pass it
