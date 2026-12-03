@@ -46,11 +46,17 @@ pub(crate) struct ManualClock {
 impl ManualClock {
     pub fn advance(&self, millis: u64) {
         // Saturating: a test that advances by u64::MAX must not wrap the clock back to the past.
-        let _ = self
-            .millis
-            .fetch_update(Ordering::SeqCst, Ordering::SeqCst, |now| {
-                Some(now.saturating_add(millis))
-            });
+        // A compare-exchange loop rather than `fetch_update` (deprecated in Rust 1.100) or its successor `try_update`
+        // (not in every toolchain from the MSRV, 1.95, on).
+        let mut now = self.millis.load(Ordering::SeqCst);
+        while let Err(actual) = self.millis.compare_exchange_weak(
+            now,
+            now.saturating_add(millis),
+            Ordering::SeqCst,
+            Ordering::SeqCst,
+        ) {
+            now = actual;
+        }
     }
 }
 

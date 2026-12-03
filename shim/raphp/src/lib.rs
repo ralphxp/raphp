@@ -7,6 +7,7 @@
 //! - **The UI thread never calls PHP.**
 
 mod abi;
+mod appearance;
 mod backend;
 mod canvas;
 mod clipboard;
@@ -36,6 +37,7 @@ mod sni;
 mod status;
 mod surface;
 mod text;
+mod theme;
 mod tray;
 mod ui_thread;
 mod wayland_export;
@@ -77,6 +79,8 @@ mod test_bus;
 mod tests;
 #[cfg(test)]
 mod text_input_tests;
+#[cfg(test)]
+mod theme_tests;
 #[cfg(test)]
 mod tray_tests;
 #[cfg(test)]

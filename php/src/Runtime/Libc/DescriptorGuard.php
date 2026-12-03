@@ -18,13 +18,18 @@ use FFI\Exception as FfiException;
  * The descriptors a child is meant to have (its standard streams, the channel on 3) are named in the
  * `proc_open` call, which gives them to the child whatever their own flag.
  *
- * It uses `close_range(first, last, CLOSE_RANGE_CLOEXEC)` (glibc 2.34, Linux 5.11: the floor the shim has
- * anyway) and, where the kernel lacks it, one `fcntl` per descriptor listed in `/proc/self/fd`. A descriptor
+ * It uses the `close_range(first, last, CLOSE_RANGE_CLOEXEC)` system call (Linux 5.11), through `syscall()` and not
+ * glibc's wrapper (glibc 2.34): a standalone binary is built for glibc 2.17, and FFI resolves every declared function
+ * when it loads, so a declared `close_range` alone would fail there (F75). Where the kernel lacks it, one `fcntl` per
+ * descriptor listed in `/proc/self/fd`. A descriptor
  * another thread opens during the sweep is missed; libraries that open close-on-exec, as they should, never need it.
  */
 final class DescriptorGuard
 {
     private const int CLOSE_RANGE_CLOEXEC = 4;
+
+    /** The system call's number on x86_64, the one architecture Raphp builds for so far. */
+    private const int SYS_CLOSE_RANGE = 436;
 
     private const int F_GETFD = 1;
 
@@ -52,7 +57,7 @@ final class DescriptorGuard
     {
         $libc = $this->libc();
 
-        if ($this->useCloseRange && $libc->close_range($first, 0xFFFF_FFFF, self::CLOSE_RANGE_CLOEXEC) === 0) {
+        if ($this->useCloseRange && php_uname('m') === 'x86_64' && $libc->syscall(self::SYS_CLOSE_RANGE, $first, 0xFFFF_FFFF, self::CLOSE_RANGE_CLOEXEC) === 0) {
             return;
         }
 
@@ -89,7 +94,7 @@ final class DescriptorGuard
         }
 
         try {
-            $this->libc = FFI::cdef('int close_range(unsigned int first, unsigned int last, int flags); int fcntl(int fd, int cmd, ...);', $this->library);
+            $this->libc = FFI::cdef('long syscall(long number, ...); int fcntl(int fd, int cmd, ...);', $this->library);
         } catch (FfiException $exception) {
             throw new LibcException("{$this->library} could not be loaded: " . $exception->getMessage(), 0, $exception);
         }

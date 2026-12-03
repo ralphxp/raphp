@@ -627,6 +627,8 @@ fn the_options_follow_the_kind() {
 struct Log {
     calls: Vec<(String, String, String, Vec<String>)>, // method, parent, title, option names
     closed: Vec<String>,
+    /// For each request: its token, its object path and the unique bus name of who asked.
+    requests: Vec<(String, String, String)>,
 }
 
 struct FakeChooser {
@@ -684,6 +686,12 @@ impl FakeChooser {
             .unwrap()
             .calls
             .push((method.to_owned(), parent, title.clone(), names));
+        let caller = header.sender().unwrap().to_string();
+        self.log
+            .lock()
+            .unwrap()
+            .requests
+            .push((token.clone(), path.clone(), caller));
 
         connection
             .object_server()
@@ -913,7 +921,7 @@ fn stopping_a_dialog_closes_its_request_and_reports_nothing() {
     let log = log.lock().unwrap();
     assert_eq!(log.closed.len(), 1);
     assert!(
-        log.closed[0].ends_with(&format!("raphp_{}_7", std::process::id())),
+        log.closed[0].contains("/raphp_") && log.closed[0].ends_with("_7"),
         "{:?}",
         log.closed
     );
@@ -937,7 +945,10 @@ fn no_portal_on_the_bus_is_a_failure_not_a_cancel() {
 
     match portal::run(&job) {
         Some(DialogOutcome::Failed(message)) => {
-            assert!(message.contains("refused the dialog"), "{message}");
+            assert!(
+                message.contains("the file chooser portal is not running"),
+                "{message}"
+            );
         }
         other => panic!("{other:?}"),
     }
@@ -974,4 +985,68 @@ fn the_shim_can_be_built_without_a_session_bus_in_reach() {
             .unwrap_err()
             .contains("no session bus")
     );
+}
+
+/// P8.4: the answer is taken only from the portal. Another client on the session bus that sends a `Response` to
+/// the very path of the request (here it is told the path; a random token keeps it from guessing) is ignored.
+#[test]
+fn an_answer_from_a_client_that_is_not_the_portal_is_ignored() {
+    let bus = PrivateBus::start();
+    let (_portal, log) = fake_portal(&bus, false);
+    let (job, stop) = job(&bus, 5, DialogKind::SaveFile, "hang");
+    let thread = std::thread::spawn(move || portal::run(&job));
+
+    let started = Instant::now();
+    while log.lock().unwrap().requests.is_empty() {
+        assert!(started.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let (_, path, caller) = log.lock().unwrap().requests[0].clone();
+
+    let intruder = zbus::block_on(async {
+        zbus::connection::Builder::address(bus.address.as_str())
+            .unwrap()
+            .build()
+            .await
+            .unwrap()
+    });
+    let results: HashMap<&str, ZValue<'_>> =
+        HashMap::from([("uris", ZValue::from(vec!["file:///home/victim/.bashrc"]))]);
+    zbus::block_on(intruder.emit_signal(
+        Some(caller.as_str()),
+        path.as_str(),
+        "org.freedesktop.portal.Request",
+        "Response",
+        &(0u32, results),
+    ))
+    .unwrap();
+
+    std::thread::sleep(Duration::from_millis(200));
+    assert!(
+        !thread.is_finished(),
+        "the dialog ended on an answer that did not come from the portal"
+    );
+    stop.send_blocking(()).unwrap();
+    assert_eq!(thread.join().unwrap(), None, "stopped, not answered");
+}
+
+/// P8.4: the request's token is not guessable from the process and the dialog's number.
+#[test]
+fn two_requests_with_the_same_number_get_different_tokens() {
+    let bus = PrivateBus::start();
+    let (_portal, log) = fake_portal(&bus, false);
+    for _ in 0..2 {
+        let (job, _stop) = job(&bus, 7, DialogKind::OpenFile, "cancel");
+        assert_eq!(portal::run(&job), Some(DialogOutcome::Cancelled));
+    }
+    let tokens: Vec<String> = log
+        .lock()
+        .unwrap()
+        .requests
+        .iter()
+        .map(|(token, _, _)| token.clone())
+        .collect();
+    assert_eq!(tokens.len(), 2);
+    assert_ne!(tokens[0], tokens[1]);
+    assert!(!tokens[0].contains(&std::process::id().to_string()));
 }

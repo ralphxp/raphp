@@ -15,7 +15,7 @@ use crate::dialog::{DialogOutcome, DialogRequest, DialogTable};
 use crate::draw::render;
 use crate::input::Interaction;
 use crate::model::Model;
-use crate::surface::{Surface, WHITE};
+use crate::surface::Surface;
 use crate::text::TextRenderer;
 use crate::tray::{TraySpec, TrayStatus};
 
@@ -225,7 +225,11 @@ impl Backend for HeadlessBackend {
             return;
         };
 
-        // A window with nothing in it is white; drawing it needs no fonts.
+        // A window with nothing in it is the theme's background; drawing it needs no fonts.
+        let background = {
+            let color = model.theme().background.to_color_u8();
+            [color.red(), color.green(), color.blue(), color.alpha()]
+        };
         let has_root = model
             .window_content(id)
             .is_some_and(|(_, _, root)| root.is_some());
@@ -238,7 +242,7 @@ impl Backend for HeadlessBackend {
         if let Some(surface) = self.shared.lock().get_mut(&id) {
             match picture {
                 Some(picture) if surface.replace_pixels(picture.data()) => {}
-                _ => surface.clear(WHITE),
+                _ => surface.clear(background),
             }
         }
     }

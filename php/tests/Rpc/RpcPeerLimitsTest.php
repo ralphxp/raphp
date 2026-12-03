@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\Group;
 use Raphp\Error\RequestCancelledException;
 use Raphp\Error\RequestTimeoutException;
 use Raphp\Error\WorkerUnavailableException;
+use Raphp\Rpc\RpcPeer;
 use Raphp\Rpc\RpcPeerOptions;
 use Raphp\Rpc\RpcRequest;
 use Raphp\Tests\Support\AsyncTestCase;
@@ -244,6 +245,123 @@ final class RpcPeerLimitsTest extends AsyncTestCase
 
         $notifier->await();
         self::assertSame(3000, $sent->count());
+    }
+
+    // ------------------------------------------------------------ requests that cost memory (P8.4)
+
+    /** About 8 MiB of line that decodes to about 64 MiB: a flat list of four million integers. */
+    private static function heavyRequest(int $id, string $method): string
+    {
+        return '{"kind":"req","id":' . $id . ',"method":"' . $method . '","params":{"a":[' . rtrim(str_repeat('0,', 4_000_000), ',') . ']}}' . "\n";
+    }
+
+    public function testRequestsWhoseAnswersWaitDoNotKeepTheirParameters(): void
+    {
+        // The far end never reads: answers back up, and each request waits to push its answer. No inbound budget
+        // here: what is tested is that a handled request lets its parameters go.
+        $connection = RawConnection::open(new RpcPeerOptions(inboundBytes: PHP_INT_MAX));
+        $this->connection = $connection;
+        $inbound = new \ReflectionProperty(RpcPeer::class, 'inbound');
+        for ($id = 1; $inbound->getValue($connection->peer) === []; ++$id) {
+            $connection->raw->sendRaw('{"kind":"req","id":' . $id . ',"method":"nope"}' . "\n");
+            if ($id % 50 === 0) {
+                delay(0.01);
+            }
+        }
+        delay(0.1);
+        $before = memory_get_usage();
+        for ($id = 1000; $id < 1005; ++$id) {
+            $connection->raw->sendRaw(self::heavyRequest($id, 'nope'));
+            delay(0.05);
+        }
+        delay(0.3);
+        $growth = memory_get_usage() - $before;
+
+        self::assertFalse($connection->peer->isClosed());
+        self::assertLessThan(48 * 1024 * 1024, $growth, sprintf('five answered requests of 64 MiB each are still held: %.0f MiB', $growth / 1048576));
+    }
+
+    public function testRequestsBeingHandledAreBoundByTheMemoryTheyTake(): void
+    {
+        $connection = RawConnection::open(new RpcPeerOptions(inboundBytes: 32 * 1024 * 1024));
+        $this->connection = $connection;
+        /** @var DeferredFuture<int> $release */
+        $release = new DeferredFuture();
+        $connection->handlers->register('slow', static fn(RpcRequest $request): int => $release->getFuture()->await());
+        $before = memory_get_usage();
+        for ($id = 1; $id <= 5; ++$id) {
+            $connection->raw->sendRaw(self::heavyRequest($id, 'slow'));
+            delay(0.05);
+        }
+        delay(0.2);
+        $growth = memory_get_usage() - $before;
+
+        $refused = [];
+        for ($i = 0; $i < 4; ++$i) {
+            $answer = $connection->raw->receive(5.0);
+            self::assertIsArray($answer);
+            $error = $answer['error'] ?? null;
+            $refused[] = [$answer['id'] ?? null, is_array($error) ? ($error['code'] ?? null) : null];
+        }
+        self::assertSame([[2, 'E_WORKER_UNAVAILABLE'], [3, 'E_WORKER_UNAVAILABLE'], [4, 'E_WORKER_UNAVAILABLE'], [5, 'E_WORKER_UNAVAILABLE']], $refused, 'past the budget a request is refused; the first, alone, is taken');
+        self::assertLessThan(120 * 1024 * 1024, $growth, sprintf('held: %.0f MiB', $growth / 1048576));
+        $release->complete(7);
+        self::assertSame(['id' => 1, 'kind' => 'res', 'result' => 7], $connection->raw->receive(5.0));
+    }
+
+    public function testWhatAHandledRequestHeldIsGivenBackToTheBudget(): void
+    {
+        // One request stays in its handler all along, so the budget applies; twenty of 1 MiB, one after another,
+        // hold 20 MiB in all against a budget of 4 MiB, and each must be taken.
+        $connection = RawConnection::open(new RpcPeerOptions(inboundBytes: 4 * 1024 * 1024));
+        $this->connection = $connection;
+        /** @var DeferredFuture<int> $release */
+        $release = new DeferredFuture();
+        $connection->handlers->register('hold', static fn(RpcRequest $request): int => $release->getFuture()->await());
+        $connection->handlers->register('size', static function (RpcRequest $request): int {
+            $text = $request->params['s'] ?? null;
+
+            return is_string($text) ? strlen($text) : -1;
+        });
+        $connection->raw->send(['id' => 1, 'kind' => 'req', 'method' => 'hold']);
+        delay(0.05);
+
+        for ($id = 2; $id <= 21; ++$id) {
+            $connection->raw->send(['id' => $id, 'kind' => 'req', 'method' => 'size', 'params' => ['s' => str_repeat('x', 1024 * 1024)]]);
+            self::assertSame(['id' => $id, 'kind' => 'res', 'result' => 1024 * 1024], $connection->raw->receive(5.0), "request {$id}");
+        }
+        $release->complete(1);
+    }
+
+    public function testAnAnswerToARequestNotYetSentEndsTheConnectionAndNoSlotIsFreedTwice(): void
+    {
+        // P8.4: ids go up one by one, so a peer that does not read can guess the next one and answer it early.
+        $connection = RawConnection::open(new RpcPeerOptions(maxInFlight: 2, outboundBuffer: 1));
+        $this->connection = $connection;
+        $peer = $connection->peer;
+        async(static function () use ($peer): void {
+            try {
+                while (!$peer->isClosed()) {
+                    $peer->notify('fill', ['x' => str_repeat('a', 100_000)]);
+                }
+            } catch (Throwable) {
+            }
+        })->ignore();
+        delay(0.1);
+        $last = (new \ReflectionProperty(RpcPeer::class, 'nextId'))->getValue($peer);
+        self::assertIsInt($last);
+        $next = $last + 1;
+        $call = async(static fn() => $peer->call('anything', [], timeout: 0.2));
+        delay(0.02);
+
+        $connection->raw->sendRaw('{"kind":"res","id":' . $next . ',"result":"forged"}' . "\n");
+        $failure = $this->thrownBy(static fn() => $call->await());
+
+        self::assertInstanceOf(WorkerUnavailableException::class, $failure, 'the forged answer is not taken');
+        self::assertTrue($peer->isClosed());
+        self::assertTrue($connection->logs->hasWarningThatPasses(
+            static fn(\Monolog\LogRecord $record): bool => is_string($record->context['problem'] ?? null) && str_contains($record->context['problem'], "request {$next} before it was sent"),
+        ));
     }
 
     // ------------------------------------------------------------ a far end that stops reading

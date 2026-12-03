@@ -810,3 +810,20 @@ fn an_event_that_fits_is_queued_as_it_is_and_reported_as_such() {
 
     assert_eq!(drain(&queue, 4096), vec![r#"{"type":"click","id":"fine"}"#]);
 }
+
+/// P8.4: a failure reason of any length still gives an event that fits the largest buffer PHP ever needs.
+#[test]
+fn a_very_long_failure_reason_is_cut_so_the_event_fits() {
+    let queue = queue();
+    queue.fail(&"é\u{1}".repeat(MAX_EVENT_BYTES));
+
+    let mut buffer = vec![0u8; MAX_EVENT_BYTES];
+    match queue.poll(&mut buffer) {
+        Polled::Written(bytes) => {
+            let text = std::str::from_utf8(&buffer[..bytes]).expect("UTF-8");
+            assert!(text.starts_with("{\"type\":\"shim.failed\",\"reason\":\"é"));
+            assert!(bytes < 64 * 1024, "{bytes}");
+        }
+        other => panic!("the failure did not fit: {other:?}"),
+    }
+}

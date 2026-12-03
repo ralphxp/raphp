@@ -22,8 +22,8 @@ Step P2B.5. Everything in Raphp runs on one event loop per process. While one pi
 | `scandir()`, `glob()`, `opendir()` loops | 96 ms and 225 ms for 20,000 entries | `Filesystem::list()`: 27 ms for 20,000 entries (the final sort is one stall); filter the names yourself instead of `glob()` | now |
 | `password_hash()`, `hash_pbkdf2()`, big `json_decode()`, big `sort()`, image or archive work, any long loop | the whole computation: 330 ms to 900 ms in the cases measured | a worker: `Supervisor::call()` with a pool; the master only awaits | now |
 | `fgets(STDIN)`, `readline()`, `stream_get_line()` on stdin | until a line arrives | `Amp\ByteStream\getStdin()` with `LineReader`: the loop kept ticking between lines (checked) | now |
-| `file_get_contents('http://...')`, `curl_exec()`, `fsockopen()`, `stream_socket_client()`, `socket_accept()`, `mysqli`/`PDO` queries | the whole round trip | Raphp's network and HTTP services arrive in Phase 7. Until then the Amp packages (`amphp/socket`, `amphp/http-client`) are the non-blocking route; Raphp does not wrap or test them yet | Phase 7 |
-| `gethostbyname()`, `dns_get_record()` | until the resolver answers (seconds when a server is down) | `amphp/dns`; Raphp's wrapper arrives in Phase 8 | Phase 8 |
+| `file_get_contents('http://...')`, `curl_exec()`, `fsockopen()`, `stream_socket_client()`, `socket_accept()`, `mysqli`/`PDO` queries | the whole round trip | `Raphp\Network\Network` (sockets, DNS, TLS) and `Raphp\Http\HttpClient` ([guide: networking](guide/networking.md), [HTTP client](guide/http-client.md)); a database driver that blocks belongs in a worker | done (Phase 7) |
+| `gethostbyname()`, `gethostbynamel()`, `dns_get_record()` | until the resolver answers (seconds when a server is down) | `Network::resolve()` (amphp/dns, P8.1): a 300 ms answer, no pause of the loop above 50 ms. **Amp's own resolver falls back to `gethostbynamel()` for good when `/etc/resolv.conf` is missing (F87); Raphp's does not** (`docs/protocol/tier3.md`) | now |
 | `flock()` with `LOCK_EX` / `LOCK_SH` (without `LOCK_NB`) | until the lock is free | `LOCK_NB` in a loop with `Amp\delay()`, or do it in a worker | now (by hand) |
 | `pcntl_wait()`, `pcntl_waitpid()` without `WNOHANG`, `proc_close()`, `stream_get_contents()` on a child's pipe | until the child acts | `ProcessRunner`. Never call `waitpid` on a Raphp worker: its exit status belongs to `WorkerHandle` (`FRAMEWORK.md` 5.1) | now |
 | `stream_select()`, `stream_set_blocking(..., true)` reads on sockets | until something happens | the loop's own streams (`Amp\ByteStream`), never your own select loop | now |
@@ -37,6 +37,7 @@ Step P2B.5. Everything in Raphp runs on one event loop per process. While one pi
 | `ProcessRunner::run(...)`, later calls | 5 to 11 ms: the fork |
 | `Filesystem::openRead()` reading 32 MiB to the end | 2 to 7 ms |
 | `Filesystem::list()` of 20,000 entries | 27 to 33 ms |
+| `Network::resolve()`, an answer that takes 300 ms (P8.1) | under 50 ms (the first lookup in a process loads the DNS library: about 50 ms) |
 
 So the replacements are not free. Starting a command still blocks for the fork: about 5 ms for a master of 55 MiB or 260 MiB, and 18 ms for one of 870 MiB (the page tables are copied). The first use in a process costs more. Do not start commands inside a frame handler. `Filesystem::list()` and `Filesystem::read()` each end with one step that cannot be spread out (a sort, the joining of the pieces): about 1 ms per 1,000 entries and about 2 ms per MiB. A single read of one chunk can also block as long as a slow or remote disk takes to deliver it.
 

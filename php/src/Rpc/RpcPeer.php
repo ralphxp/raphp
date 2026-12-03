@@ -111,8 +111,20 @@ final class RpcPeer
     /** @var array<int, true> calls given up on (timeout, cancel) whose answer is still expected; each holds one slot */
     private array $abandoned = [];
 
+    /** @var array<int, true> calls whose request is not yet handed to the writer: nobody can have answered them (P8.4) */
+    private array $unsent = [];
+
     /** @var array<int, DeferredCancellation> requests from the other side being handled */
     private array $inbound = [];
+
+    /** @var array<int, Request> requests accepted whose handler has not taken them yet (the task holds only the id) */
+    private array $accepted = [];
+
+    /** @var array<int, int> what decoding each request being handled took, in bytes (P8.4) */
+    private array $inboundCosts = [];
+
+    /** The sum of {@see self::$inboundCosts}. */
+    private int $inboundBytes = 0;
 
     private bool $started = false;
 
@@ -152,7 +164,7 @@ final class RpcPeer
         private readonly ?Closure $onEvent = null,
         private readonly ?Hello $hello = null,
     ) {
-        $this->outbound = new OutboundQueue($options->outboundBuffer, $options->outboundBuffer);
+        $this->outbound = new OutboundQueue($options->outboundBuffer, $options->outboundBuffer, $options->outboundBytes);
         $this->slots = new Slots($options->maxInFlight, $options->maxQueuedCalls);
         $this->tasks = new BackgroundTasks($logger);
         $this->finished = new DeferredFuture();
@@ -264,7 +276,7 @@ final class RpcPeer
             throw $this->unavailable();
         }
 
-        $this->outbound->push($this->codec->encode((new Event($method, $params))->toArray()), $cancellation);
+        $this->outbound->push(fn(): string => $this->codec->encode((new Event($method, $params))->toArray()), $cancellation);
     }
 
     /**
@@ -385,10 +397,11 @@ final class RpcPeer
         $id = ++$this->nextId;
         $call = new PendingCall($request->onProgress);
         $this->pending[$id] = $call;
+        $this->unsent[$id] = true;
 
         try {
-            $line = $this->codec->encode((new Request($id, $request->method, $request->params, $request->trace))->toArray());
-            $this->outbound->push($line, $combined);
+            // Encoded only once the queue has room (bytes included, P8.3): a call held back does not hold its line.
+            $this->outbound->push(fn(): string => $this->codec->encode((new Request($id, $request->method, $request->params, $request->trace))->toArray()), $combined);
         } catch (CancelledException $exception) {
             $this->forget($id);
 
@@ -398,6 +411,7 @@ final class RpcPeer
 
             return RpcResponse::failure($exception);
         }
+        unset($this->unsent[$id]);
 
         try {
             return $call->response->getFuture()->await($combined);
@@ -439,7 +453,7 @@ final class RpcPeer
      */
     private function forget(int $id): void
     {
-        unset($this->pending[$id]);
+        unset($this->unsent[$id], $this->pending[$id]);
         $this->slots->release();
     }
 
@@ -527,7 +541,13 @@ final class RpcPeer
      */
     private function drain(Decoder $decoder): bool
     {
-        while (($item = $decoder->next()) !== null) {
+        while (true) {
+            $before = memory_get_usage();
+            $item = $decoder->next();
+            if ($item === null) {
+                break;
+            }
+            $cost = memory_get_usage() - $before;   // what the decoded message holds (P8.4)
             if ($item instanceof RpcException) {
                 $this->failProtocol($item);
 
@@ -542,7 +562,9 @@ final class RpcPeer
                 return false;
             }
 
-            $this->dispatch($envelope);
+            unset($item);
+            $this->dispatch($envelope, $cost);
+            unset($envelope);
             if ($this->closed) {
                 return false;
             }
@@ -557,7 +579,7 @@ final class RpcPeer
         $this->closeBecause($problem, new Bye(Text::truncate($problem->wireCode() . ': ' . $problem->getMessage(), Validation::MAX_TEXT_BYTES)));
     }
 
-    private function dispatch(Envelope $envelope): void
+    private function dispatch(Envelope $envelope, int $cost = 0): void
     {
         if ($this->hello !== null && $this->remote === null && !$envelope instanceof Hello && !$envelope instanceof Bye && !$envelope instanceof Ping && !$envelope instanceof Pong) {
             $this->failProtocol(new ProtocolException("expected hello first, got {$envelope->kind()->value}"));
@@ -566,7 +588,7 @@ final class RpcPeer
         }
 
         if ($envelope instanceof Request) {
-            $this->accept($envelope);
+            $this->accept($envelope, $cost);
         } elseif ($envelope instanceof Response) {
             $this->complete($envelope);
         } elseif ($envelope instanceof Event) {
@@ -637,9 +659,15 @@ final class RpcPeer
             return;
         }
 
+        // Ids are this side's, and each is answered once: anything else is the peer making it up (P8.4).
+        if (isset($this->unsent[$id])) {
+            $this->failProtocol(new ProtocolException("a response arrived for request {$id} before it was sent"));
+
+            return;
+        }
         $call = $this->pending[$id] ?? null;
         if ($call === null) {
-            $this->logger->warning('a response arrived for a call nobody is waiting for', ['id' => $id]);
+            $this->failProtocol(new ProtocolException("a response arrived for request {$id}, which was never sent or was answered already"));
 
             return;
         }
@@ -681,7 +709,7 @@ final class RpcPeer
 
     // ------------------------------------------------------------ answering
 
-    private function accept(Request $request): void
+    private function accept(Request $request, int $cost): void
     {
         if (isset($this->inbound[$request->id])) {
             $this->failProtocol(new ProtocolException("request id {$request->id} is already in use"));
@@ -695,9 +723,23 @@ final class RpcPeer
             return;
         }
 
+        $cost = max(0, $cost);
+        if ($this->inbound !== [] && $this->inboundBytes + $cost > $this->options->inboundBytes) {
+            $this->queueNow(Response::failure($request->id, new WorkerUnavailableException('too much request data is being handled')));
+
+            return;
+        }
+
+        $id = $request->id;
         $cancellation = new DeferredCancellation();
-        $this->inbound[$request->id] = $cancellation;
-        $this->tasks->run(fn(Cancellation $ignored) => $this->serve($request, $cancellation), "rpc request {$request->method}");
+        $this->inbound[$id] = $cancellation;
+        $this->inboundCosts[$id] = $cost;
+        $this->inboundBytes += $cost;
+        // The task holds only the id: the parameters must be free to go once the handler is done with them.
+        $this->accepted[$id] = $request;
+        $method = $request->method;
+        unset($request);
+        $this->tasks->run(fn(Cancellation $ignored) => $this->serve($id, $cancellation), "rpc request {$method}");
     }
 
     private function cancelInbound(int $id): void
@@ -705,9 +747,15 @@ final class RpcPeer
         ($this->inbound[$id] ?? null)?->cancel();
     }
 
-    private function serve(Request $request, DeferredCancellation $cancellation): void
+    private function serve(int $id, DeferredCancellation $cancellation): void
     {
-        $id = $request->id;
+        $request = $this->accepted[$id] ?? null;
+        unset($this->accepted[$id]);
+        if ($request === null) {   // the connection closed before the task started
+            unset($this->inbound[$id], $this->inboundCosts[$id]);
+
+            return;
+        }
         $progress = new ClosureProgressReporter(fn(array $params) => $this->reportProgress($id, $params));
         $rpcRequest = new RpcRequest($request->method, $request->params, $request->trace, null, null, $progress);
 
@@ -722,11 +770,16 @@ final class RpcPeer
             $response = RpcResponse::failure(new InternalErrorException('internal error'));
         }
 
+        // The handler is done: its parameters go now, not when the answer finds room (P8.4).
+        unset($request, $rpcRequest);
+        $this->inboundBytes -= $this->inboundCosts[$id] ?? 0;
+        unset($this->inboundCosts[$id]);
+
         // The request stays counted until its answer is in the outbound queue: a request whose
         // handler is done but whose answer still waits for room is still holding memory.
         try {
             if (!$this->closed) {
-                $this->outbound->push($this->encodeResponse($id, $response));
+                $this->outbound->push(fn(): string => $this->encodeResponse($id, $response));
             }
         } catch (RpcException) {
             // The connection closed while this answer waited for room; nobody is left to read it.
@@ -745,7 +798,7 @@ final class RpcPeer
         }
 
         try {
-            $this->outbound->push($this->codec->encode((new Event(self::PROGRESS_METHOD, $params, $ref))->toArray()));
+            $this->outbound->push(fn(): string => $this->codec->encode((new Event(self::PROGRESS_METHOD, $params, $ref))->toArray()));
         } catch (WorkerUnavailableException) {
             // closed meanwhile
         }
@@ -799,10 +852,12 @@ final class RpcPeer
 
         $this->pending = [];
         $this->abandoned = [];
+        $this->unsent = [];
 
         foreach ($this->inbound as $cancellation) {
             $cancellation->cancel();
         }
+        $this->accepted = [];
 
         $this->slots->close();
         $this->stop->cancel();

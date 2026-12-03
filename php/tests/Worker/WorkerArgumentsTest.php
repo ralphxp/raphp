@@ -93,4 +93,17 @@ final class WorkerArgumentsTest extends TestCase
     {
         self::assertSame(4194304, WorkerArguments::parse(['w.php', '--role=worker', '--name=a', '--parent-pid=4194304'])->parentPid);
     }
+
+    public function testIsWorkerFollowsTheSameRuleAsParse(): void
+    {
+        self::assertTrue(WorkerArguments::isWorker(['app', '--role=worker', '--name=files', '--parent-pid=12']));
+        self::assertTrue(WorkerArguments::isWorker(['app', '--role=master', '--role=worker']), 'the last --role wins');
+        self::assertFalse(WorkerArguments::isWorker(['app', '--role=worker', '--role=master']));
+        self::assertFalse(WorkerArguments::isWorker(['app']));
+        self::assertFalse(WorkerArguments::isWorker(['app', '--path=/home', '--slow']));
+        self::assertFalse(WorkerArguments::isWorker(['--role=worker']), 'the first entry is the program, not an argument');
+        self::assertFalse(WorkerArguments::isWorker(['app', '--role=workers']));
+        self::assertFalse(WorkerArguments::isWorker(['app', 'role=worker']));
+        self::assertFalse(WorkerArguments::isWorker([]));
+    }
 }

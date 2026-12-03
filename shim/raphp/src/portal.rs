@@ -7,7 +7,11 @@
 //! - PHP can end a dialog early: the thread is woken through a channel and closes the portal request;
 //! - nothing is ever started: only a `unix:` session bus address is used (zbus would run the program of a
 //!   `unixexec:` one), and there is no fallback to another dialog program;
-//! - the parent window's identifier is made by the UI thread (`window.rs`) and handed over as text.
+//! - the parent window's identifier is made by the UI thread (`window.rs`) and handed over as text;
+//! - the answer is taken only from the portal (P8.4): any client of the session bus can send a `Response` signal to
+//!   us, so the portal's unique name is looked up first and the match rule takes signals from it only (zbus applies
+//!   the rule to what it delivers, not only the bus: P8.4 mutation testing showed the rule alone holds), at a path
+//!   made with a random token.
 //!
 //! The FileChooser interface: <https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.FileChooser.html>.
 
@@ -15,6 +19,7 @@ use std::collections::HashMap;
 
 use futures_lite::StreamExt;
 use futures_lite::future;
+use zbus::names::{BusName, OwnedUniqueName};
 use zbus::zvariant::{OwnedObjectPath, OwnedValue, Value};
 use zbus::{Connection, MatchRule, MessageStream};
 
@@ -115,10 +120,18 @@ async fn open(job: &PortalJob) -> Result<Opened, String> {
         .await
         .map_err(|error| format!("cannot connect to the session bus: {error}"))?;
 
+    // Who the portal is: an answer from anyone else is not taken (P8.4).
+    let portal = zbus::fdo::DBusProxy::new(&connection)
+        .await
+        .map_err(|error| format!("cannot ask the session bus: {error}"))?
+        .get_name_owner(BusName::try_from(DESTINATION).map_err(|error| error.to_string())?)
+        .await
+        .map_err(|error| format!("the file chooser portal is not running: {error}"))?;
+
     // Listen for the answer before asking, at the path the request will have, so that it cannot be missed.
-    let token = format!("raphp_{}_{}", std::process::id(), job.id);
+    let token = format!("raphp_{}_{}", random_hex(), job.id);
     let expected = request_path(&connection, &token)?;
-    let mut answers = listen(&connection, &expected).await?;
+    let mut answers = listen(&connection, &expected, &portal).await?;
 
     let (method, options) = options(&job.request, &token);
     let reply = connection
@@ -138,7 +151,7 @@ async fn open(job: &PortalJob) -> Result<Opened, String> {
 
     // A portal older than version 0.9 does not use the token: listen where it says the request is.
     if handle.as_str() != expected {
-        answers = listen(&connection, handle.as_str()).await?;
+        answers = listen(&connection, handle.as_str(), &portal).await?;
     }
 
     Ok(Opened {
@@ -185,10 +198,15 @@ fn request_path(connection: &Connection, token: &str) -> Result<String, String> 
     Ok(format!("{OBJECT}/request/{sender}/{token}"))
 }
 
-async fn listen(connection: &Connection, path: &str) -> Result<MessageStream, String> {
+async fn listen(
+    connection: &Connection,
+    path: &str,
+    portal: &OwnedUniqueName,
+) -> Result<MessageStream, String> {
     let rule = MatchRule::builder()
         .msg_type(zbus::message::Type::Signal)
-        .interface(REQUEST)
+        .sender(portal.as_str())
+        .and_then(|builder| builder.interface(REQUEST))
         .and_then(|builder| builder.member("Response"))
         .and_then(|builder| builder.path(path.to_owned()))
         .map_err(|error| format!("cannot listen for the answer: {error}"))?
@@ -197,6 +215,24 @@ async fn listen(connection: &Connection, path: &str) -> Result<MessageStream, St
     MessageStream::for_match_rule(rule, connection, Some(4))
         .await
         .map_err(|error| format!("cannot listen for the answer: {error}"))
+}
+
+/// 16 random hexadecimal digits for a request's token (from the kernel; the hasher's random keys if that fails).
+fn random_hex() -> String {
+    use std::io::Read;
+
+    let mut bytes = [0u8; 8];
+    let read =
+        std::fs::File::open("/dev/urandom").and_then(|mut source| source.read_exact(&mut bytes));
+    if read.is_err() {
+        use std::hash::{BuildHasher, Hasher};
+        let value = std::collections::hash_map::RandomState::new()
+            .build_hasher()
+            .finish();
+        bytes = value.to_le_bytes();
+    }
+
+    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
 }
 
 /// The method and its options for a request. Every dialog is modal to its parent.

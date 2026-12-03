@@ -7,6 +7,7 @@
 
 declare(strict_types=1);
 
+use Amp\Cancellation;
 use Psr\Log\NullLogger;
 use Raphp\Rpc\HandlerRegistry;
 use Raphp\Rpc\RpcPeerOptions;
@@ -52,6 +53,20 @@ $handlers->register('stats', static function (): array {
     gc_collect_cycles(); // so that what is reported is what is still held, not garbage waiting to be collected
 
     return ownResidentKilobytes() + ['usage' => memory_get_usage(false), 'real' => memory_get_usage(true), 'heap_peak' => memory_get_peak_usage(true)];
+});
+
+$handlers->register('stream', static function (RpcRequest $request, ?Cancellation $cancellation): int {
+    // Reports progress `count` times, `pause` seconds apart: the UI soak's long progress stream (P4.8).
+    $count = $request->params['count'] ?? 1000;
+    $pause = $request->params['pause'] ?? 0.002;
+    $count = is_int($count) ? $count : 1000;
+    $pause = is_float($pause) || is_int($pause) ? (float) $pause : 0.002;
+    for ($i = 1; $i <= $count; ++$i) {
+        \Amp\delay($pause, true, $cancellation);
+        $request->progress->report(['done' => $i, 'total' => $count]);
+    }
+
+    return $count;
 });
 
 // The heartbeat is on in the master (2 s, three misses, the supervised default); the worker needs no options.

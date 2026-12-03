@@ -10,7 +10,7 @@ An async PHP runtime with an optional native GUI.
 
 ## Status
 
-**Early development. Nothing here is usable yet.** Phase 0 (spikes that tested the risky assumptions) is finished. Phase 1 (repository foundation) is in progress. There is no production code yet.
+**Early development, not released.** The runtime, workers and IPC, the HTTP and WebSocket stack, the native UI and packaging into a single binary are built and tested; a web application layer (sessions, authentication and more) and the first release come next. To start, read [`docs/guide/installation.md`](docs/guide/installation.md). What has been done is in [`docs/PROGRESS.md`](docs/PROGRESS.md).
 
 ## Documents
 
@@ -22,12 +22,15 @@ An async PHP runtime with an optional native GUI.
 | [`docs/PROGRESS.md`](docs/PROGRESS.md) | What has actually been done so far |
 | [`docs/BLOCKING_CALLS.md`](docs/BLOCKING_CALLS.md) | Which PHP calls stop the event loop, and what to use instead |
 | [`docs/BENCHMARKS.md`](docs/BENCHMARKS.md) | Soak and performance measurements |
+| [`docs/guide/`](docs/guide/README.md) | The guides: setup, the runtime, workers, the UI, packaging (also as a website: `php examples/docs-site/main.php`) |
+| [`docs/api/`](docs/api/README.md) | The API reference, generated from the code (`make api`) |
 
 ## Requirements
 
 - Linux (the first supported platform)
-- PHP 8.5 with the `ffi`, `sockets`, `pcntl` and `posix` extensions
+- PHP 8.5 with the `ffi`, `json`, `mbstring`, `openssl`, `pcntl`, `posix`, `sockets`, `sodium` and `zlib` extensions
 - Composer
+- Rust (for the native window library only); the full list is in [`docs/guide/installation.md`](docs/guide/installation.md)
 
 ## License
 

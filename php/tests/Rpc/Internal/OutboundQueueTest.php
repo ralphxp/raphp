@@ -290,4 +290,108 @@ final class OutboundQueueTest extends AsyncTestCase
 
         self::assertSame(['null'], $ended->entries());
     }
+
+    public function testSendersWaitWhileTheLinesWaitingHoldTheByteBudget(): void
+    {
+        $queue = new OutboundQueue(100, 0, 10);
+        $queue->push(str_repeat('a', 6));
+        $queue->push(str_repeat('b', 6));   // 6 < 10: admitted, now 12 bytes wait
+        self::assertSame(12, $queue->bytes());
+        $done = new Recorder();
+        $pusher = async(static function () use ($queue, $done): void {
+            $queue->push('c');
+            $done->add();
+        });
+        delay(0.02);
+        self::assertSame(0, $done->count(), 'over the byte budget a sender waits, though the count is far from full');
+
+        self::assertSame('aaaaaa', $queue->pop());   // 6 bytes left: under the budget again
+        $pusher->await();
+
+        self::assertSame(1, $done->count());
+        self::assertSame(7, $queue->bytes());
+        $queue->pop();
+        $queue->pop();
+        self::assertSame(0, $queue->bytes());
+    }
+
+    public function testOneLineLargerThanTheBudgetStillGoesWhenTheQueueIsEmpty(): void
+    {
+        $queue = new OutboundQueue(10, 0, 4);
+        $queue->push(str_repeat('x', 100));
+
+        self::assertSame(100, $queue->bytes());
+        self::assertSame(100, strlen((string) $queue->pop()));
+    }
+
+    public function testAClosureIsEncodedOnlyOnceItsSenderIsAdmitted(): void
+    {
+        $queue = new OutboundQueue(10, 0, 4);
+        $queue->push('full');
+        $encoded = new Recorder();
+        $pusher = async(static function () use ($queue, $encoded): void {
+            $queue->push(static function () use ($encoded): string {
+                $encoded->add();
+
+                return 'late';
+            });
+        });
+        delay(0.02);
+        self::assertSame(0, $encoded->count(), 'a sender held back must not hold its encoded line');
+
+        self::assertSame('full', $queue->pop());
+        $pusher->await();
+
+        self::assertSame(1, $encoded->count());
+        self::assertSame('late', $queue->pop());
+    }
+
+    public function testAnEncoderThatThrowsGivesItsRoomToTheNextSender(): void
+    {
+        $queue = new OutboundQueue(10, 0, 4);
+        $queue->push('full');
+        $failing = async(static fn() => $queue->push(static fn(): string => throw new \RuntimeException('cannot encode')));
+        $next = async(static fn() => $queue->push('next'));
+        delay(0.02);
+
+        self::assertSame('full', $queue->pop());
+        try {
+            $failing->await();
+            self::fail('the encoder error was swallowed');
+        } catch (\RuntimeException $error) {
+            self::assertSame('cannot encode', $error->getMessage());
+        }
+        $next->await();
+
+        self::assertSame('next', $queue->pop());
+        self::assertSame(0, $queue->bytes());
+    }
+
+    public function testOneLargeLineTakenLetsEverySmallSenderItMadeRoomForIn(): void
+    {
+        $queue = new OutboundQueue(100, 0, 10);
+        $queue->push(str_repeat('a', 10));
+        $pushers = [];
+        foreach (['b', 'c', 'd'] as $line) {
+            $pushers[] = async(static fn() => $queue->push($line));
+        }
+        delay(0.02);
+        self::assertSame(10, $queue->bytes(), 'all three wait');
+
+        $queue->pop();   // one wake; each sender admitted wakes the next while there is room
+        foreach ($pushers as $pusher) {
+            $pusher->await();
+        }
+
+        self::assertSame(3, $queue->bytes());
+    }
+
+    public function testClosingForgetsTheBytes(): void
+    {
+        $queue = new OutboundQueue(10, 0, 100);
+        $queue->push('abc');
+        $queue->close();
+
+        self::assertSame(0, $queue->bytes());
+    }
 }

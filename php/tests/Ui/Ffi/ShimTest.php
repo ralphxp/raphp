@@ -258,7 +258,7 @@ final class ShimTest extends AsyncTestCase
         self::assertSame("\xff\xff\xff\xff", substr($frame->pixels, 0, 4));
         $diagnostics = $shim->diagnostics();
         self::assertSame(1, $diagnostics['batches']);
-        self::assertSame(['1' => ['redraws_requested' => 1, 'frames_drawn' => 1]], $diagnostics['windows']);
+        self::assertSame(['1' => ['redraws_requested' => 1, 'frames_drawn' => 1, 'draw_us_total' => 0, 'draw_us_max' => 0]], $diagnostics['windows']);
         try {
             $shim->frame(9);
             self::fail('there is no window 9');
@@ -297,7 +297,7 @@ final class ShimTest extends AsyncTestCase
 
         $windows = $shim->diagnostics()['windows'];
         self::assertIsArray($windows);
-        self::assertSame(['redraws_requested' => 2, 'frames_drawn' => 1], $windows['1'], 'no time passed, so the second frame is still waiting');
+        self::assertSame(['redraws_requested' => 2, 'frames_drawn' => 1, 'draw_us_total' => 0, 'draw_us_max' => 0], $windows['1'], 'no time passed, so the second frame is still waiting');
     }
 
     public function testTypingIntoATextInputReachesPhpAsEventsAndAValueBuiltBeforeTheTypingIsRefused(): void
@@ -420,6 +420,12 @@ final class ShimTest extends AsyncTestCase
     public function testAnUnknownSettingIsAStartErrorToo(): void
     {
         $this->assertStartFails(['refesh_hz' => 60], 'refesh_hz');
+    }
+
+    public function testSettingsThatCannotBeEncodedAreAStartErrorAsDocumented(): void
+    {
+        // P8.4: Library::start() promised a ShimException, and let a JsonException out instead.
+        $this->assertStartFails(['theme' => "\xff"], 'the shim settings cannot be encoded');
     }
 
     public function testTheTestsRunWithoutAnyDeprecationOrWarning(): void

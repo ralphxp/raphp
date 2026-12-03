@@ -4,7 +4,7 @@
  * Worker fixture for the process tests. It is started by the real spawner, with the standard
  * command line (--role=worker --name=<name> --parent-pid=<pid>) and the channel on descriptor 3.
  *
- * Test-only flags: --fail-start (exit at once), --hang-start (start, never say hello), --marker=<file> (leave that file behind when SIGTERM arrives), --no-pdeathsig (do not ask the kernel for a signal when the master dies) and
+ * Test-only flags: --fail-start (exit at once), --hang-start (start, never say hello), --slow-start=<seconds> (say hello late), --marker=<file> (leave that file behind when SIGTERM arrives), --no-pdeathsig (do not ask the kernel for a signal when the master dies) and
  * --ignore-eof (stay alive when the channel closes, so only a signal can end the worker).
  *
  * It answers these methods: spin, die, sleep, bloat, argv, env, cwd, stdin, raw, pid, ppid, echo, fds, say, flood, exit, busy, handler-term,
@@ -18,8 +18,13 @@ use Amp\Cancellation;
 
 use function Amp\delay;
 
+use DI\ContainerBuilder;
 use Psr\Log\NullLogger;
+use Raphp\Rpc\Attribute\RpcMethod;
+use Raphp\Rpc\AttributeHandlers;
+use Raphp\Rpc\Blob;
 use Raphp\Rpc\HandlerRegistry;
+use Raphp\Rpc\MethodCatalog;
 use Raphp\Rpc\RpcPeerOptions;
 use Raphp\Rpc\RpcRequest;
 use Raphp\Worker\WorkerArguments;
@@ -31,6 +36,34 @@ require __DIR__ . '/../../../vendor/autoload.php';
 /**
  * Memory a worker was asked to keep, so the memory tests can make it grow.
  */
+/** Blob handlers (P8.3). */
+final class BlobService
+{
+    /** @return array{size: int, sha256: string, chunks: int, largest: int, peak_growth: int} */
+    #[RpcMethod('blob.digest')]
+    public function digest(Blob $data): array
+    {
+        return self::digestOf($data);
+    }
+
+    /** @return array{size: int, sha256: string, chunks: int, largest: int, peak_growth: int} */
+    public static function digestOf(Blob $blob): array
+    {
+        memory_reset_peak_usage();
+        $before = memory_get_usage();
+        $hash = hash_init('sha256');
+        $chunks = 0;
+        $largest = 0;
+        foreach ($blob->stream() as $chunk) {
+            hash_update($hash, $chunk);
+            ++$chunks;
+            $largest = max($largest, strlen($chunk));
+        }
+
+        return ['size' => $blob->size(), 'sha256' => hash_final($hash), 'chunks' => $chunks, 'largest' => $largest, 'peak_growth' => memory_get_peak_usage() - $before];
+    }
+}
+
 final class Hoard
 {
     /** @var list<string> */
@@ -63,6 +96,10 @@ if (isset($options['fail-start'])) {
 
 if (isset($options['hang-start'])) {
     sleep(30); // a worker that starts but never says hello (the 40 second alarm ends it anyway)
+}
+
+if (isset($options['slow-start']) && is_numeric($options['slow-start'])) {
+    usleep((int) ((float) $options['slow-start'] * 1_000_000)); // says hello late (P8.4: the definition's handshake timeout)
 }
 
 if (isset($options['marker'])) {
@@ -102,6 +139,18 @@ $handlers->register('sleep', static function (RpcRequest $request, ?Cancellation
     delay(is_int($seconds) || is_float($seconds) ? (float) $seconds : 0.0, true, $cancellation);
 
     return 'slept';
+});
+$handlers->register('count', static function (RpcRequest $request, ?Cancellation $cancellation): int {
+    // Reports progress `steps` times, `pause` seconds apart: {"done": i, "total": steps}.
+    $steps = $request->params['steps'] ?? 3;
+    $pause = $request->params['pause'] ?? 0.01;
+    $steps = is_int($steps) ? $steps : 3;
+    for ($i = 1; $i <= $steps; ++$i) {
+        delay(is_int($pause) || is_float($pause) ? (float) $pause : 0.01, true, $cancellation);
+        $request->progress->report(['done' => $i, 'total' => $steps]);
+    }
+
+    return $steps;
 });
 $handlers->register('sleep-pid', static function (RpcRequest $request, ?Cancellation $cancellation): int {
     $seconds = $request->params['seconds'] ?? 0;
@@ -210,6 +259,27 @@ $handlers->register('fork-holder', static function (): int {
     }
 
     return $child;
+});
+
+// Blobs (P8.3): a handler with a typed Blob parameter, through the attribute handlers, and a closure that takes one
+// with Blob::fromParam(). Both read it as a stream and report what they saw and what it cost them.
+(new AttributeHandlers((new ContainerBuilder())->useAutowiring(true)->build()))->register($handlers, MethodCatalog::fromClasses([BlobService::class]));
+$handlers->register('blob-closure', static function (RpcRequest $request): array {
+    $blob = Blob::fromParam($request->params['data'] ?? null);
+
+    return BlobService::digestOf($blob);
+});
+$handlers->register('blob-later', static function (RpcRequest $request): string {
+    // Keeps the reference, and tries it again after the master let the blob go (the test closes it in between).
+    $wait = $request->params['wait'] ?? 0.2;
+    delay(is_int($wait) || is_float($wait) ? (float) $wait : 0.2);
+    try {
+        Blob::fromParam($request->params['data'] ?? null)->buffer();
+
+        return 'read';
+    } catch (\Raphp\Error\InvalidParamsException $refused) {
+        return 'refused: ' . $refused->getMessage();
+    }
 });
 
 $handshakeTimeout = (float) ($options['handshake-timeout'] ?? 10.0);

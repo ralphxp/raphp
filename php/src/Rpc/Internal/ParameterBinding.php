@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc\Internal;
 
+use Raphp\Rpc\Blob;
+
 /**
  * One parameter of an RPC method, prepared once when the method is registered.
  *
@@ -12,7 +14,7 @@ namespace Raphp\Rpc\Internal;
 final readonly class ParameterBinding
 {
     /**
-     * @param list<string> $types the names of the accepted types: int, float, string, bool, array, null, mixed
+     * @param list<string> $types the names of the accepted types: int, float, string, bool, array, null, mixed, Blob
      */
     public function __construct(
         public string $name,
@@ -39,6 +41,7 @@ final readonly class ParameterBinding
                 'string' => is_string($value),
                 'bool' => is_bool($value),
                 'array' => is_array($value),
+                Blob::class => is_array($value) && array_key_exists(Blob::MARKER, $value),
                 default => false,
             };
 

@@ -329,7 +329,7 @@ final class ShimAbiTest extends TestCase
         self::assertSame(1, $diagnostics['batches']);
         self::assertSame(2, $diagnostics['commands_applied']);
         self::assertSame(1, $diagnostics['widgets']);
-        self::assertSame(['1' => ['redraws_requested' => 1, 'frames_drawn' => 1]], $diagnostics['windows']);
+        self::assertSame(['1' => ['redraws_requested' => 1, 'frames_drawn' => 1, 'draw_us_total' => 0, 'draw_us_max' => 0]], $diagnostics['windows']);
         $ffi->raphp_shutdown($shim);
     }
 

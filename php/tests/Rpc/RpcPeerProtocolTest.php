@@ -329,14 +329,19 @@ final class RpcPeerProtocolTest extends AsyncTestCase
         self::assertTrue($connection->logs->hasDebugThatContains('does not use a handshake'));
     }
 
-    public function testAResponseForACallNobodyWaitsForIsLoggedAndTheConnectionContinues(): void
+    public function testAResponseForARequestNeverSentBreaksTheProtocol(): void
     {
+        // P8.4: ids are this side's and each is answered once, so a made-up answer is not logged and forgiven (a log
+        // line each, without end) but ends the connection.
         $connection = $this->connect();
 
         $connection->raw->send(['id' => 999, 'kind' => 'res', 'result' => 1]);
-        $this->assertStillWorks($connection);
+        delay(0.1);
 
-        self::assertTrue($connection->logs->hasWarningThatContains('nobody is waiting for'));
+        self::assertTrue($connection->peer->isClosed());
+        self::assertTrue($connection->logs->hasWarningThatPasses(
+            static fn(\Monolog\LogRecord $record): bool => is_string($record->context['problem'] ?? null) && str_contains($record->context['problem'], 'request 999, which was never sent or was answered already'),
+        ));
     }
 
     // ------------------------------------------------------------ the peer breaks the protocol

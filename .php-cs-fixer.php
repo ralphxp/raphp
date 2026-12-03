@@ -11,6 +11,7 @@ $finder = (new Finder())
         __DIR__ . '/rlm',
         __DIR__ . '/examples',
         __DIR__ . '/tools/bench',
+        __DIR__ . '/tools/apiref',
     ])
     ->name('*.php');
 

@@ -152,3 +152,19 @@ GNOME on Wayland (the session this was run on; no X11 run yet). A run of 17 seco
 | end | 25 redraws requested (1 first frame + 24 resizes), 37 frames drawn: 12 frames came from the window system itself, next to focus changes | as expected |
 
 Still wanted: one more run on a quiet machine, with a horizontal drag, the window made as small as it goes, and a minimize of ten seconds. If the trace file is somewhere else (the script prints its path at the end), tell me where.
+
+## hello-gui (P4.8, the live done-when)
+
+Run `make shim && php examples/hello-gui/main.php --slow` (and once without `--slow` on a big folder, such as your home). About three minutes.
+
+| # | Do | Expect | Status |
+|---|---|---|---|
+| H1 | Press Scan | The bar sweeps, the counts climb, the path being scanned changes; the window can be moved, resized and typed into while it runs | |
+| H2 | Let a scan end | "Done in N s. Largest file: ..." and the counts stop | |
+| H3 | Scan, then Cancel half way | "Cancelled. The counts are as far as the scan got." at once | |
+| H4 | Scan, then "Crash the worker" | "The worker crashed in the middle of the scan...", then within about a second "A new worker is running. The window never closed." with a new process number; the window stays open throughout | partly seen 2026-12-01: in my 6-second smoke run "Crash the worker" was clicked; the log shows the crash, a restart after 0.2 s and the new worker ready 0.4 s later, the window up |
+| H5 | Scan again after H4 | It works, on the new worker | |
+| H6 | Type a path and press Enter; type a path that does not exist | Enter scans; a wrong path says "not a folder that can be read" | |
+| H7 | Close the window | The program ends at once (exit code 0); no worker process is left (`pgrep -f hello-gui`) | |
+| H8 | Switch the desktop between light and dark (GNOME Settings, Appearance) while it runs | The window follows (P4.7) | |
+

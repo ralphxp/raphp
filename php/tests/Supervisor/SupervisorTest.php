@@ -255,6 +255,17 @@ final class SupervisorTest extends AsyncTestCase
         self::assertTrue($this->eventually(fn(): bool => !WorkerFixture::isAlive($pid), 3.0), 'the process that never said hello is gone');
     }
 
+    public function testTheDefinitionsHandshakeTimeoutIsTheOneThatCounts(): void
+    {
+        // P8.4: the connection had its own handshake timer (RpcPeerOptions, 5 s by default), which cut a longer
+        // WorkerDefinition::$handshakeTimeout short.
+        $this->define(extraArguments: ['--slow-start=0.6'], rpc: new RpcPeerOptions(handshakeTimeout: 0.3), handshakeTimeout: 3.0);
+        $this->startAndWait();
+
+        self::assertSame(['main' => ['main' => WorkerState::Ready]], $this->supervisor->states());
+        self::assertSame(0, $this->events->count(WorkerEventType::Crashed));
+    }
+
     public function testADeadWorkerIsNotListedAsRunningWhileItWaitsToBeRestarted(): void
     {
         $this->define(restart: new RestartPolicy(3.0, 3.0, 5, 60.0));

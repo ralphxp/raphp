@@ -11,6 +11,7 @@ parameters:
     - php/tests
     - examples
     - tools/bench
+    - tools/apiref
   tmpDir: .phpstan.cache
   checkTooWideReturnTypesInProtectedAndPublicMethods: true
   checkUninitializedProperties: true
@@ -29,9 +30,20 @@ parameters:
       count: 1
     # The same for the two libc functions that keep descriptors from reaching a started process (R17, D51).
     -
-      message: '#^Call to an undefined method FFI::(close_range|fcntl)\(\)\.$#'
+      message: '#^Call to an undefined method FFI::(syscall|fcntl)\(\)\.$#'
       path: php/src/Runtime/Libc/DescriptorGuard.php
       count: 3
+    # The memory file of a library carried inside a standalone binary (P6.5): memfd_create through syscall, write, close;
+    # and open, for reading another process's memory file through /proc (the payload lane, P8.3).
+    -
+      message: '#^Call to an undefined method FFI::(syscall|write|close|open|fcntl)\(\)\.$#'
+      path: php/src/Runtime/Libc/MemoryFile.php
+      count: 7
+    # The security test writes to a sealed memory file through its own libc calls (P8.4).
+    -
+      message: '#^Call to an undefined method FFI::(open|write|ftruncate|close)\(\)\.$#'
+      path: php/tests/Runtime/Libc/MemoryFileSecurityTest.php
+      count: 5
     # The shim's C functions and the status constants of its header are created by FFI at load time, so
     # static analysis cannot know them. Only the files that talk to the shim may use them, and only names
     # that start with raphp_ or RAPHP_.

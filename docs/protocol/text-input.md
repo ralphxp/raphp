@@ -27,18 +27,18 @@ One line of text with a **caret** and an **anchor** (the other end of the select
 
 Both are about the widget and go through the usual check, so none is queued for a destroyed widget.
 
-- **`text.changed`** `{window, widget, text, revision, caret, anchor}`: the user changed the text. `text` is the whole text; `revision` counts the user's changes since PHP last set it; `caret` and `anchor` are **byte offsets** into `text`. A change of the caret or selection alone is not reported (PHP has no use for it; `text.changed` says where they are after a change).
+- **`text.changed`** `{window, widget, text, revision, caret, anchor}`: the user changed the text. `text` is the whole text; `revision` counts the user's changes to this input: it starts at 0 and only goes up (a PHP `widget.set` of the text does not change it; corrected in P4.6, F72, from the code: `model.rs`, `widget_set`); `caret` and `anchor` are **byte offsets** into `text`. A change of the caret or selection alone is not reported (PHP has no use for it; `text.changed` says where they are after a change).
 - **`text.submitted`** `{window, widget, text, revision}`: Enter was pressed (once, not when held).
 
 Every key also still arrives as `key.down` and `key.up` (`input.md`), before the `text.changed` it caused.
 
 ## The revision (R15, rule 6)
 
-PHP describes the UI from state, and the user types in between. So that a re-render built from older state cannot overwrite what was typed, PHP sends `widget.set` with `text` and **`base_rev`**, the revision of the last `text.changed` (or `text.submitted`) it has seen. If the user has changed the text since, the shim refuses with the error `stale_text` and keeps the user's text. A set without `base_rev` always applies. After PHP replaces the text, the caret stays where it was if that is a valid place in the new text, and is moved to the nearest one if not.
+PHP describes the UI from state, and the user types in between. (How the PHP framework uses this, P4.6: event dispatch records the revision of each text it hands to the application, and the virtual tree sends that revision as `base_rev`, alone in its `widget.set`, with every new `text` of the input: `event-dispatch.md`, `virtual-tree.md`.) So that a re-render built from older state cannot overwrite what was typed, PHP sends `widget.set` with `text` and **`base_rev`**, the revision of the last `text.changed` (or `text.submitted`) it has seen. If the user has changed the text since, the shim refuses with the error `stale_text` and keeps the user's text. A set without `base_rev` always applies. After PHP replaces the text, the caret stays where it was if that is a valid place in the new text, and is moved to the nearest one if not.
 
 ## The clipboard
 
-Copy and cut put the selection on the clipboard; paste takes text from it (one line, within the limit).
+Copy and cut put the selection on the clipboard; paste takes text from it (one line, within the limit). **The system clipboard is waited for at most half a second (P8.4):** a program that owns the clipboard and never answers makes a paste paste nothing, instead of freezing the UI, and while that paste is pending the next ones paste nothing at once. (How much a pasting program may send is not bounded yet: `docs/SECURITY_REVIEW.md`, S2.)
 
 | System | Clipboard |
 |---|---|

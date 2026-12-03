@@ -153,7 +153,11 @@ fn a_new_window_gets_its_first_frame_at_once() {
     assert_eq!((width, height), (40, 30));
     assert_eq!(pixels.len(), 40 * 30 * 4);
     assert!(
-        pixels.chunks_exact(4).any(|pixel| pixel[..3] != [0xFF; 3]),
+        pixels
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[..3] != [0xFF; 3]),
         "the label's text is drawn"
     );
     assert_eq!(

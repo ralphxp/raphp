@@ -67,7 +67,7 @@ pub(crate) enum Op {
 }
 
 /// `#RRGGBB` or `#RRGGBBAA`.
-fn color(text: &str) -> Option<Rgba> {
+pub(crate) fn color(text: &str) -> Option<Rgba> {
     let hex = text.strip_prefix('#')?;
     if !(hex.len() == 6 || hex.len() == 8) || !hex.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return None;

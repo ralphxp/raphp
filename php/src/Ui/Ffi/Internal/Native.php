@@ -70,10 +70,18 @@ final class Native
             return '';
         }
 
-        $buffer = $this->ffi->new("char[{$needed}]");
-        $written = self::integer($this->shim()->raphp_last_error($shim, $buffer, $needed));
+        // The message can change between the two calls (another thread): ask again until it fits, so that what is
+        // taken is exactly what was written, never the end of an empty buffer (P8.4).
+        for ($attempt = 0; $attempt < 3; ++$attempt) {
+            $buffer = $this->ffi->new("char[{$needed}]");
+            $written = self::integer($this->shim()->raphp_last_error($shim, $buffer, $needed));
+            if ($written <= $needed) {
+                return FFI::string($buffer, max(0, $written));
+            }
+            $needed = $written;
+        }
 
-        return FFI::string($buffer, max(0, min($written, $needed)));
+        return 'the error message kept changing while it was read';
     }
 
     public function shutdown(CData $shim): int
@@ -97,7 +105,7 @@ final class Native
         $this->pollBuffer ??= $this->ffi->new('char[' . self::POLL_BUFFER . ']');
         $result = self::integer($this->shim()->raphp_poll($shim, $this->pollBuffer, self::POLL_BUFFER));
 
-        return $result < 1 ? $result : FFI::string($this->pollBuffer, $result);
+        return $result < 1 ? $result : FFI::string($this->pollBuffer, min($result, self::POLL_BUFFER));   // never past the buffer
     }
 
     /**
@@ -109,13 +117,13 @@ final class Native
     {
         $size = self::integer($this->shim()->raphp_next_event_size($shim));
         if ($size < 1) {
-            return 0;
+            return 0;   // the queue was emptied meanwhile (a stop)
         }
 
         $buffer = $this->ffi->new("char[{$size}]");
         $result = self::integer($this->shim()->raphp_poll($shim, $buffer, $size));
 
-        return $result < 1 ? $result : FFI::string($buffer, $result);
+        return $result < 1 ? $result : FFI::string($buffer, min($result, $size));   // never past the buffer
     }
 
     public function diagnostics(CData $shim): string

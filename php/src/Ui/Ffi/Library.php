@@ -41,7 +41,11 @@ final readonly class Library
      */
     public function start(array $configuration = []): Shim
     {
-        $text = $configuration === [] ? '{}' : json_encode($configuration, JSON_THROW_ON_ERROR);
+        try {
+            $text = $configuration === [] ? '{}' : json_encode($configuration, JSON_THROW_ON_ERROR);
+        } catch (\JsonException $exception) {
+            throw new ShimException('the shim settings cannot be encoded: ' . $exception->getMessage(), 0, $exception);   // as documented (P8.4)
+        }
         $handle = $this->native->init($text);
         if ($handle === null) {
             throw new ShimException('the shim did not start: ' . $this->native->lastError(null));

@@ -13,13 +13,25 @@
     "php": ">=8.5",
     "ext-ffi": "*",
     "ext-json": "*",
+    "ext-openssl": "*",
     "ext-pcntl": "*",
     "ext-posix": "*",
     "ext-sockets": "*",
+    "ext-sodium": "*",
+    "ext-zlib": "*",
     "amphp/amp": "^3",
     "amphp/byte-stream": "^2",
+    "amphp/dns": "^2.4",
+    "amphp/http-client": "^5.3",
+    "amphp/http-server": "^3.4",
+    "amphp/http-server-session": "^3.0",
     "amphp/pipeline": "^1",
     "amphp/process": "^2",
+    "amphp/socket": "^2.4",
+    "amphp/websocket-client": "^2.0",
+    "amphp/websocket-server": "^4.0",
+    "league/commonmark": "^2.7",
+    "league/uri": "^7.10",
     "monolog/monolog": "^3.12",
     "php-di/php-di": "^7.1",
     "psr/clock": "^1.0",
@@ -36,7 +48,10 @@
   "autoload-dev": {
     "psr-4": {
       "Raphp\\Tests\\": "php/tests/",
-      "Raphp\\Examples\\HeadlessWorker\\": "examples/headless-worker/src/"
+      "Raphp\\Examples\\HeadlessWorker\\": "examples/headless-worker/src/",
+      "Raphp\\Examples\\DocsSite\\": "examples/docs-site/src/",
+      "Raphp\\Examples\\HelloGui\\": "examples/hello-gui/src/",
+      "Raphp\\Examples\\HttpServer\\": "examples/http-server/src/"
     }
   },
   "config": {

@@ -126,8 +126,10 @@ fn check_golden(name: &str, actual: &Pixmap) {
 
     let wrong = expected
         .data()
-        .chunks_exact(4)
-        .zip(actual.data().chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(actual.data().as_chunks::<4>().0)
         .filter(|(want, got)| want.iter().zip(got.iter()).any(|(a, b)| a.abs_diff(*b) > 3))
         .count();
     let allowed = expected.data().len() / 4 * 5 / 10_000; // 0.05%
@@ -623,9 +625,17 @@ fn a_window_with_nothing_animated_is_not_animating() {
     assert!(!Interaction::new().animating(&model, 1));
 }
 
-#[test]
-fn the_widget_gallery_shows_every_widget_with_its_states() {
-    let model = model_of(&json!([
+/// The widget gallery: every widget in its states, optionally under a theme (`app.theme` fields).
+fn gallery(theme: Option<Value>) -> Value {
+    let mut commands: Vec<Value> = Vec::new();
+    if let Some(theme) = theme {
+        let mut command = json!({"op": "app.theme"});
+        for (key, value) in theme.as_object().unwrap() {
+            command[key] = value.clone();
+        }
+        commands.push(command);
+    }
+    let rest: Vec<Value> = serde_json::from_value(json!([
         window(300, 340),
         widget(1, "column", &json!({"padding": 12, "gap": 8})),
         widget(2, "label", &json!({"text": "Widget gallery"})),
@@ -659,7 +669,38 @@ fn the_widget_gallery_shows_every_widget_with_its_states() {
         append(13, 15),
         append(13, 16),
         root(1),
-    ]));
+    ]))
+    .unwrap();
+    commands.extend(rest);
+
+    Value::Array(commands)
+}
+
+#[test]
+fn the_widget_gallery_in_a_dark_theme_uses_the_themes_colors_everywhere() {
+    let model = model_of(&gallery(Some(json!({"colors": {
+        "background": "#1E1E1E", "text": "#E6E6E6", "text_disabled": "#6E6E6E", "placeholder": "#8A8A8A",
+        "button": "#3A3A3A", "button_hover": "#454545", "button_pressed": "#525252", "border": "#5A5A5A",
+        "border_hover": "#8A8A8A", "accent": "#4C8DF6", "track": "#3A3A3A"
+    }}))));
+    let mut hand = Hand::new();
+    hand.at(350);
+    let dark = hand.draw(&model);
+
+    check_golden("gallery_dark", &dark);
+    // Nothing of the light look is left: no pure white pixel anywhere (the light background).
+    assert!(
+        !dark
+            .pixels()
+            .iter()
+            .any(|p| p.red() == 255 && p.green() == 255 && p.blue() == 255),
+        "a white pixel survived the dark theme"
+    );
+}
+
+#[test]
+fn the_widget_gallery_shows_every_widget_with_its_states() {
+    let model = model_of(&gallery(None));
     let mut hand = Hand::new();
     hand.at(350); // a quarter of the sweep of the indeterminate bar
 
@@ -1001,7 +1042,9 @@ fn drawing_through_the_headless_backend_puts_the_widgets_in_the_windows_picture(
     assert_eq!((width, height, length), (100, 40, 100 * 40 * 4));
     assert!(
         pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .any(|pixel| pixel[..3] != [255, 255, 255]),
         "the label's text was drawn"
     );
@@ -1212,5 +1255,24 @@ fn a_line_ends_where_it_says_with_flat_ends() {
         pixel(&drawn, 32, 20),
         [0xFF, 0xFF, 0xFF, 255],
         "after its end: no cap sticks out"
+    );
+}
+
+/// P8.4: a window's frame is drawn only when its picture and buffer fit the frame budget; the largest window a
+/// command may ask for, at scale 2, would otherwise abort the process when the allocation fails.
+#[test]
+fn a_window_frame_is_drawn_only_within_the_frame_budget() {
+    use crate::surface::Surface;
+    assert!(Surface::frame_fits(3840, 2160), "4K");
+    assert!(Surface::frame_fits(7680, 4320), "8K");
+    assert!(
+        !Surface::frame_fits(200_000, 200_000),
+        "100,000 logical pixels at scale 2"
+    );
+    assert!(!Surface::frame_fits(u32::MAX, u32::MAX), "no overflow");
+    assert!(!Surface::frame_fits(16_384, 16_384), "1 GiB for the two");
+    assert!(
+        !Surface::frame_fits(10_000, 10_000),
+        "381 MiB each: one fits, the two do not"
     );
 }

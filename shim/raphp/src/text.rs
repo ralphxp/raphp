@@ -24,6 +24,8 @@ pub(crate) const LINE_HEIGHT: f32 = 20.0;
 struct Engine {
     fonts: FontSystem,
     swash: SwashCache,
+    /// What "sans-serif" meant before a theme named a family, so that a theme without one can go back to it.
+    system_sans: Option<String>,
 }
 
 pub(crate) struct TextRenderer {
@@ -45,6 +47,7 @@ impl TextRenderer {
             engine: Mutex::new(Engine {
                 fonts,
                 swash: SwashCache::new(),
+                system_sans: None,
             }),
         }
     }
@@ -69,6 +72,12 @@ impl TextRenderer {
         BUNDLED.clone()
     }
 
+    /// A renderer with the bundled font that no one else shares, for a test that changes it.
+    #[cfg(test)]
+    pub fn bundled_copy_for_tests() -> Self {
+        Self::with_font_data(include_bytes!("../assets/fonts/LiberationSans-Regular.ttf").to_vec())
+    }
+
     /// A renderer with exactly one font, which is also what "sans-serif" means.
     fn with_font_data(data: Vec<u8>) -> Self {
         let mut database = fontdb::Database::new();
@@ -85,6 +94,29 @@ impl TextRenderer {
             "en-US".to_owned(),
             database,
         ))
+    }
+
+    /// Makes `family` the font of all text drawn and measured from now on, or the system's sans-serif again for
+    /// `None` (P4.7, the theme's `font_family`). A family the fonts do not have falls back as any missing font does.
+    pub fn set_family(&self, family: Option<&str>) {
+        let mut engine = self.engine();
+        let database = engine.fonts.db_mut();
+        let current = database.family_name(&Family::SansSerif).to_owned();
+        let original = engine.system_sans.get_or_insert(current).clone();
+        engine
+            .fonts
+            .db_mut()
+            .set_sans_serif_family(family.unwrap_or(&original).to_owned());
+    }
+
+    /// The family that "sans-serif" means now.
+    #[cfg(test)]
+    pub fn family(&self) -> String {
+        self.engine()
+            .fonts
+            .db()
+            .family_name(&Family::SansSerif)
+            .to_owned()
     }
 
     fn engine(&self) -> std::sync::MutexGuard<'_, Engine> {

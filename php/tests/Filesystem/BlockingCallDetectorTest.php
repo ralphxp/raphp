@@ -69,16 +69,22 @@ final class BlockingCallDetectorTest extends AsyncTestCase
     {
         $fs = new CooperativeFilesystem();
         $total = 0;
+        $readMs = 0.0;
 
-        [$longest, $ticks] = $this->watchTicks(function () use ($fs, &$total): void {
+        [$longest, $ticks] = $this->watchTicks(function () use ($fs, &$total, &$readMs): void {
+            $started = hrtime(true);
             $stream = $fs->openRead($this->file);
             while (($chunk = $stream->read()) !== null) {
                 $total += strlen($chunk);
             }
+            $readMs = (hrtime(true) - $started) / 1e6;
         });
 
         self::assertSame(self::FILE_BYTES, $total);
-        self::assertGreaterThan(10, $ticks);
+        // The stream yields after each 2 ms slice, so the 1 ms timer gets about one tick per 2 ms of reading. The
+        // count depends on how long the read took (16 to 24 ms on tmpfs here), so it is checked against that, at
+        // half the expected rate: a fixed number (it was "more than 10") failed on a fast disk (F65).
+        self::assertGreaterThanOrEqual(max(3, (int) floor($readMs / 4)), $ticks, sprintf('%d ticks in a read of %.1f ms', $ticks, $readMs));
         self::assertLessThan(0.025, $longest, sprintf('the loop stalled for %.1f ms while the file was streamed', $longest * 1000));
     }
 

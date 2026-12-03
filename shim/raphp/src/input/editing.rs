@@ -13,9 +13,9 @@ use super::{
     Event, EventSink, Interaction, KeyPress, Model, Reaction, Rect, TextMetrics, Value, WidgetKind,
     is_enabled, json, kind_of,
 };
-use crate::draw::theme;
 use crate::edit::Editor;
 use crate::protocol::MAX_TEXT_BYTES;
+use crate::theme;
 
 /// Where the caret and the selection of the focused text input are, and how far its text is scrolled sideways.
 #[derive(Clone, Debug, Default, PartialEq)]

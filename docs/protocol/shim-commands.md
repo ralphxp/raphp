@@ -45,6 +45,8 @@ An object with `"op"` and the fields the operation takes. **A field the operatio
 | `dialog.close`, `dialog.simulate` | `id` (and the answer) | End an open dialog now, with `cancelled` or the answer given (`dialogs.md`). |
 | `tray.show` | `id`, `icon`, `title`?, `tooltip`?, `menu`? | Shows a tray icon with a menu (P3.12c, `tray.md`). Tray ids are a fourth series, which only goes up. Whether the desktop shows it comes as a `tray.status` event, never as an error. |
 | `tray.set`, `tray.hide`, `tray.simulate` | `id` (and the fields) | Change an icon, take it away (no event about it follows), or send an event about it as the desktop would (`tray.md`). |
+| `app.theme` | `colors`?, `font_family`? | Sets the whole theme the windows are drawn with; what it leaves out is the default (P4.7, `theme.md`). |
+| `appearance.simulate` | `color_scheme` | Reports `appearance.changed` as if the desktop's light or dark setting had changed, on either backend (P4.7, `theme.md`). |
 | `app.quit` | none | Ends the UI loop. The commands after it in the batch are not applied. |
 
 For `append` and `insert` the child must exist, have no parent and not be a window's root; the parent must be a container; the child must not be the parent or one of its ancestors (`cycle`); a scroll view takes one child; and the tree may not become deeper than 64 levels counting the child's own subtree (`limit`).

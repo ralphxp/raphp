@@ -30,8 +30,9 @@ use winit::raw_window_handle::{
 };
 use winit::window::{Window, WindowId};
 
+use crate::appearance::{self, AppearanceWatch};
 use crate::backend::{Backend, BackendError};
-use crate::clipboard::{MemoryClipboard, WaylandClipboard};
+use crate::clipboard::{MemoryClipboard, TimedClipboard, WaylandClipboard};
 use crate::clock::{Clock, SystemClock};
 use crate::diagnostics::Diagnostics;
 use crate::dialog::{DialogOutcome, DialogRequest, DialogTable, result_event};
@@ -340,6 +341,10 @@ impl Windows {
             return false; // a window with no area (minimized on some systems) has nothing to draw
         };
 
+        // A frame too large to allocate is not drawn: a failed allocation would abort the process (P8.4).
+        if !crate::surface::Surface::frame_fits(size.width, size.height) {
+            return false;
+        }
         if open.surface.resize(width, height).is_err() {
             return false;
         }
@@ -513,6 +518,8 @@ struct App {
     /// The windows an input method is running for (a text input has the focus in them).
     ime_on: std::collections::HashSet<u64>,
     clipboard_taken: bool,
+    /// Follows the desktop's light or dark setting while the loop runs (P4.7); dropped with the app, which ends it.
+    _appearance: AppearanceWatch,
 }
 
 impl App {
@@ -606,7 +613,10 @@ impl ApplicationHandler<Msg> for App {
             // SAFETY: the pointer is the loop's own connection, which stays open until `run_app` returns; the
             // clipboard is put back to the in-memory one in `exiting`, before that.
             let clipboard = unsafe { WaylandClipboard::new(wayland.display.as_ptr()) };
-            self.interaction.set_clipboard(Box::new(clipboard));
+            // A paste waits for the clipboard's owner at most half a second (P8.4).
+            let timed =
+                TimedClipboard::new(Box::new(clipboard), std::time::Duration::from_millis(500));
+            self.interaction.set_clipboard(Box::new(timed));
         }
     }
 
@@ -640,6 +650,13 @@ impl ApplicationHandler<Msg> for App {
                     };
                     self.model.apply_batch(batch, &mut sink, &mut ops)
                 };
+
+                // A new theme may name another font: measure and draw with it from now on (P4.7).
+                if outcome.theme {
+                    self.windows
+                        .text()
+                        .set_family(self.model.theme().font_family.as_deref());
+                }
 
                 // The counters already include these redraws (the model updated them before `batch.done`).
                 for id in outcome.dirty {
@@ -882,6 +899,14 @@ pub(crate) fn run(
     let _ = ready.send(Ok(proxy));
 
     let (windows_events, windows_diagnostics) = (events.clone(), diagnostics.clone());
+    let appearance = {
+        let bus = std::env::var("DBUS_SESSION_BUS_ADDRESS").ok();
+        let runtime = std::env::var("XDG_RUNTIME_DIR").ok();
+        appearance::start(
+            portal::session_address(bus.as_deref(), runtime.as_deref()),
+            events.clone(),
+        )
+    };
     let mut app = App {
         model,
         events,
@@ -892,6 +917,7 @@ pub(crate) fn run(
         held: Modifiers::default(),
         ime_on: std::collections::HashSet::new(),
         clipboard_taken: false,
+        _appearance: appearance,
     };
     if let Err(error) = event_loop.run_app(&mut app) {
         panic!("the window system's event loop failed: {error}");

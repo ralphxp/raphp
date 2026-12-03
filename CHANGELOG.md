@@ -4,15 +4,84 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ## [Unreleased]
 
+### Security
+
+The security review of plan P8.4 (`docs/SECURITY_REVIEW.md`):
+
+- A worker could make the master hold hundreds of MiB with large requests it kept waiting: requests being handled are now bounded by the memory their decoding took (`RpcPeerOptions::inboundBytes`, 32 MiB), and let their parameters go when the handler returns.
+- A worker could push the master past its in-flight limit with an answer to a request not sent yet, and flood its log with answers to requests never sent: both now end the connection as protocol violations.
+- Any program on the session bus could answer a file dialog (and choose the file) or change the light/dark setting: only the portal's answers are taken, and request tokens are random.
+- Memory files (the shim inside a package, blobs) could be changed after they were checked: they are sealed, and only sealed ones are taken from another process.
+- Cloning a `Shim`, `MemoryFile` or `Blob` freed native memory twice: they cannot be cloned.
+- A package without its shim loaded any `libraphp.so` next to it; a bundle never checked its shim: a missing shim now stops the build unless `RAPHP_EMBED_SHIM=none`, a bundle carries the shim's checksum, and a shim others can change is refused.
+- A very large window could abort the process when its frame could not be allocated: frames over 512 MiB are not drawn.
+- A paste could freeze the UI when the clipboard's owner never answered: it now waits at most half a second.
+
 ### Fixed
+
+- The router decoded the whole path before matching, so `%2F` moved segment boundaries and a parameter could never contain `/`. It now splits the path first and decodes each segment.
+- A worker definition's handshake timeout was cut to 5 seconds by the connection's own timer.
+- `Library::start()` let a `JsonException` out where it promises `ShimException`; a `shim.failed` reason could make an event larger than the documented maximum; the build accepted `.` and `..` as names; the container test relabelled the folder it was given.
+- The shim's builds use `--locked`.
+- The shim passes clippy from Rust 1.100: `as_chunks` in place of `chunks_exact(4)`, and no deprecated `fetch_update` (F85).
+- Starting a worker would have failed on a glibc older than 2.34: `DescriptorGuard` declared `close_range` for FFI; it now uses the system call.
+- `docs/protocol/text-input.md` said a text input's revision restarts when PHP sets the text; it only ever goes up.
+- A filesystem test counted loop ticks against a fixed number, which a fast disk could not reach; it now scales with how long the read took.
+- Four tests still expected the shim's diagnostics without the frame-timing fields added for Checkpoint 3.
 - `make shim`, `make glibc` and `make window-test` run their scripts through `bash`: the scripts are committed without the execute bit, so running them directly failed on a fresh checkout.
 - The heartbeat no longer counts the time before a peer's `hello` as silence, so a worker that is slow to start on a loaded machine is no longer declared crashed.
 
 ### Changed
+- New dependency: `amphp/http-server-session` ^3.0 (sessions).
+- The API reference leaves out methods marked `@internal` on a one-line docblock too.
+- `league/commonmark` is a dependency (for the docs site); the other examples exclude it from their packages.
 - Checks while working: `make changed` (`tools/test-changed.py`) runs only the tests and checks for what changed since the last commit; the whole suite (`make check`) is for a phase checkpoint or on request. The mutation tool for the shim runs only the test modules that belong to the changed file.
 - Renamed the project from the code name niphy to Raphp (namespace `Raphp\`, `libraphp`, `raphp.json`, `RAPHP_*` variables, CLI `rlm`). Spike code under `spikes/` keeps the old names.
 
 ### Added
+
+- Authentication (plan P9.6): `Raphp\Auth\Authenticator` logs users in with a password (`attempt()`), keeps them logged in through the session, and guards routes (`protect()`, `guard()`: a redirect to the login page or 401). Passwords are Argon2id hashes made in a worker (`SodiumPasswordHasher` there, `WorkerPasswordHasher` in the server); an unknown user takes the same path as a wrong password; logging in renews the session id and the CSRF token; `LoginThrottle` counts failures per account and per address; `ApiTokens` and bearer tokens for programs. The application provides its users (`UserProvider`, `Authenticatable`). `CsrfProtection::KEY` is public. Guide: `docs/guide/authentication.md`.
+- Named routes and URL generation (plan P9.5): `HttpServer::route(..., name:)`, `HttpServer::urls()` with `path()`, `absolute()` and `signed()`; `UrlSigner` signs URLs with an expiry and guards routes with `protect()`. Guide: `docs/guide/url-generation.md`.
+- CSRF protection (plan P9.4): the `CsrfProtection` middleware refuses unsafe requests (403) whose `Origin`/`Referer` is another site or that lack the session's token (`_csrf` field or `X-CSRF-Token` header); `CsrfProtection::field()` and `token()` give out masked tokens. `FormReader::read()` returns the same form when called again for a request. Guide: `docs/guide/csrf.md`.
+- Forms and validation (plan P9.3): `FormReader` reads urlencoded and multipart forms, writing uploads to disk as they arrive and refusing anything over its limits at once (413), malformed bodies (400) and other bodies (415); `Form` and `UploadedFile`. `Raphp\Validation`: `Field`, `Validator` and `ValidationResult`, which convert form strings to their types, report every error at once, and answer 422. Guides: `docs/guide/validation.md`, and forms and uploads in `docs/guide/requests.md`.
+- Sessions (plan P9.2): the `Sessions` middleware and `Session::of($request)`. Requests of one browser take turns with its session, so no write is lost; sessions end after 30 minutes unused or 8 hours in all; unknown or made-up ids are never taken up; `regenerate()` for logging in, `clear()` for logging out; an 8 KiB size limit. Kept in the master's memory by default (`MemorySessionStorage`, at most 10,000), or in any Amp `SessionStorage`. Guide: `docs/guide/sessions.md`.
+- Cookies (plan P9.1): `Raphp\Http\Cookies` reads and sets plain, signed and sealed cookies with safe defaults (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure` over TLS). Signed and sealed values are bound to the cookie's name and carry an expiry the server checks; a list of keys allows rotation. Guide: `docs/guide/cookies.md`.
+- Documentation (plan P8.5): developer guides in `docs/guide/`, one topic per page, arranged like a framework manual (Getting Started, Architecture Concepts, The Basics, Workers, Desktop UI, Utilities, Testing), with every sample run; their order in `docs/site.json`.
+- An API reference generated from the code (`make api`, `tools/apiref/generate.php`, in `docs/api/`); `make check` fails when it is out of date.
+- `examples/docs-site`: the documentation as a website, served by Raphp (a worker renders the Markdown), exportable as static files (`--export`), with a `--self-check` and search; it packs into one binary that carries the docs.
+- `build.json` `include`: repository files an application reads at run time, packed at the same path (plain relative paths only, never the package's own parts or symbolic links).
+- Large payloads (plan P8.3): `Raphp\Rpc\Blob` sends a payload of any size from the master to a worker as a memory file, with only a checked reference in the call; handlers take a `Blob` parameter. `MemoryFile` gains `createEmpty()`, `size()`, `descriptor()` and `openOf()`.
+- `RpcPeerOptions::outboundBytes` (16 MiB by default): the RPC outbound queue is bounded by bytes as well as by count, and a sender held back encodes nothing until there is room (F48).
+- TLS (plan P8.1): `Raphp\Network\Tls` builds Amp's server and client contexts with checks at start; `HttpServer::expose()`, `Network::listen()`/`connect()`, `HttpClient` and `WebSocketConnector` take one. Clients find the system's trusted CAs where the distribution keeps them. `SelfSignedCertificate` makes a local certificate without the `openssl` command.
+- `Network::resolve()`, and a DNS resolver that never falls back to blocking lookups when `/etc/resolv.conf` is missing.
+- `CompressingStream` and `DecompressingStream` (gzip, zlib, raw); decompressing has a required output limit and refuses truncated or trailing data.
+- `Raphp\Crypto\Crypto` (random tokens, BLAKE2b, MACs, sealing with XChaCha20-Poly1305, derived keys), `Raphp\Filesystem\Path` (with `within()` for untrusted paths) and `Raphp\Http\Url`.
+- `examples/http-server`: `--tls`, `--tls-cert` and `--tls-key`.
+- Example `examples/http-server` (step P7.5): a JSON API, static files and a WebSocket feed with the work in worker processes, and a `--self-check`.
+- The PHP build adds the `ctype` and `filter` extensions (F84), and restores lost execute bits on the sources' scripts and the previous output when its work directory was copied.
+- The build command checks that the PHP it packs has every extension the packed packages require, and stops naming the missing ones (F84).
+- WebSocket (step P7.4): `Raphp\WebSocket` with an endpoint mounted on the HTTP server (`HttpServer::websocket()`), a connector, limits for both sides (size, heartbeat, rate), origin checking against cross-site use, and a `Broadcaster` that drops a client that cannot keep up instead of holding its messages.
+- HTTP client (step P7.3): `Raphp\Http\HttpClient` with limits on every request (`ClientLimits`), kept-alive connections per host, one exception naming the request, resending only requests that never reached the server; works around two Amp defects (endless reconnects, a body kept after a redirect).
+- HTTP server (step P7.2): `Raphp\Http\HttpServer` with routes, Amp middleware, an error boundary answering 500, request limits (`ServerLimits`) and an orderly stop under the kernel; `TCP_NODELAY` on TCP listeners. Soaked at 50,000 requests within the memory budget.
+- Network services (step P7.1): `Raphp\Network\Network` connects and listens over TCP and Unix sockets and binds UDP, with addresses checked first and one exception that names the address.
+- The network packages of tier 2 (step P7.0): amphp/socket, http-server, http-client, websocket-server and websocket-client. An application's `build.json` can exclude packages it does not use (`"exclude"`).
+- The support matrix (step P6.8): standalone binaries need glibc 2.17 or newer on x86_64 Linux; tested on CentOS 7, Debian 12 and Fedora 44.
+- The clean-container test (step P6.7): `build/container-test.sh` runs a standalone binary in images with no PHP and no network; hello-gui passes on Debian 12 (glibc 2.36) and CentOS 7 (glibc 2.17). `hello-gui --scan-once` scans without a user.
+- The build command (step P6.6): `build/raphp-build.sh --app=DIR --layout=single|bundle|phar` builds an application described by its `build.json` into one executable, a folder with the shim beside the executable, or a phar.
+- The shim inside the binary (step P6.5): the phar carries the shim, which `ShimLocator` checks by sha256 and loads from a memory file; a packed application is one file.
+- `WorkerArguments::isWorker()` (step P6.4): what an application's single entry point checks to run as a worker or as the master; in the standalone binary a master killed outright leaves no worker behind.
+- The standalone binary (step P6.3): `build/binary/build.sh` combines `micro.sfx` with an application's phar and bakes `build/binary/raphp.ini` in; `hello-gui` runs as one file with no PHP installed.
+- The phar packer (step P6.2): `build/phar/build.sh` packs `examples/hello-gui` with Box into `dist/hello-gui.phar` without development packages; the example's entry is now also its worker (`--role=worker`).
+- Portable builds (step P6.1): `build/php/build.sh`, the pinned recipe for PHP and `micro.sfx` (glibc 2.17), and `make shim-portable`, the shim built with cargo-zigbuild for glibc 2.17 (the native build needs 2.43).
+- A draft guide to building a user interface (`docs/guide/ui.md`, step P4.9), written against `examples/hello-gui`.
+- `examples/hello-gui` (step P4.8): a file scanner in a real window with the scan in a worker process, cancel, and a button that crashes the worker to show the recovery; `tools/bench/ui-soak.php`, the master's memory under a UI workload.
+- Theming (step P4.7): the shim draws with a theme set by `app.theme` (colors and a font family) and reports the desktop's light or dark setting (`appearance.changed`, from the Settings portal); in PHP, `Theme` with light and dark presets and spacing tokens, and an `Application` that follows the desktop by default.
+- State and worker integration (step P4.6): `WorkerClient` calls a supervised worker from a handler with progress callbacks; a text input's `onChange` runs after a short pause in typing, on Enter, or when the input loses the focus; and a re-render never overwrites what the user typed after the last commit (`base_rev`).
+- The application kernel (step P4.5): `Application` opens windows with screens, renders each window once per loop turn after its state changes, closes windows on request and quits when the last one closes, stops with an error when the UI fails (or carries on without it, if asked), and shuts down in order: the windows close first, then the workers drain. `Window` describes how a window opens.
+- Event dispatch (step P4.4): `UiEventDispatcher` runs each widget handler (`onClick`, `onToggle`, `onChange`, `onSubmit`, typed exactly) in a Fiber of its own, concurrently, through PSR-15-shaped UI middleware, inside an error boundary that logs a failure and keeps the UI running; every shim event is also published to PSR-14 listeners.
+- The command batcher (step P4.3): `CommandBatcher` sends the shim commands queued in one loop turn as one batch at its end, never splits a render, keeps to the shim's limits, and leads every `error` event back to the command and origin that caused it.
+- The virtual tree (step P4.2): `VirtualTree` turns each render of a screen into the smallest set of shim commands (changed properties only, one destroy per removed subtree, the fewest moves on a reorder), keeps widget ids stable by key or position, and ignores late events about removed widgets.
+- PHP widgets and screen state (step P4.1): `Column`, `Row`, `Label`, `Button`, `Checkbox`, `TextInput`, `ProgressBar`, `ScrollView` and `Canvas` as immutable value objects with roles, keys and accessible labels, checked against the shim's limits when made; `Screen` and `ScreenState`, which changes an application's own readonly state class through its constructor.
 - A tray icon for the shim (step P3.12c): `tray.show`, `tray.set`, `tray.hide` and `tray.simulate` for an icon with a menu (items, check items, separators), served as a StatusNotifierItem with a D-Bus menu by our own code on zbus; a missing tray host is never an error but a `tray.status` event (`shown` or `unavailable`), and the icon follows a host that starts or stops later; `tray.activated` and `tray.menu` events; tests against a fake tray host on a private bus and an opt-in test on the real session; a tray icon in the window-check example, and checklist rows Y1 to Y6.
 - File dialogs for the shim (step P3.12b): `dialog.open` for open, save and folder dialogs from the desktop's file chooser portal, over their window on Wayland and X11, answered by exactly one `dialog.result` event (chosen, cancelled or failed); `dialog.close` and `dialog.simulate`; a client of the portal of our own on zbus that never starts another program and never reports a failure as a cancel; tests against a fake portal on a private bus and an opt-in test with a real portal; Open, Folder and Save as in the window-check example, and checklist rows D1 to D7.
 - Canvas for the shim (step P3.13): a `canvas` widget that draws a list of rectangles, lines, paths, circles and text sent in its `ops` property, checked as a whole when set; golden pictures of a chart at two scales.

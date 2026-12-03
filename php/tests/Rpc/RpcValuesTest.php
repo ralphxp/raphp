@@ -89,6 +89,8 @@ final class RpcValuesTest extends TestCase
         yield 'a handshake timeout of zero' => [static fn(): RpcPeerOptions => new RpcPeerOptions(handshakeTimeout: 0.0)];
         yield 'a flush timeout of zero' => [static fn(): RpcPeerOptions => new RpcPeerOptions(flushTimeout: 0.0)];
         yield 'a negative flush timeout' => [static fn(): RpcPeerOptions => new RpcPeerOptions(flushTimeout: -0.5)];
+        yield 'no outbound bytes' => [static fn(): RpcPeerOptions => new RpcPeerOptions(outboundBytes: 0)];
+        yield 'no inbound bytes' => [static fn(): RpcPeerOptions => new RpcPeerOptions(inboundBytes: 0)];
     }
 
     /**

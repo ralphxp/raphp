@@ -11,7 +11,7 @@ BIN := vendor/bin
 RUST_DIR := shim
 
 .DEFAULT_GOAL := help
-.PHONY: help install check changed fast cs fix stan test test-fast bench rust shim shim-test glibc header window-test
+.PHONY: help install check changed fast cs fix stan test test-fast bench rust shim shim-test shim-portable glibc header window-test api api-check
 
 help: ## Show this help
 	@grep -E '^[a-z]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "} {printf "  %-8s %s\n", $$1, $$2}'
@@ -22,7 +22,7 @@ install: ## Install PHP dependencies
 changed: ## Run only the tests and checks for what changed since the last commit (what to use while working and to finish a step)
 	python3 tools/test-changed.py
 
-check: cs stan shim shim-test test rust ## Run every check, the whole suite from phase 0 (what CI runs; for a phase checkpoint, not for every step)
+check: cs stan api-check shim shim-test test rust ## Run every check, the whole suite from phase 0 (what CI runs; for a phase checkpoint, not for every step)
 
 fast: cs stan test-fast ## Quick check while working: skips the slow tests (about 6 s of tests instead of 31)
 
@@ -34,6 +34,12 @@ fix: ## Apply PHP formatting
 
 stan: ## PHPStan at the strictest level, plus the forbidden-calls rules
 	$(PHP) $(BIN)/phpstan analyse --memory-limit=1G --no-progress
+
+api: ## Regenerate the API reference docs/api/ from the code (commit the result)
+	$(PHP) tools/apiref/generate.php
+
+api-check: ## Check that docs/api/ is what the code gives
+	$(PHP) tools/apiref/generate.php --check
 
 test: ## PHPUnit (all errors visible, fails on deprecations)
 	$(PHP) $(BIN)/phpunit
@@ -51,11 +57,15 @@ window-test: ## Tests that open a real window on THIS session (each in its own p
 	bash tools/window-test.sh
 
 shim: ## Build the release shim (libraphp.so) and report the glibc version it needs
-	cd $(RUST_DIR) && cargo build --release -p raphp-shim
+	cd $(RUST_DIR) && cargo build --locked --release -p raphp-shim
 	@$(MAKE) --no-print-directory glibc
 
+shim-portable: ## Build the release shim for glibc 2.17 (P6.1, D69): needs cargo-zigbuild, and zig on PATH or in ZIG_DIR
+	cd $(RUST_DIR) && PATH="$(if $(ZIG_DIR),$(ZIG_DIR):)$$PATH" cargo zigbuild --locked --release -p raphp-shim --target x86_64-unknown-linux-gnu.2.17
+	@bash tools/shim-glibc.sh $(RUST_DIR)/target/x86_64-unknown-linux-gnu/release/libraphp.so $(RUST_DIR)/target/x86_64-unknown-linux-gnu/release/glibc-floor.txt
+
 shim-test: ## Build the debug shim with the test-only commands, which the PHP tests of the binding load
-	cd $(RUST_DIR) && cargo build -p raphp-shim --features test-hooks
+	cd $(RUST_DIR) && cargo build --locked -p raphp-shim --features test-hooks
 
 glibc: ## Print the highest GLIBC_x.y symbol version the built shim requires (R23, D21) and record it
 	@bash tools/shim-glibc.sh $(RUST_DIR)/target/release/libraphp.so $(RUST_DIR)/target/release/glibc-floor.txt

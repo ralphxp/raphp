@@ -9,6 +9,7 @@ use Amp\NullCancellation;
 use LogicException;
 use Raphp\Error\InvalidParamsException;
 use Raphp\Error\Text;
+use Raphp\Rpc\Blob;
 use Raphp\Rpc\ProgressReporter;
 use Raphp\Rpc\RpcRequest;
 use ReflectionMethod;
@@ -33,7 +34,7 @@ use ReflectionUnionType;
  */
 final class MethodInvoker
 {
-    private const array PARAM_TYPES = ['int', 'float', 'string', 'bool', 'array', 'mixed', 'null'];
+    private const array PARAM_TYPES = ['int', 'float', 'string', 'bool', 'array', 'mixed', 'null', Blob::class];
 
     /**
      * @param list<ParameterBinding> $bindings
@@ -107,6 +108,15 @@ final class MethodInvoker
             throw new InvalidParamsException("\"{$binding->name}\" must be of type {$binding->describeTypes()}", ['param' => $binding->name]);
         }
 
+        // A blob reference becomes the blob (P8.3), checked: from the parent, the named memory file, the right size.
+        if (in_array(Blob::class, $binding->types, true) && is_array($value) && array_key_exists(Blob::MARKER, $value)) {
+            try {
+                return Blob::fromParam($value);
+            } catch (InvalidParamsException $error) {
+                throw new InvalidParamsException("\"{$binding->name}\": {$error->getMessage()}", ['param' => $binding->name]);
+            }
+        }
+
         return $value;
     }
 
@@ -149,7 +159,7 @@ final class MethodInvoker
 
         foreach ($names as $name) {
             if (!in_array($name, self::PARAM_TYPES, true)) {
-                throw new LogicException("{$where}: the type \"{$name}\" cannot be filled from an RPC call (use int, float, string, bool, array, mixed, or RpcRequest, Cancellation, ProgressReporter)");
+                throw new LogicException("{$where}: the type \"{$name}\" cannot be filled from an RPC call (use int, float, string, bool, array, mixed, Blob, or RpcRequest, Cancellation, ProgressReporter)");
             }
         }
 

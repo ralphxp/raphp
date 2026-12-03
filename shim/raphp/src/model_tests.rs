@@ -896,7 +896,7 @@ fn the_diagnostics_count_batches_commands_and_widgets() {
     assert_eq!(json["widgets"], 1);
     assert_eq!(
         json["windows"]["1"],
-        json!({"redraws_requested": 1, "frames_drawn": 0}),
+        json!({"redraws_requested": 1, "frames_drawn": 0, "draw_us_total": 0, "draw_us_max": 0}),
         "the new window asked for its first frame; the model alone draws none"
     );
 }

@@ -28,6 +28,25 @@ final readonly class WorkerArguments
     ) {}
 
     /**
+     * Whether this command line asks for the worker role, by the same rule as {@see self::parse()} (the last
+     * `--role=` wins). What an application's one entry point checks first (a phar, a standalone binary: P6.2, P6.4):
+     * the supervisor starts workers as the same program again, with `--role=worker`.
+     *
+     * @param list<string> $argv as PHP gives it: the script first, then the arguments
+     */
+    public static function isWorker(array $argv): bool
+    {
+        $role = null;
+        foreach (array_slice($argv, 1) as $argument) {
+            if (str_starts_with($argument, '--role=')) {
+                $role = substr($argument, 7);
+            }
+        }
+
+        return $role === 'worker';
+    }
+
+    /**
      * @param list<string> $argv as PHP gives it: the script first, then the arguments
      *
      * @throws InvalidArgumentException when this is not a worker command line, with a message fit to print

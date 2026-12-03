@@ -17,60 +17,7 @@ use crate::layout::TextMetrics;
 use crate::layout::{Layout, PixelRect, Rect, layout_overlay, layout_window, metrics};
 use crate::model::{Model, WidgetKind, WidgetView};
 use crate::text::{LINE_HEIGHT, TextRenderer, TextStyle};
-
-/// The colors and sizes of the base look, light only (my choices, until a theme exists).
-pub(crate) mod theme {
-    use tiny_skia::Color;
-
-    pub fn background() -> Color {
-        Color::from_rgba8(0xFF, 0xFF, 0xFF, 0xFF)
-    }
-
-    pub fn text() -> Color {
-        Color::from_rgba8(0x20, 0x20, 0x20, 0xFF)
-    }
-
-    pub fn text_disabled() -> Color {
-        Color::from_rgba8(0x9A, 0x9A, 0x9A, 0xFF)
-    }
-
-    pub fn placeholder() -> Color {
-        Color::from_rgba8(0x8A, 0x8A, 0x8A, 0xFF)
-    }
-
-    pub fn button() -> Color {
-        Color::from_rgba8(0xE6, 0xE6, 0xE6, 0xFF)
-    }
-
-    pub fn border() -> Color {
-        Color::from_rgba8(0xB4, 0xB4, 0xB4, 0xFF)
-    }
-
-    pub fn accent() -> Color {
-        Color::from_rgba8(0x2D, 0x6C, 0xDF, 0xFF)
-    }
-
-    pub fn button_hover() -> Color {
-        Color::from_rgba8(0xD8, 0xD8, 0xD8, 0xFF)
-    }
-
-    pub fn button_pressed() -> Color {
-        Color::from_rgba8(0xC4, 0xC4, 0xC4, 0xFF)
-    }
-
-    pub fn border_hover() -> Color {
-        Color::from_rgba8(0x80, 0x80, 0x80, 0xFF)
-    }
-
-    pub fn track() -> Color {
-        Color::from_rgba8(0xDC, 0xDC, 0xDC, 0xFF)
-    }
-
-    /// Corner radius and border width in logical pixels.
-    pub(crate) const RADIUS: f32 = 4.0;
-    pub(crate) const BORDER: f32 = 1.0;
-    pub(crate) const INPUT_PADDING: f32 = 8.0;
-}
+use crate::theme::{self, Theme};
 
 /// How long the sweep of an indeterminate progress bar takes to cross the bar (my number).
 const INDETERMINATE_PERIOD: std::time::Duration = std::time::Duration::from_millis(1400);
@@ -90,7 +37,7 @@ pub(crate) fn render(
 ) -> Option<Pixmap> {
     let (width, height, root) = model.window_content(window)?;
     let mut pixmap = Pixmap::new(size.0, size.1)?;
-    pixmap.fill(theme::background());
+    pixmap.fill(model.theme().background);
 
     let window_layout = match root {
         Some(_) => Some(layout_window(model, window, text)?),
@@ -252,6 +199,11 @@ fn paint_of(color: Color) -> Paint<'static> {
 }
 
 impl Painter<'_> {
+    /// The look to draw with.
+    fn theme(&self) -> &Theme {
+        self.model.theme()
+    }
+
     fn px(&self, rect: Rect, offset: (f32, f32)) -> PixelRect {
         Rect {
             x: rect.x + offset.0,
@@ -388,7 +340,7 @@ impl Painter<'_> {
             };
             pixmap.stroke_path(
                 &path,
-                &paint_of(theme::accent()),
+                &paint_of(self.theme().accent),
                 &stroke,
                 Transform::identity(),
                 clip,
@@ -418,7 +370,13 @@ impl Painter<'_> {
             }
         }
 
-        self.boxed(pixmap, area, theme::background(), theme::border(), None);
+        self.boxed(
+            pixmap,
+            area,
+            self.theme().background,
+            self.theme().border,
+            None,
+        );
     }
 
     /// A rectangle `(x, y, width, height)` of whole pixels, filled without antialiasing (a caret, a selection): crisp,
@@ -479,7 +437,7 @@ impl Painter<'_> {
             string(view, "text"),
             area.x as f32,
             area.y as f32,
-            theme::text(),
+            self.theme().text,
             clip,
         );
     }
@@ -514,15 +472,15 @@ impl Painter<'_> {
             self.fill(
                 pixmap,
                 &path,
-                mix(theme::background(), theme::accent(), 0.20 * lit),
+                mix(self.theme().background, self.theme().accent, 0.20 * lit),
                 clip,
             );
         }
 
         let color = if enabled {
-            theme::text()
+            self.theme().text
         } else {
-            theme::text_disabled()
+            self.theme().text_disabled
         };
         let label = string(view, "label");
         let left = area.x as f32 + metrics::MENU_ITEM_PAD_LEFT * self.scale;
@@ -571,7 +529,7 @@ impl Painter<'_> {
                 shortcut,
                 x,
                 self.centered_y(area, shortcut),
-                theme::text_disabled(),
+                self.theme().text_disabled,
                 clip,
             );
         }
@@ -711,7 +669,7 @@ impl Painter<'_> {
                     let (x, y) = place(*at);
                     let style = TextStyle {
                         scale: scale * size / crate::text::FONT_SIZE,
-                        color: ink.map_or_else(theme::text, color),
+                        color: ink.map_or_else(|| self.theme().text, color),
                     };
                     self.text.paint(pixmap, text, (x, y), &style, Some(&mask));
                 }
@@ -733,7 +691,7 @@ impl Painter<'_> {
                 (area.width as f32 - 2.0 * margin).max(0.0),
                 thickness,
             ),
-            theme::border(),
+            self.theme().border,
             &mask,
         );
     }
@@ -750,15 +708,15 @@ impl Painter<'_> {
         let pressed = self.view.pressed(self.window) == Some(id);
         let hover = self.view.hover_amount(id);
         let fill = if pressed {
-            theme::button_pressed()
+            self.theme().button_pressed
         } else {
-            mix(theme::button(), theme::button_hover(), hover)
+            mix(self.theme().button, self.theme().button_hover, hover)
         };
         self.boxed(
             pixmap,
             area,
             fill,
-            mix(theme::border(), theme::border_hover(), hover),
+            mix(self.theme().border, self.theme().border_hover, hover),
             clip,
         );
         if self.focused(id) {
@@ -768,9 +726,9 @@ impl Painter<'_> {
         let label = string(view, "label");
         let (width, _) = self.text.text_size(label);
         let color = if enabled {
-            theme::text()
+            self.theme().text
         } else {
-            theme::text_disabled()
+            self.theme().text_disabled
         };
         let x = area.x as f32 + (area.width as f32 - width * self.scale) / 2.0;
         self.write(pixmap, label, x, self.centered_y(area, label), color, clip);
@@ -786,7 +744,7 @@ impl Painter<'_> {
         let (x, y) = (area.x as f32, area.y as f32);
         let (width, height) = (area.width as f32, area.height as f32);
         if let Some(track) = rounded(x, y, width, height, height / 2.0) {
-            self.fill(pixmap, &track, theme::track(), clip);
+            self.fill(pixmap, &track, self.theme().track, clip);
         }
 
         if flag(view, "indeterminate", false) {
@@ -800,7 +758,7 @@ impl Painter<'_> {
                 return;
             };
             if let Some(bar) = rounded(left, y, segment, height, height / 2.0) {
-                self.fill(pixmap, &bar, theme::accent(), Some(&mask));
+                self.fill(pixmap, &bar, self.theme().accent, Some(&mask));
             }
 
             return;
@@ -810,7 +768,7 @@ impl Painter<'_> {
         if filled >= 1.0
             && let Some(bar) = rounded(x, y, filled, height, height / 2.0)
         {
-            self.fill(pixmap, &bar, theme::accent(), clip);
+            self.fill(pixmap, &bar, self.theme().accent, clip);
         }
     }
 
@@ -834,15 +792,15 @@ impl Painter<'_> {
         let hover = self.view.hover_amount(id);
         let pressed = self.view.pressed(self.window) == Some(id);
         let fill = match (checked, pressed) {
-            (true, _) => theme::accent(),
-            (false, true) => theme::button_pressed(),
-            (false, false) => theme::background(),
+            (true, _) => self.theme().accent,
+            (false, true) => self.theme().button_pressed,
+            (false, false) => self.theme().background,
         };
         self.boxed(
             pixmap,
             square,
             fill,
-            mix(theme::border(), theme::accent(), hover),
+            mix(self.theme().border, self.theme().accent, hover),
             clip,
         );
         if self.focused(id) {
@@ -863,7 +821,7 @@ impl Painter<'_> {
                 };
                 pixmap.stroke_path(
                     &path,
-                    &paint_of(theme::background()),
+                    &paint_of(self.theme().background),
                     &stroke,
                     Transform::identity(),
                     clip,
@@ -874,9 +832,9 @@ impl Painter<'_> {
         let label = string(view, "label");
         let x = area.x as f32 + (metrics::CHECKBOX_BOX + metrics::CHECKBOX_GAP) * self.scale;
         let color = if flag(view, "enabled", true) {
-            theme::text()
+            self.theme().text
         } else {
-            theme::text_disabled()
+            self.theme().text_disabled
         };
         self.write(pixmap, label, x, self.centered_y(area, label), color, clip);
     }
@@ -892,22 +850,22 @@ impl Painter<'_> {
         let hover = self.view.hover_amount(id);
         let focused = self.focused(id);
         let border = if focused {
-            theme::accent()
+            self.theme().accent
         } else {
-            mix(theme::border(), theme::border_hover(), hover)
+            mix(self.theme().border, self.theme().border_hover, hover)
         };
-        self.boxed(pixmap, area, theme::background(), border, clip);
+        self.boxed(pixmap, area, self.theme().background, border, clip);
         if focused {
             self.ring(pixmap, area, clip);
         }
 
         let text = string(view, "text");
         let (shown, color) = if text.is_empty() {
-            (string(view, "placeholder"), theme::placeholder())
+            (string(view, "placeholder"), self.theme().placeholder)
         } else if flag(view, "enabled", true) {
-            (text, theme::text())
+            (text, self.theme().text)
         } else {
-            (text, theme::text_disabled())
+            (text, self.theme().text_disabled)
         };
         let padding = theme::INPUT_PADDING * self.scale;
         // What does not fit is cut off at the edge, not drawn over what is next to the input.
@@ -937,7 +895,7 @@ impl Painter<'_> {
             Some((preedit, _)) if flag(view, "enabled", true) => {
                 composed = format!("{}{}{}", &text[..caret], preedit, &text[caret..]);
 
-                (composed.as_str(), theme::text())
+                (composed.as_str(), self.theme().text)
             }
             _ => (shown, color),
         };
@@ -959,7 +917,7 @@ impl Painter<'_> {
             self.fill_snapped(
                 pixmap,
                 (x0, top.round(), x1 - x0, line.round()),
-                mix(theme::background(), theme::accent(), 0.35),
+                mix(self.theme().background, self.theme().accent, 0.35),
                 &mask,
             );
         }
@@ -981,7 +939,7 @@ impl Painter<'_> {
                     x1 - x0,
                     thickness,
                 ),
-                theme::text(),
+                self.theme().text,
                 &mask,
             );
             caret_at =
@@ -993,7 +951,7 @@ impl Painter<'_> {
             self.fill_snapped(
                 pixmap,
                 (x, top.round(), self.scale.round().max(1.0), line.round()),
-                theme::text(),
+                self.theme().text,
                 &mask,
             );
         }

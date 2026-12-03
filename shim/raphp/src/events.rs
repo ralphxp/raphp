@@ -228,9 +228,15 @@ impl EventQueue {
     /// Records that the shim failed: queues one last discrete event with the reason, whatever the limits,
     /// and from now on no producer waits (the queue is closed to them). PHP can still drain what is there.
     pub fn fail(&self, reason: &str) {
+        // A reason is cut to 4 KiB on a character boundary, so that the event, escaped, stays under
+        // MAX_EVENT_BYTES like every other (P8.4): a buffer of that size always reads it.
+        let mut end = reason.len().min(4096);
+        while !reason.is_char_boundary(end) {
+            end -= 1;
+        }
         let json = format!(
             "{{\"type\":\"shim.failed\",\"reason\":{}}}",
-            json_string(reason)
+            json_string(&reason[..end])
         );
         let mut state = self.lock();
         if state.closed {

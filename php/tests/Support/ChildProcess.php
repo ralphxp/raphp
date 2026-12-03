@@ -24,8 +24,9 @@ final class ChildProcess
      * @param list<int> $signalsAfterReady
      * @param string $readyMarker the text on the child's stdout that means "ready"
      * @param list<string> $phpOptions extra `-d name=value` settings for the child's PHP, as written after -d
+     * @param bool $readyOnStderr look for the ready marker on stderr instead (a program that logs there)
      */
-    public function run(string $script, array $arguments = [], array $signalsAfterReady = [], float $timeout = 15.0, string $readyMarker = "READY\n", array $phpOptions = []): ChildResult
+    public function run(string $script, array $arguments = [], array $signalsAfterReady = [], float $timeout = 15.0, string $readyMarker = "READY\n", array $phpOptions = [], bool $readyOnStderr = false): ChildResult
     {
         $process = proc_open(
             [PHP_BINARY, '-d', 'display_errors=stderr', '-d', 'error_reporting=-1', ...array_merge(...array_map(static fn(string $option): array => ['-d', $option], $phpOptions)), $script, ...$arguments],
@@ -68,7 +69,7 @@ final class ChildProcess
             }
 
             $now = hrtime(true) / 1e9;
-            if (!$ready && str_contains($stdout, $readyMarker)) {
+            if (!$ready && str_contains($readyOnStderr ? $stderr : $stdout, $readyMarker)) {
                 $ready = true;
                 $nextSignalAt = $now + 0.1;
             }

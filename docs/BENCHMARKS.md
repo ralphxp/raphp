@@ -119,6 +119,20 @@ Growth from repeat 1 to repeat 2: master +156 KiB resident, +696 B `memory_get_u
 
 The master's memory grows with the number of large calls in flight (about 4 MiB per call, linearly); the worker's stays flat because it takes one line at a time. **Nothing limits the bytes.** Every bound in the RPC layer (64 in flight, 1,024 waiting, 256 outbound messages, 256 inbound) counts messages, not bytes. At the defaults, 64 calls of 8 MiB each would hold about 512 MiB, and the master's `memory_limit` would end the process long before. See finding F48.
 
+**After the byte budget (P8.3, 2026-12-02, the default `outboundBytes` of 16 MiB):** same mode, same machine.
+
+| In flight | Payload sum | Master PHP peak before | Master PHP peak after |
+|---|---|---|---|
+| 1 | 4 MiB | 24 MiB | 24 MiB |
+| 2 | 8 MiB | 30 MiB | 24 MiB |
+| 4 | 16 MiB | 40 MiB | 34 MiB |
+| 8 | 32 MiB | 56 MiB | 44 MiB |
+| 16 | 64 MiB | 88 MiB | 44 MiB |
+
+The master now levels off at 44 MiB, whatever the number of large calls: the queue holds at most 16 MiB plus one line, and the other senders wait before they encode. The test `BlobTest` checks the same thing at a smaller scale (16 calls of 2 MiB: 37 to 39 MiB of peak growth without a budget, 14.5 MiB with one of 4 MiB, three runs).
+
+**Blobs (P8.3):** a 64 MiB `Blob` sent to a worker: the master's PHP peak grew 3.16 MiB, the worker's 2.04 MiB (64 reads of 1 MiB), the same in three runs. As a message it could not be sent at all (the 8 MiB line limit); an 8 MiB message costs about 48 MiB (F49).
+
 ### E. Read chunk size (both ends in one process, 4 MiB echo, median of 15)
 
 | Chunk | 4 KiB | 16 KiB | **64 KiB (default)** | 256 KiB | 1 MiB |
@@ -153,10 +167,22 @@ Most of a process's 56 MiB is not its own: a bare `php -r` already shows 52 MiB 
 2. **Plateau:** after a burst, repeating the same burst must not raise resident memory by more than the same 4 MiB (check G).
 3. **Idle baseline:** the headless master's private memory at boot is about 15.5 MiB. Later phases may add the GUI's share, and P4.8 must record the master's baseline and growth under UI events and hold it to rules 1 and 2. That UI workload is not measured here.
 
+## The UI soak (P4.8, R20)
+
+`php tools/bench/ui-soak.php` (2026-12-01, release shim, headless backend, one worker): the real `Application` with a screen whose list grows from 10 to 40 labels and back every 3 ms (labels created, destroyed and changed, every render diffed) and a worker streaming a progress report every 2 ms. An event is a render or a progress report; the measured part starts after a warm-up of 5,000 events.
+
+| | Value |
+|---|---|
+| Events measured | 45,004 (50,018 renders and 30,421 progress reports in all, 66 s) |
+| Master at boot with the UI | RSS 65.2 MiB, of which 17.4 MiB private; `memory_get_usage()` 1.44 MiB |
+| Growth over the measured part | **RSS +8 KiB, private +8 KiB, `memory_get_usage()` -6 KB** (tolerance 4 MiB and 256 KiB): **pass** |
+
+The UI costs the master about 9 MiB of resident memory and 2 MiB of private memory more than the headless master of P2.13 (55.9 and 15.5 MiB): the shim, its fonts and the window's picture. Under the workload it does not grow. A smoke test (`UiSoakScriptTest`, 1,500 events with the test build) keeps the script working.
+
 ## Findings
 
-- **F48 (measured, P2.13): the queues are bounded by message count, not bytes.** Several large calls in flight make the master's memory grow linearly with their number, with no limit but PHP's `memory_limit`. The cap on a single message (8 MiB) is the only byte limit. I have **not** changed anything. A byte budget for the outbound queue (and for the bytes of calls in flight) is the obvious fix; it is a design change to decide, not a tuning. It is recorded as risk R26.
-- **F49 (measured, P2.13): a message needs about 6 times its size in PHP memory.** With the default `memory_limit` of 128M an 8 MiB message is safe (about 48 MiB), but a worker or master with a limit of 64M or less could die on a message near the cap. The limit of 8 MiB was chosen without this measurement.
+- **F48 (measured, P2.13): the queues are bounded by message count, not bytes.** Several large calls in flight make the master's memory grow linearly with their number, with no limit but PHP's `memory_limit`. The cap on a single message (8 MiB) is the only byte limit. I have **not** changed anything. A byte budget for the outbound queue (and for the bytes of calls in flight) is the obvious fix; it is a design change to decide, not a tuning. It is recorded as risk R26. **Addressed at P8.3 (D84, proposed):** see the table after section L.
+- **F49 (measured, P2.13): a message needs about 6 times its size in PHP memory.** With the default `memory_limit` of 128M an 8 MiB message is safe (about 48 MiB), but a worker or master with a limit of 64M or less could die on a message near the cap. The limit of 8 MiB was chosen without this measurement. **P8.3:** payloads too large to carry as messages go as blobs (FRAMEWORK 6.9), which cost a chunk, not 6 times the payload.
 - **F50 (measured, P2.13): the recycling threshold reads `VmRSS`, which includes shared pages.** A fresh PHP process shows 52 to 56 MiB resident but only 13 to 16 MiB private. `RecyclePolicy::maxMemoryBytes` compares against `VmRSS` (D41), so a threshold has to be set above that baseline, and the share of other workers' pages is counted in each worker. `RssAnon` (private resident memory) measures a worker's own growth better. I have **not** changed `ProcessMemory`; it is a one-line change in tested code, to decide.
 
 ## Checking my unmeasured numbers

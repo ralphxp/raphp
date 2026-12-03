@@ -729,3 +729,80 @@ fn moving_the_caret_right_past_the_edge_scrolls_by_just_enough() {
     // 46 characters are 368 pixels; the text room is 364: the caret is 4 pixels past the edge.
     assert_eq!(fixture.interaction.cursor(4).unwrap().scroll, 4.0);
 }
+
+/// A clipboard whose owner answers when the test says so (or never).
+struct SlowClipboard {
+    answer: std::sync::mpsc::Receiver<String>,
+}
+
+impl crate::clipboard::Clipboard for SlowClipboard {
+    fn get(&mut self) -> Option<String> {
+        self.answer.recv().ok()
+    }
+
+    fn set(&mut self, _text: &str) {}
+}
+
+/// P8.4: a clipboard owner that never answers makes a paste paste nothing after the deadline, not freeze the UI;
+/// while that paste is pending, the next one does not wait again; once the owner answers, pasting works again.
+#[test]
+fn a_paste_waits_for_the_clipboard_only_so_long() {
+    use crate::clipboard::{Clipboard, TimedClipboard};
+    use std::time::{Duration, Instant};
+
+    let (owner, answer) = std::sync::mpsc::channel();
+    let mut clipboard = TimedClipboard::new(
+        Box::new(SlowClipboard { answer }),
+        Duration::from_millis(100),
+    );
+
+    let started = Instant::now();
+    assert_eq!(clipboard.get(), None);
+    assert!(
+        started.elapsed() < Duration::from_secs(1),
+        "{:?}",
+        started.elapsed()
+    );
+
+    let again = Instant::now();
+    assert_eq!(clipboard.get(), None);
+    assert!(
+        again.elapsed() < Duration::from_millis(50),
+        "a pending paste is not waited for twice"
+    );
+
+    owner.send("late".to_owned()).unwrap(); // the stuck paste ends; its answer is stale
+    std::thread::sleep(Duration::from_millis(50));
+    owner.send("fresh".to_owned()).unwrap();
+    assert_eq!(clipboard.get().as_deref(), Some("fresh"));
+}
+
+/// P8.4: copying and pasting through the wrapper still work, and dropping it does not wait for a stuck owner
+/// longer than a second.
+#[test]
+fn the_timed_clipboard_copies_pastes_and_lets_go() {
+    use crate::clipboard::{Clipboard, MemoryClipboard, TimedClipboard};
+    use std::time::{Duration, Instant};
+
+    let mut clipboard = TimedClipboard::new(
+        Box::new(MemoryClipboard::default()),
+        Duration::from_millis(500),
+    );
+    clipboard.set("copied");
+    assert_eq!(clipboard.get().as_deref(), Some("copied"));
+    drop(clipboard);
+
+    let (_owner, answer) = std::sync::mpsc::channel::<String>();
+    let mut stuck = TimedClipboard::new(
+        Box::new(SlowClipboard { answer }),
+        Duration::from_millis(50),
+    );
+    assert_eq!(stuck.get(), None);
+    let started = Instant::now();
+    drop(stuck);
+    assert!(
+        started.elapsed() < Duration::from_millis(1500),
+        "{:?}",
+        started.elapsed()
+    );
+}

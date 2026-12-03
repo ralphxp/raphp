@@ -8,6 +8,7 @@ use Closure;
 use FFI\CData;
 use JsonException;
 use Psr\Log\LoggerInterface;
+use Raphp\Ui\Batch\CommandSink;
 use Raphp\Ui\Ffi\Internal\Native;
 use Revolt\EventLoop;
 use WeakReference;
@@ -29,7 +30,7 @@ use WeakReference;
  *
  * Calls after `close()` throw {@see ShimClosedException}.
  */
-final class Shim
+final class Shim implements CommandSink
 {
     private ?CData $handle;
 
@@ -255,6 +256,9 @@ final class Shim
      * Stops watching and stops the shim. A shim whose UI thread does not stop in time is left to end with the
      * process; that is logged, not thrown, because there is nothing a caller could do about it.
      */
+    /** A copy would share the native handle and free it a second time. */
+    private function __clone() {}
+
     public function close(): void
     {
         if ($this->handle === null) {

@@ -2,6 +2,7 @@
 //! system in it: the UI thread owns one, applies batches to it in order, and reports what happened as events.
 //! The rules, with their reasons, are in `docs/protocol/shim-commands.md`.
 
+use crate::theme::Theme;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -277,6 +278,8 @@ pub(crate) struct Outcome {
     pub quit: bool,
     /// The windows whose picture is now out of date and need a frame, each once however many commands touched it.
     pub dirty: Vec<u64>,
+    /// `app.theme` changed the theme: a backend with fonts of its own follows its font family.
+    pub theme: bool,
 }
 
 pub(crate) struct Model {
@@ -296,6 +299,10 @@ pub(crate) struct Model {
     /// from the model (a layout) can be kept until it changes.
     revision: u64,
     diagnostics: Arc<Diagnostics>,
+    /// The look the windows are drawn with (P4.7).
+    theme: Theme,
+    /// The batch being applied changed the theme.
+    theme_changed: bool,
 }
 
 impl Model {
@@ -312,7 +319,14 @@ impl Model {
             requests: Vec::new(),
             revision: 0,
             diagnostics,
+            theme: Theme::default(),
+            theme_changed: false,
         }
+    }
+
+    /// The look the windows are drawn with.
+    pub fn theme(&self) -> &Theme {
+        &self.theme
     }
 
     /// Changes whenever the tree, a property or a window size may have changed.
@@ -419,6 +433,7 @@ impl Model {
             quit,
             dirty,
             requests: std::mem::take(&mut self.requests),
+            theme: std::mem::take(&mut self.theme_changed),
         }
     }
 
@@ -491,6 +506,23 @@ impl Model {
             Command::TraySimulate { id, event } => self.tray_simulate(id, event, sink),
             #[cfg(any(test, feature = "test-hooks"))]
             Command::TestPanic => panic!("the model panicked on purpose"),
+            Command::AppTheme(theme) => {
+                if theme != self.theme {
+                    self.theme = theme;
+                    self.theme_changed = true;
+                    // Every window is drawn in the new look; the layout is worked out again (the revision moves
+                    // with the batch), since another font measures text differently.
+                    let windows: Vec<u64> = self.windows.keys().copied().collect();
+                    self.dirty.extend(windows);
+                }
+
+                Ok(())
+            }
+            Command::AppearanceSimulate { scheme } => {
+                sink.emit(crate::appearance::event(scheme, None));
+
+                Ok(())
+            }
             Command::AppQuit => {
                 *quit = true;
                 sink.emit(Event::discrete(r#"{"type":"app.quit"}"#));

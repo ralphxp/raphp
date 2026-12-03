@@ -9,6 +9,7 @@ use crate::dialog::{
     DialogOutcome, DialogRequest, MAX_PATH, MAX_TITLE, parse_outcome, parse_request,
 };
 use crate::input::{InputEvent, parse_input};
+use crate::theme::Theme;
 use crate::tray::{
     MAX_ICON, MAX_TRAY_TEXT, TrayChange, TraySimulated, TraySpec, parse_icon, parse_menu,
     parse_simulated,
@@ -282,6 +283,12 @@ pub(crate) enum Command {
     TraySimulate {
         id: u64,
         event: TraySimulated,
+    },
+    /// Sets the whole theme: colors and font family; what it leaves out is the default (`docs/protocol/theme.md`).
+    AppTheme(Theme),
+    /// Reports `appearance.changed` as if the desktop's light or dark setting had changed, on either backend.
+    AppearanceSimulate {
+        scheme: &'static str,
     },
     AppQuit,
     /// Exists only in test builds: panics inside the model, to prove that a bug there is contained.
@@ -724,6 +731,32 @@ pub(crate) fn parse_command(value: &Value) -> Result<Command> {
                 event: parse_simulated(&event, item, status, message)
                     .map_err(|reason| CommandError::new(ErrorCode::BadField, reason).about(id))?,
             }
+        }
+        "app.theme" => {
+            let colors = fields.raw("colors");
+            let family = fields.raw("font_family");
+
+            Command::AppTheme(
+                Theme::from_command(colors, family)
+                    .map_err(|reason| CommandError::new(ErrorCode::BadField, reason))?,
+            )
+        }
+        "appearance.simulate" => {
+            let scheme = fields.required_string("color_scheme", 32)?;
+            let scheme = match scheme.as_str() {
+                "dark" => "dark",
+                "light" => "light",
+                "no_preference" => "no_preference",
+                _ => {
+                    return Err(CommandError::new(
+                        ErrorCode::BadField,
+                        "\"color_scheme\" must be \"dark\", \"light\" or \"no_preference\""
+                            .to_owned(),
+                    ));
+                }
+            };
+
+            Command::AppearanceSimulate { scheme }
         }
         "app.quit" => Command::AppQuit,
         #[cfg(any(test, feature = "test-hooks"))]

@@ -6,7 +6,7 @@ A mutant that no test notices ("SURVIVED") points at a missing or weak test.
     python3 tools/mutation/mutate.py mutants.json [--tests "php/tests/Rpc php/tests/Ipc"] [-v]
 
 `mutants.json` is a list of entries `[file, old, new, label]` (and optionally a fifth element, the
-PHPUnit --filter for that mutant): `file` is relative to php/src, `old` must appear in it, and the
+PHPUnit --filter for that mutant): `file` is relative to php/src (`../../examples/...` for an example), `old` must appear in it, and the
 first occurrence is replaced by `new`.
 
 What makes it quick (the old version ran a whole test directory for every mutant):
@@ -16,7 +16,7 @@ What makes it quick (the old version ran a whole test directory for every mutant
   seconds, not the whole run;
 - the baseline (unmodified code, same tests) must pass first, otherwise every mutant would look killed.
 
-It works on a COPY of php/src, php/tests, docs/protocol, vendor and the shim's header and test library in a temporary directory, never in
+It works on a COPY of php/src, php/tests, docs, examples, vendor and the shim's header and test library in a temporary directory, never in
 the repository, and removes it when done. Exit code 0 even with survivors: read the list.
 """
 import json
@@ -58,6 +58,32 @@ FOCUS = {
     'Runtime/Libc/DescriptorGuard.php': 'DescriptorGuard|ShimWorkerSpawn',
     'Ui/Ffi/Shim.php': 'ShimTest|ShimWorkerSpawn',
     'Ui/Ffi/Loader.php': 'LoaderTest',
+    'Ui/Widget/Internal/Check.php': 'WidgetTest',
+    'Ui/Screen/ScreenState.php': 'ScreenStateTest',
+    'Ui/Tree/VirtualTree.php': 'VirtualTree|TextRevisionTreeTest|TypedTextTest',
+    'Ui/Tree/Internal/Sequence.php': 'SequenceTest|VirtualTree',
+    'Ui/Tree/WidgetIds.php': 'VirtualTree',
+    'Ui/Batch/CommandBatcher.php': 'CommandBatcherTest|BadIdBatchGolden',
+    'Ui/Event/UiEventDispatcher.php': 'UiEventDispatcherTest|DoubleClickGolden|TextCommitTest|TypedTextTest',
+    'Ui/Application.php': 'ApplicationTest|ApplicationShutdownTest|TypedTextTest|ApplicationThemeTest',
+    'Ui/Tree/TextRevisions.php': 'TextRevisionTreeTest|TextCommitTest|TypedTextTest',
+    'Ui/WorkerClient.php': 'WorkerClientTest|TypedTextTest',
+    'Ui/Theme/Theme.php': 'ThemeTest|ApplicationThemeTest',
+    'Ui/Theme/Spacing.php': 'ThemeTest',
+    'Ui/Theme/CurrentTheme.php': 'ApplicationThemeTest',
+    'Ui/Ffi/ShimLocator.php': 'ShimLocatorTest',
+    'Network/AmpNetwork.php': 'NetworkTest',
+    'Runtime/Libc/MemoryFile.php': 'MemoryFileTest|ShimLocatorTest',
+    'Ui/Window.php': 'WindowTest|ApplicationTest',
+    'Ui/Widget/Button.php': 'WidgetTest|WidgetShimAgreement',
+    'Ui/Widget/Canvas.php': 'WidgetTest|WidgetShimAgreement',
+    'Ui/Widget/Checkbox.php': 'WidgetTest|WidgetShimAgreement',
+    'Ui/Widget/Column.php': 'WidgetTest|WidgetShimAgreement',
+    'Ui/Widget/Label.php': 'WidgetTest|WidgetShimAgreement',
+    'Ui/Widget/ProgressBar.php': 'WidgetTest|WidgetShimAgreement',
+    'Ui/Widget/Row.php': 'WidgetTest|WidgetShimAgreement',
+    'Ui/Widget/ScrollView.php': 'WidgetTest|WidgetShimAgreement',
+    'Ui/Widget/TextInput.php': 'WidgetTest|WidgetShimAgreement',
     'Ui/Ffi/Library.php': 'ShimTest',
     'Ui/Ffi/Internal/Native.php': 'ShimTest',
     'Ui/Ffi/ShimEvent.php': 'ShimTest',
@@ -110,10 +136,11 @@ def main() -> int:
     started = time.time()
     try:
         (work / 'php').mkdir()
-        (work / 'docs').mkdir()
         shutil.copytree(ROOT / 'php/src', work / 'php/src')
         shutil.copytree(ROOT / 'php/tests', work / 'php/tests')
-        shutil.copytree(ROOT / 'docs/protocol', work / 'docs/protocol')
+        # The examples (their code can be mutated too: a file `../../examples/...`) and the docs they read.
+        shutil.copytree(ROOT / 'docs', work / 'docs')
+        shutil.copytree(ROOT / 'examples', work / 'examples')
         shutil.copytree(ROOT / 'vendor', work / 'vendor', symlinks=True)
         # The tests of the PHP binding load the real shim: its header and the test build of the library.
         (work / 'shim/include').mkdir(parents=True)
@@ -122,6 +149,11 @@ def main() -> int:
         if library.is_file():
             (work / 'shim/target/debug').mkdir(parents=True)
             shutil.copy(library, work / 'shim/target/debug/libraphp.so')
+        # The release build too: the tests of loading a packed shim (P6.5) embed it.
+        release = ROOT / 'shim/target/release/libraphp.so'
+        if release.is_file():
+            (work / 'shim/target/release').mkdir(parents=True)
+            shutil.copy(release, work / 'shim/target/release/libraphp.so')
         for name in ('composer.json', 'composer.lock', 'phpunit.xml'):
             shutil.copy(ROOT / name, work / name)
         subprocess.run(['composer', 'dump-autoload', '-q'], cwd=work, capture_output=True)
