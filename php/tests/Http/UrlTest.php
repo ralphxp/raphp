@@ -32,6 +32,11 @@ final class UrlTest extends TestCase
         self::assertSame('https://a.example/?a=1', Url::withQuery('https://a.example/?a=1', []));
     }
 
+    public function testWithQueryEncodesNamesAndKeepsNamesWithoutValues(): void
+    {
+        self::assertSame('https://a.example/?flag&a%20b=1&x%26y=2', Url::withQuery('https://a.example/?flag&a%20b=0', ['a b' => 1, 'x&y' => 2]));
+    }
+
     public function testOrigin(): void
     {
         self::assertSame('http://localhost:8080', Url::origin('HTTP://Localhost:8080/x?y'));

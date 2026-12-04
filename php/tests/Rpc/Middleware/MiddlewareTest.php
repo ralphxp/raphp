@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Raphp\Tests\Rpc\Middleware;
 
 use InvalidArgumentException;
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use Raphp\Async\Cancellation;
 use Raphp\Async\DeferredCancellation;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Error\ErrorCode;
 use Raphp\Error\InternalErrorException;
 use Raphp\Error\InvalidParamsException;
@@ -185,7 +185,7 @@ final class MiddlewareTest extends TestCase
 
     public function testTheTimingMiddlewareLogsTheMethodTheTraceTheDurationAndAnOkOutcome(): void
     {
-        $logs = new TestHandler();
+        $logs = new MemoryHandler();
         $final = new ClosureHandler(static function (): RpcResponse {
             usleep(20_000);
 
@@ -206,7 +206,7 @@ final class MiddlewareTest extends TestCase
 
     public function testTheTimingMiddlewareLogsAnErrorCodeAsTheOutcomeOfAFailure(): void
     {
-        $logs = new TestHandler();
+        $logs = new MemoryHandler();
         $final = new ClosureHandler(static fn(): RpcResponse => RpcResponse::failure(new InvalidParamsException('x')));
 
         (new MiddlewareStack([new TimingMiddleware(new Logger('t', [$logs]))]))->wrap($final)->handle(new RpcRequest('m'));
@@ -216,7 +216,7 @@ final class MiddlewareTest extends TestCase
 
     public function testTheTimingMiddlewareLogsAnExceptionAndLetsItPass(): void
     {
-        $logs = new TestHandler();
+        $logs = new MemoryHandler();
         $final = new ClosureHandler(static function (): never {
             throw new RuntimeException('x');
         });

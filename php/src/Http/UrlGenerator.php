@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Raphp\Http;
 
 use InvalidArgumentException;
-use League\Uri\Http as HttpUri;
 use LogicException;
 
 /**
@@ -32,7 +31,7 @@ final readonly class UrlGenerator
     {
         if ($base !== null) {
             try {
-                $uri = HttpUri::new($base);
+                $uri = Uri::parse($base);
             } catch (\Throwable) {
                 $uri = null;
             }

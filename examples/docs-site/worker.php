@@ -8,8 +8,8 @@
 
 declare(strict_types=1);
 
-use DI\ContainerBuilder;
 use Psr\Log\LoggerInterface;
+use Raphp\Core\Container\Container;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
 use Raphp\Examples\DocsSite\DocsLibrary;
@@ -31,13 +31,10 @@ try {
 
 $docs = $arguments->options['docs'] ?? dirname(__DIR__, 2) . '/docs';
 $logger = (new LoggerFactory())->create(LogLevel::Info, channel: $arguments->name);
-$container = (new ContainerBuilder())
-    ->useAttributes(false)
-    ->addDefinitions([
-        LoggerInterface::class => $logger,
-        DocsLibrary::class => new DocsLibrary($docs),
-    ])
-    ->build();
+$container = new Container([
+    LoggerInterface::class => $logger,
+    DocsLibrary::class => new DocsLibrary($docs),
+]);
 $handlers = (new AttributeHandlers($container))->build(MethodCatalog::fromClasses([DocsService::class]));
 
 exit((new WorkerRuntime($logger))->run($arguments, $handlers));

@@ -55,8 +55,9 @@ gives `null`. The [WebSocket](websockets.md) endpoint checks origins for you.
 An invalid URL throws `InvalidArgumentException`:
 
 ```
-"http://[bad" is not a valid URL: Host `[bad` is invalid : the IP host is malformed
+"http://[bad" is not a valid URL: its host and port are not valid
 ```
 
-For anything more (changing the path, the user info, building a URL from parts) use `League\Uri\Uri`, which Raphp
-already depends on. The [HTTP client](http-client.md) accepts its URLs.
+For anything more (changing the path, the user info, building a URL from parts) use `Raphp\Http\Uri`, a PSR-7 URI:
+`Uri::parse('https://example.org/a?b')->withPath('/c')`, `->resolve('../d')`, `->getOrigin()`. The
+[HTTP client](http-client.md) accepts its URLs.

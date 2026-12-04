@@ -167,7 +167,6 @@ parameters:
         - php/src/Http/HttpServer.php   # Amp's HTTP server binds its own sockets, until P10.4
         - php/src/Auth/Authenticator.php   # the client address of Amp's server requests, until P10.4
         - php/src/Http/HttpClient.php   # Amp's HTTP client connects its own sockets, until P10.9
-        - php/src/WebSocket/WebSocketConnector.php   # Amp's WebSocket client, until P10.7
         - tools/bench/http-target.php   # the amp mode of the benchmark measures Amp's server
         - php/tests/Auth/AuthenticatorTest.php   # builds Amp server requests, until P10.4
     -
@@ -181,11 +180,21 @@ parameters:
         - php/tests/Dns/ResolverTest.php   # checks the Amp bridge
     -
       namespace: 'Amp\Http\Server\*'
-      exclude:
-        - 'Amp\Http\Server\Session\*'   # amphp/http-server-session stays until P10.8
-      message: 'use Raphp\Http\Server instead (plan P10.4): the same names and methods'
+      message: 'use Raphp\Http\Server instead (plan P10.4): the same names and methods; sessions: Raphp\Http\Sessions and SessionStorage (P10.8)'
       allowIn:
         - tools/bench/http-target.php   # the amp mode of the benchmark measures Amp's server
     -
-      namespace: 'Amp\Websocket\Server\*'
-      message: 'use Raphp\WebSocket instead (plan P10.4, D95)'
+      namespace: 'Amp\Websocket\*'
+      message: 'use Raphp\WebSocket instead (plan P10.4 for the server, P10.7 for the client)'
+    -
+      namespace: 'Monolog\*'
+      message: 'use Raphp\Core\Logging (Logger, StreamHandler, MemoryHandler; plan P10.8)'
+    -
+      namespace: 'Amp\Sync\*'
+      message: 'Raphp has no general locks yet; sessions lock with Raphp\Http\Internal\KeyedLocks (plan P10.8)'
+    -
+      namespace: 'League\Uri\*'
+      message: 'use Raphp\Http\Uri (parse, resolve, getOrigin) or Raphp\Http\Url (plan P10.8)'
+    -
+      namespace: 'DI\*'
+      message: 'use Raphp\Core\Container (Container, autowire(), factory(), get(); plan P10.8)'

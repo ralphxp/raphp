@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Ffi;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Runtime\Libc\LibcException;
 use Raphp\Runtime\Libc\MemoryFile;
 use Raphp\Tests\Support\ShimFixture;
@@ -26,7 +26,7 @@ final class ShimLocatorTest extends TestCase
 
     private string $beside = '';
 
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     protected function setUp(): void
     {
@@ -38,7 +38,7 @@ final class ShimLocatorTest extends TestCase
         $this->beside = "{$root}/beside";
         mkdir("{$this->package}/shim/lib", 0o755, true);
         mkdir($this->beside);
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
     }
 
     protected function tearDown(): void

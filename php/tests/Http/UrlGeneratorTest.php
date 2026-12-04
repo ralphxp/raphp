@@ -9,16 +9,16 @@ use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\Request as ClientRequest;
 use DateTimeImmutable;
 use InvalidArgumentException;
-use League\Uri\Http;
 use LogicException;
-use Monolog\Handler\NullHandler;
-use Monolog\Logger;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\NullHandler;
 use Raphp\Crypto\Crypto;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Router;
 use Raphp\Http\Server\ClosureRequestHandler;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
+use Raphp\Http\Uri;
 use Raphp\Http\UrlGenerator;
 use Raphp\Http\UrlSigner;
 use Raphp\Tests\Support\AsyncTestCase;
@@ -252,7 +252,7 @@ final class UrlGeneratorTest extends AsyncTestCase
 
     private function request(string $url): Request
     {
-        return new Request(TestClient::make(), 'GET', Http::new(str_starts_with($url, 'http') ? $url : "http://example.org{$url}"));
+        return new Request(TestClient::make(), 'GET', Uri::parse(str_starts_with($url, 'http') ? $url : "http://example.org{$url}"));
     }
 
     private function get(string $url): string

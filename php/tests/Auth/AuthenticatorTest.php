@@ -6,7 +6,6 @@ namespace Raphp\Tests\Auth;
 
 use Closure;
 use DateTimeImmutable;
-use League\Uri\Http;
 use LogicException;
 use Raphp\Auth\ApiTokens;
 use Raphp\Auth\Authenticatable;
@@ -20,6 +19,7 @@ use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 use Raphp\Http\Session;
 use Raphp\Http\Sessions;
+use Raphp\Http\Uri;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\MovableClock;
 use Raphp\Tests\Support\TestClient;
@@ -240,7 +240,7 @@ final class AuthenticatorTest extends AsyncTestCase
             assert($port >= 0 && $port <= 65535);
             $client = TestClient::make($ip, $port);
 
-            return new Request($client, 'POST', Http::new('http://example.org/login'));
+            return new Request($client, 'POST', Uri::parse('http://example.org/login'));
         };
         $this->sessions->handleRequest($from('192.0.2.1', 1000), new ClosureRequestHandler(static fn(Request $request): Response => new Response(body: (string) $auth->attempt($request, 'a', 'b')->retryAfter)));
 
@@ -489,7 +489,7 @@ final class AuthenticatorTest extends AsyncTestCase
      */
     private function request(string $url = 'http://example.org/', ?string $cookie = null, string $method = 'GET', array $headers = []): Request
     {
-        return new Request(TestClient::make(), $method, Http::new($url), $cookie === null ? $headers : [...$headers, 'cookie' => $cookie]);
+        return new Request(TestClient::make(), $method, Uri::parse($url), $cookie === null ? $headers : [...$headers, 'cookie' => $cookie]);
     }
 
     private static function token(Request $request): string

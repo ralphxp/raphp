@@ -14,7 +14,7 @@ One file can play both roles. The supervisor starts a worker by running the same
 
 declare(strict_types=1);
 
-use DI\ContainerBuilder;
+use Raphp\Core\Container\Container;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
@@ -44,7 +44,7 @@ final class MathService
 if (WorkerArguments::isWorker($argv)) {
     $arguments = WorkerArguments::parse($argv);
     $logger = (new LoggerFactory())->create(LogLevel::Info, channel: $arguments->name);
-    $container = (new ContainerBuilder())->useAttributes(false)->build();
+    $container = new Container();
     $handlers = (new AttributeHandlers($container))->build(MethodCatalog::fromClasses([MathService::class]));
 
     exit((new WorkerRuntime($logger))->run($arguments, $handlers));
@@ -168,7 +168,7 @@ the worker and never sent. All the codes are listed in [calling workers](calling
 `examples/headless-worker/worker.php`:
 
 ```php
-use DI\ContainerBuilder;
+use Raphp\Core\Container\Container;
 use Psr\Log\LoggerInterface;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
@@ -190,10 +190,7 @@ try {
 
 $logger = (new LoggerFactory())->create(LogLevel::Info, channel: $arguments->name);
 
-$container = (new ContainerBuilder())
-    ->useAttributes(false)
-    ->addDefinitions([LoggerInterface::class => $logger])
-    ->build();
+$container = new Container([LoggerInterface::class => $logger]);
 $handlers = (new AttributeHandlers($container))->build(MethodCatalog::fromClasses([ReportService::class]));
 
 exit((new WorkerRuntime($logger))->run($arguments, $handlers));
@@ -262,6 +259,6 @@ $arguments->positional;  // ['extra']
 ```
 
 A bare `--flag` has the value `"1"`. To use them in a service, put `$arguments` in the container
-(`->addDefinitions([WorkerArguments::class => $arguments])`) and ask for it in the constructor.
+(`new Container([WorkerArguments::class => $arguments])`) and ask for it in the constructor.
 
 Next: [calling workers](calling-workers.md).

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Raphp\Tests\Rpc;
 
 use Closure;
-use DI\ContainerBuilder;
 use LogicException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Psr\Container\ContainerInterface;
@@ -17,6 +16,7 @@ use Raphp\Async\DeferredCancellation;
 
 use function Raphp\Async\delay;
 
+use Raphp\Core\Container\Container;
 use Raphp\Error\InternalErrorException;
 use Raphp\Error\InvalidParamsException;
 use Raphp\Error\MethodNotFoundException;
@@ -63,7 +63,7 @@ final class AttributeHandlersTest extends AsyncTestCase
 
     private function container(): ContainerInterface
     {
-        return (new ContainerBuilder())->useAutowiring(true)->build();
+        return new Container();
     }
 
     /**

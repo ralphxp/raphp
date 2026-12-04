@@ -6,7 +6,6 @@ namespace Raphp\Examples\HttpServer;
 
 use Amp\Http\Client\Request;
 use Amp\Http\Client\Response;
-use Amp\Websocket\Client\WebsocketConnection;
 use Closure;
 
 use function Raphp\Async\async;
@@ -16,6 +15,7 @@ use Raphp\Async\Future;
 use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\HttpClient;
 use Raphp\Socket\ClientTlsContext;
+use Raphp\WebSocket\WebSocketConnection;
 use Raphp\WebSocket\WebSocketConnector;
 use Throwable;
 
@@ -72,7 +72,7 @@ final class SelfCheck
             return [$r->getStatus() === 200 && $data['primes'] === 78_498, "{$r->getStatus()}, primes up to 1,000,000: " . self::text($data['primes'])];
         });
         $this->check('the feed tells of the job', static function () use (&$feed): array {
-            if (!$feed instanceof WebsocketConnection) {
+            if (!$feed instanceof WebSocketConnection) {
                 return [false, 'no feed'];
             }
             for ($i = 0; $i < 10; ++$i) {
@@ -121,7 +121,7 @@ final class SelfCheck
             ];
         });
 
-        if ($feed instanceof WebsocketConnection) {
+        if ($feed instanceof WebSocketConnection) {
             // Keep reading while closing: a connection with a message left unread stops reading its socket, misses
             // the server's close reply and waits the whole close period (3 s) (F83).
             $reading = async(static function () use ($feed): void {
@@ -172,7 +172,7 @@ final class SelfCheck
     }
 
     /** @return array{ok: mixed, type: mixed, primes: mixed, pid: mixed, code: mixed, milliseconds: mixed} */
-    private static function message(WebsocketConnection $connection): array
+    private static function message(WebSocketConnection $connection): array
     {
         return self::fields($connection->receive(new TimeoutCancellation(5.0))?->buffer() ?? '');
     }

@@ -17,10 +17,10 @@
 
 declare(strict_types=1);
 
-use Monolog\Handler\NullHandler;
-use Monolog\Logger;
+use Raphp\Core\Logging\Logger;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
+use Raphp\Core\Logging\NullHandler;
 use Raphp\Http\CsrfProtection;
 use Raphp\Http\HttpServer;
 use Raphp\Http\MemorySessionStorage;

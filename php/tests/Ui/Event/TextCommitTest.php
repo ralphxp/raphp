@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Event;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
-
 use function Raphp\Async\delay;
 
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Ui\Event\UiEventDispatcher;
 use Raphp\Ui\Ffi\ShimEvent;
@@ -212,19 +211,19 @@ final class TextCommitTest extends AsyncTestCase
 
     public function testAStaleTextRefusalIsOnlyADebugNote(): void
     {
-        $logs = new TestHandler();
+        $logs = new MemoryHandler();
         $dispatcher = new UiEventDispatcher($this->tree, new Logger('test', [$logs]));
 
         $dispatcher->dispatch(new ShimEvent('error', ['type' => 'error', 'batch' => 1, 'index' => 0, 'code' => 'stale_text', 'message' => 'typed since']));
         $dispatcher->dispatch(new ShimEvent('error', ['type' => 'error', 'batch' => 1, 'index' => 1, 'code' => 'unknown_widget', 'message' => 'no']));
 
-        $levels = array_map(static fn($record): string => $record->level->getName() . ' ' . json_encode($record->context['code']), $logs->getRecords());
+        $levels = array_map(static fn($record): string => $record->level->name() . ' ' . json_encode($record->context['code']), $logs->getRecords());
         self::assertSame(['DEBUG "stale_text"', 'WARNING "unknown_widget"'], $levels, 'other refusals stay warnings');
     }
 
     private function dispatcher(float $debounce = self::DEBOUNCE): UiEventDispatcher
     {
-        return new UiEventDispatcher($this->tree, new Logger('test', [new TestHandler()]), revisions: $this->revisions, textDebounce: $debounce);
+        return new UiEventDispatcher($this->tree, new Logger('test', [new MemoryHandler()]), revisions: $this->revisions, textDebounce: $debounce);
     }
 
     private function input(string $name): TextInput

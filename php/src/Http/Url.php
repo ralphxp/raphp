@@ -5,15 +5,12 @@ declare(strict_types=1);
 namespace Raphp\Http;
 
 use InvalidArgumentException;
-use League\Uri\Contracts\UriException;
-use League\Uri\QueryString;
-use League\Uri\Uri;
 use Raphp\Error\Text;
 
 /**
- * URL helpers (plan P8.1) over league/uri (RFC 3986), for what is easy to get wrong by hand: resolving a link
- * against the page it is on, adding query parameters with the right escaping, and the origin to compare with an
- * `Origin` header. For anything more, use `League\Uri\Uri` itself; the HTTP client takes its URLs.
+ * URL helpers (plan P8.1) over {@see Uri} (RFC 3986; league/uri until P10.8), for what is easy to get wrong by hand:
+ * resolving a link against the page it is on, adding query parameters with the right escaping, and the origin to
+ * compare with an `Origin` header. For anything more, use {@see Uri} itself.
  */
 final class Url
 {
@@ -27,7 +24,7 @@ final class Url
      */
     public static function resolve(string $base, string $reference): string
     {
-        return self::parse($base)->resolve(self::parse($reference))->toString();
+        return (string) self::parse($base)->resolve(self::parse($reference));
     }
 
     /**
@@ -41,14 +38,16 @@ final class Url
     public static function withQuery(string $url, array $parameters): string
     {
         $uri = self::parse($url);
-        $pairs = array_values(array_filter(QueryString::parse($uri->getQuery()), static fn(array $pair): bool => !array_key_exists($pair[0], $parameters)));
+        $pairs = array_values(array_filter(self::pairs($uri->getQuery()), static fn(array $pair): bool => !array_key_exists($pair[0], $parameters)));
         foreach ($parameters as $name => $value) {
             if ($value !== null) {
                 $pairs[] = [(string) $name, is_bool($value) ? ($value ? '1' : '0') : (string) $value];
             }
         }
 
-        return $uri->withQuery(QueryString::build($pairs))->toString();
+        $query = implode('&', array_map(static fn(array $pair): string => rawurlencode($pair[0]) . ($pair[1] === null ? '' : '=' . rawurlencode($pair[1])), $pairs));
+
+        return (string) $uri->withQuery($query);
     }
 
     /**
@@ -62,12 +61,30 @@ final class Url
         return self::parse($url)->getOrigin();
     }
 
+    /**
+     * A query's name and value pairs, decoded, in order; a name without `=` has the value null.
+     *
+     * @return list<array{string, ?string}>
+     */
+    private static function pairs(string $query): array
+    {
+        if ($query === '') {
+            return [];
+        }
+
+        return array_map(static function (string $pair): array {
+            $equals = strpos($pair, '=');
+
+            return $equals === false ? [rawurldecode($pair), null] : [rawurldecode(substr($pair, 0, $equals)), rawurldecode(substr($pair, $equals + 1))];
+        }, explode('&', $query));
+    }
+
     /** @throws InvalidArgumentException */
     private static function parse(string $url): Uri
     {
         try {
-            return Uri::new($url);
-        } catch (UriException $error) {
+            return Uri::parse($url);
+        } catch (InvalidArgumentException $error) {
             throw new InvalidArgumentException('"' . Text::truncate(addcslashes($url, "\0..\37\177\""), 200) . '" is not a valid URL: ' . $error->getMessage(), 0, $error);
         }
     }

@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Raphp\Tests\Support;
 
 use Closure;
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Ipc\Codec\Codec;
 use Raphp\Ipc\Codec\JsonLineCodec;
 use Raphp\Ipc\Message\EnvelopeReader;
@@ -26,7 +26,7 @@ final readonly class RawConnection
         public RpcPeer $peer,
         public RawEnd $raw,
         public HandlerRegistry $handlers,
-        public TestHandler $logs,
+        public MemoryHandler $logs,
     ) {}
 
     /**
@@ -45,7 +45,7 @@ final readonly class RawConnection
             throw new \RuntimeException('no socket pair');
         }
 
-        $logs = new TestHandler();
+        $logs = new MemoryHandler();
         $handlers = new HandlerRegistry();
         $peer = new RpcPeer(StreamTransport::fromResource($sockets[0]), $codec, new EnvelopeReader(), new Logger('peer', [$logs]), $handlers, $options, new MiddlewareStack(), $outbound, $onEvent, $hello);
         $peer->start();

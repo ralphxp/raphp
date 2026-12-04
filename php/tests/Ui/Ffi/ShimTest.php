@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Raphp\Tests\Ui\Ffi;
 
 use FFI;
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\ShimEventRecorder;
 use Raphp\Tests\Support\ShimFixture;
@@ -24,7 +24,7 @@ use Revolt\EventLoop;
  */
 final class ShimTest extends AsyncTestCase
 {
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     private Library $library;
 
@@ -34,7 +34,7 @@ final class ShimTest extends AsyncTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
         $this->library = ShimFixture::library(new Logger('test', [$this->logs]));
         $this->shims = [];
     }

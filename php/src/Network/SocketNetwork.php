@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Network;
 
-use League\Uri\UriString;
 use Raphp\Async\Cancellation;
 use Raphp\Async\CancelledException;
 use Raphp\Async\CompositeCancellation;
@@ -14,6 +13,7 @@ use Raphp\Dns\DnsException;
 use Raphp\Dns\Record;
 use Raphp\Dns\Resolver;
 use Raphp\Error\Text;
+use Raphp\Http\Uri;
 use Raphp\Socket\ClientTlsContext;
 use Raphp\Socket\Internal\Wait;
 use Raphp\Socket\ResourceServerSocket;
@@ -148,11 +148,11 @@ final class SocketNetwork implements Network
     {
         $targets = [$uri];
         if (str_starts_with($uri, 'tcp://')) {
-            $parts = UriString::parse($uri);
-            $host = trim($parts['host'] ?? '', '[]');
+            $parsed = Uri::parse($uri);
+            $host = trim($parsed->getHost(), '[]');
             if (filter_var($host, FILTER_VALIDATE_IP) === false) {
                 $targets = array_map(
-                    static fn(string $ip): string => 'tcp://' . (str_contains($ip, ':') ? "[{$ip}]" : $ip) . ':' . $parts['port'],
+                    static fn(string $ip): string => 'tcp://' . (str_contains($ip, ':') ? "[{$ip}]" : $ip) . ':' . $parsed->getPort(),
                     $this->resolve($host, $timeout, $until),
                 );
             }
@@ -194,7 +194,7 @@ final class SocketNetwork implements Network
             return $tls;
         }
 
-        return $tls->withPeerName(trim(UriString::parse($uri)['host'] ?? '', '[]'));
+        return $tls->withPeerName(trim(Uri::parse($uri)->getHost(), '[]'));
     }
 
     /**

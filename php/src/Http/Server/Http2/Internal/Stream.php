@@ -19,6 +19,12 @@ final class Stream
     /** Its response is not finished. */
     public bool $localOpen = true;
 
+    /**
+     * Its response is complete while its request is not: kept until the peer ends or resets it, so its frames are
+     * still checked; more DATA on it is refused with RST_STREAM NO_ERROR (RFC 9113 8.1).
+     */
+    public bool $answered = false;
+
     /** Bytes the peer may still send on this stream before this side gives more window. */
     public int $receiveWindow;
 

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Http;
 
-use Amp\Http\Server\Session\Session as AmpSession;
 use LogicException;
 use Psr\Clock\ClockInterface;
+use Raphp\Http\Internal\SessionState;
 use Raphp\Http\Server\Request;
 
 /**
@@ -41,7 +41,7 @@ final class Session
      * @internal made by {@see Sessions}
      */
     public function __construct(
-        private readonly AmpSession $session,
+        private readonly SessionState $session,
         private readonly ClockInterface $clock,
         private readonly int $idleTimeout,
         private readonly int $maxAge,

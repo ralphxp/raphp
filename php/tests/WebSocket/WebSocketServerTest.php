@@ -88,6 +88,13 @@ final class WebSocketServerTest extends AsyncTestCase
             self::assertNotNull($close, $name);
             self::assertSame(0x8, $close[0], $name);
             self::assertSame($code, unpack('n', $close[1])[1] ?? null, $name);
+            // the server fails the connection: it ends TCP itself, without waiting for an answer (RFC 6455 7.1.7)
+            $until = new TimeoutCancellation(1.0); // closeSeconds is 3
+            $rest = '';
+            while (($chunk = $socket->read($until)) !== null) {
+                $rest .= $chunk;
+            }
+            self::assertSame('', $rest, $name);
         }
     }
 

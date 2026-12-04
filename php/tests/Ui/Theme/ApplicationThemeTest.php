@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Theme;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 
 use function Raphp\Async\delay;
 
 use Raphp\Core\Kernel;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Tests\Support\ShimFixture;
 use Raphp\Tests\Ui\Fixture\CounterScreen;
 use Raphp\Ui\Application;
@@ -30,12 +30,12 @@ final class ApplicationThemeTest extends TestCase
 {
     private Shim $shim;
 
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     protected function setUp(): void
     {
         $this->shim = ShimFixture::library()->start();
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
     }
 
     protected function tearDown(): void

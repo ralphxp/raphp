@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Http;
 
-use Amp\Http\Server\Session\SessionStorage;
 use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 use Raphp\Core\Clock\SystemClock;
@@ -17,7 +16,7 @@ use Raphp\Core\Clock\SystemClock;
  * a restart.
  *
  * Values are stored serialized, so a session holds a copy: changing an object after setting it changes nothing
- * stored. Implements Amp's `SessionStorage`, as any other storage for {@see Sessions} does.
+ * stored. Implements {@see SessionStorage}, as any other storage for {@see Sessions} does.
  */
 final class MemorySessionStorage implements SessionStorage, \Countable
 {

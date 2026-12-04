@@ -887,9 +887,21 @@ Built in units: **P10.6a** HPACK; **P10.6b** frames; **P10.6c** connections, str
 RFC 6455 framing, the handshake, fragmentation, control frames, close codes, size limits; per-message compression later if measured worth it. The broadcaster and heartbeat (already Raphp's) move onto it; the client too. **With D95 the server side moves into P10.4; this step keeps the client** (and the Autobahn run for both).
 **Done when:** the WebSocket tests pass; the Autobahn test suite's core cases pass.
 
+**Result (2026-12-04): done.** `WebSocketConnector` opens connections itself and returns a `WebSocketConnection` (the server side's `WebSocketClient` in the client role). Amp's WebSocket packages are no longer used. **Autobahn** (`tools/autobahn/run.php`, the image `crossbario/autobahn-testsuite` in podman): server and client each pass all 301 core cases (287 OK, 11 non-strict, 3 informational; 12.* and 13.* test compression, not offered). It found F114: the server waited for the client's close answer after a protocol error; it now ends the connection at once, and close handshakes are 298 OK, 3 informational. Mutation (unit only): 10 of 10.
+
 #### P10.8 Sessions, container, logger, URLs. Size M
 Our own session storage and locking (replacing amphp/http-server-session and amphp/sync), a container (explicit factories, autowiring compiled once; replacing php-di), a PSR-3 logger with the trace ids (replacing Monolog), and a URL parser for what Raphp uses (replacing league/uri).
 **Done when:** their tests pass unchanged; startup time and memory measured before and after.
+
+**Result P10.8a (2026-12-04): done.** `Raphp\Core\Logging\Logger` with `StreamHandler`, `MemoryHandler` (Monolog's `TestHandler` questions), `NullHandler`, `LogRecord` and a `LineLogFormatter` that writes the lines Monolog wrote; `LoggerFactoryTest`'s pinned lines pass unchanged; the tests changed only their imports. Mutation (unit only): 28 of 28.
+
+**Result P10.8b (2026-12-04): done.** `Raphp\Core\Container\Container` with PHP-DI's definition names; `ContainerFactoryTest` passes but for the R24 characterisation, which became its opposite (a second fiber waits for the service being built). Mutation (unit only): 22 of 22. **Startup** (`tools/bench/startup.php`, median of 15, on mains): before, autoload 20 ms, container and logger 17.5 ms, server and first request 44 ms, total 81 ms, 1,797 KiB peak, 502 classes; after P10.8a and b, 19.9, **4.0**, 42.0, **66.7 ms**, 1,690 KiB, 473 classes.
+
+**Result P10.8c (2026-12-04): done.** Sessions on Raphp's own storage interface, per-id locks and session state; the session tests pass unchanged. Found F115 on the way: HTTP/2 kept an idle connection up to an hour, and an answered stream was reset before the client's flow-control error on it could be reported (h2spec 6.9.1/3 under load); both fixed. Mutation (unit only): 20 of 20.
+
+**Result P10.8d (2026-12-04): done.** `Raphp\Http\Uri` (RFC 3986 parser, resolution with all of section 5.4's examples as tests, origins); the URL tests pass unchanged. Mutation (unit only): 22 of 22.
+
+**Result P10.8 (2026-12-04): done.** Monolog, PHP-DI, amphp/http-server-session, amphp/sync and league/uri are no longer used by Raphp's code (PHPStan bans them; league/uri stays a dependency of amphp/http-client until P10.9; the packages leave `composer.json` in P10.12). Startup before 81 ms; after 75 ms (container and logger 17.5 to 4.6 ms; autoload varied 20 to 24.5 ms between runs at the same load, so the total is 67 to 75 ms), PHP peak 1,797 to 1,690 KiB, 502 to 464 classes.
 
 #### P10.9 HTTP client. Size M
 On the P10.3 sockets and the P10.4 and P10.6 parsers: pooled connections, the limits of `ClientLimits`, redirects as today (F79, F80), HTTP/2 when the server offers it.

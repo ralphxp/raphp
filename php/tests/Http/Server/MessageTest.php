@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Raphp\Tests\Http\Server;
 
 use Amp\Http\Cookie\ResponseCookie;
-use League\Uri\Http;
 use PHPUnit\Framework\TestCase;
 use Raphp\Http\Server\Client;
 use Raphp\Http\Server\ClosureRequestHandler;
@@ -20,6 +19,7 @@ use Raphp\Http\Server\Response;
 use function Raphp\Http\Server\stackMiddleware;
 
 use Raphp\Http\Server\Status;
+use Raphp\Http\Uri;
 use Raphp\Socket\InternetAddress;
 
 use function Raphp\Stream\buffer;
@@ -81,7 +81,7 @@ final class MessageTest extends TestCase
         self::assertSame('abc', $request->getCookie('session')?->getValue());
         self::assertNull($request->getCookie('missing'));
 
-        $request->setUri(Http::new('/other?q=new'));
+        $request->setUri(Uri::parse('/other?q=new'));
         self::assertSame('new', $request->getQueryParameter('q'), 'a new URI, a new query');
         self::assertSame(42, $request->getClient()->getId());
         self::assertSame('192.0.2.1:5000', (string) $request->getClient()->getRemoteAddress());
@@ -206,6 +206,6 @@ final class MessageTest extends TestCase
     /** @param array<string, string|list<string>> $headers */
     private static function request(string $uri = 'http://example.org/', array $headers = [], string $method = 'GET'): Request
     {
-        return new Request(new Client(42, new InternetAddress('192.0.2.1', 5000), new InternetAddress('192.0.2.2', 80)), $method, Http::new($uri), $headers);
+        return new Request(new Client(42, new InternetAddress('192.0.2.1', 5000), new InternetAddress('192.0.2.2', 80)), $method, Uri::parse($uri), $headers);
     }
 }

@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Raphp's own WebSocket client (plan P10.7): `WebSocketConnector::connect()` returns a `Raphp\WebSocket\WebSocketConnection` (same methods as the server side's `WebSocketClient`, plus `getResponseHeader()`), instead of Amp's `WebsocketConnection`.
 - Several HTTP processes on one port (plan P10.5, D96): `HttpProcesses` starts them from the master (`SO_REUSEPORT` on Linux, an inherited listener elsewhere), replaces one that crashes, and reloads them without dropping a request; `HttpProcess` is the process's side; `MasterCalls` relays their calls to the master's compute pools. `Network::listen()` takes `reusePort`, `HttpServer` can `adopt()` a listener, worker definitions can pass descriptors (`inherit`). Not on Windows yet (one process serves there).
 - Raphp's own HTTP/1.1 server core (plan P10.4): a strict parser that refuses request smuggling (two lengths, a length with chunks, bare line ends, folded headers, junk after a chunk, trailers), fuzzed; keep-alive and pipelining; `Expect: 100-continue`; uploads streamed with backpressure; timeouts for slow heads, bodies and readers; limits per IP and on requests at once; `stop()` that lets requests in progress finish.
 - Raphp's own WebSocket server (RFC 6455, plan P10.4, D95): fragmentation, control frames, close codes, UTF-8 checks, message and rate limits, heartbeats.
@@ -18,6 +19,11 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- **Breaking:** sessions run on Raphp's own code instead of amphp/http-server-session and amphp/sync (plan P10.8). A custom storage implements `Raphp\Http\SessionStorage` (the same `read()` and `write()` as Amp's interface): change its import. Session ids keep their form; sessions already stored stay valid.
+- **Breaking:** URLs are parsed by Raphp's own `Raphp\Http\Uri` (RFC 3986, PSR-7) instead of league/uri (plan P10.8). `Url::resolve()`, `withQuery()` and `origin()` give the same results; their error messages differ. Code that used `League\Uri\Http` for a request URI can use `Uri::parse()`.
+- **Breaking:** Raphp logs with its own PSR-3 logger, `Raphp\Core\Logging\Logger`, instead of Monolog (plan P10.8). The lines are the same. `LoggerFactory::create()` returns it; in tests, `Raphp\Core\Logging\MemoryHandler` replaces Monolog's `TestHandler` (same `has...()` questions) and `LogLevel` replaces Monolog's `Level`. A processor is any callable from `LogRecord` to `LogRecord`.
+- **Breaking:** `ContainerFactory` builds Raphp's own container, `Raphp\Core\Container\Container`, instead of PHP-DI's (plan P10.8). Definitions keep PHP-DI's names: change `DI\autowire`, `DI\create`, `DI\factory` and `DI\get` to the functions of `Raphp\Core\Container`, and `(new DI\ContainerBuilder())->addDefinitions($d)->build()` to `new Container($d)`. Attributes (`#[Inject]`) are not read. A constructor may now wait: a second fiber asking for the same service waits for it instead of failing with "Circular dependency" (R24).
+- The WebSocket server ends the TCP connection as soon as it has sent the close frame for a protocol error, instead of waiting for the client's answer (RFC 6455 7.1.7; F114, found by the Autobahn test suite, which Raphp's server and client now pass: `tools/autobahn/run.php`).
 - **Breaking:** the HTTP server runs on Raphp's own HTTP/1.1 core (plan P10.4): handlers and middleware take `Raphp\Http\Server\Request` and return `Raphp\Http\Server\Response`, and `RequestHandler`, `Middleware`, `ClosureRequestHandler`, `HttpErrorException` and `stackMiddleware()` are in `Raphp\Http\Server`. The method names are Amp's, so updating is changing the imports from `Amp\Http\Server\X` to `Raphp\Http\Server\X`.
 - **Breaking:** WebSocket handlers get a `Raphp\WebSocket\WebSocketClient` instead of Amp's `WebsocketClient` (same methods), and `Broadcaster` takes it (plan P10.4, D95). A close the server makes because of the client's bad input is now marked as made by the server (`isByPeer()` false; Amp said true, F82).
 - HTTP/2 is served by Raphp's own code (plan P10.6): offered by ALPN on TLS listeners, and by prior knowledge in the clear, with limits against the known attacks (rapid reset, stream, CONTINUATION and PING floods). Response compression (`ServerLimits::$compression`) is not applied until plan P10.11.
@@ -29,6 +35,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- An HTTP/2 connection is closed after `connectionTimeout` without frames, counted from its last request's answer; it could stay open up to an hour (F115).
+- An HTTP/2 stream answered before its request ended is kept until the client ends it, so its flow-control errors are still reported (h2spec 6.9.1/3 could fail under load; F115).
 - Closing a TLS socket during its handshake no longer leaves a watcher on the closed resource, which made the next turn of the event loop fail (F113).
 - `Network::connect()` reports a refused connection at once (about 10 ms) instead of after about 6 seconds: Amp tried three times with pauses between, and its pauses ignored the cancellation.
 - The session middleware's own idle-timeout check, its lock release after a failed handler, and the authentication checks found untested by F111 now have tests (no behaviour changed).

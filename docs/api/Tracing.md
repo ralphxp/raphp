@@ -142,7 +142,7 @@ This context as a W3C `traceparent` header for an outgoing request, or null when
 
 ## TraceProcessor
 
-`final readonly class Raphp\Tracing\TraceProcessor` implements `Monolog\Processor\ProcessorInterface`
+`final readonly class Raphp\Tracing\TraceProcessor`
 
 Adds the current `trace` and `span` ids to every log record written inside a trace (plan P9.7), unless the record
 names them itself. `\Raphp\Core\Logging\LoggerFactory` adds it to the loggers it makes.
@@ -150,7 +150,7 @@ names them itself. `\Raphp\Core\Logging\LoggerFactory` adds it to the loggers it
 ### TraceProcessor::__invoke()
 
 ```php
-public function __invoke(Monolog\LogRecord $record): Monolog\LogRecord
+public function __invoke(Raphp\Core\Logging\LogRecord $record): Raphp\Core\Logging\LogRecord
 ```
 
 ## Tracer

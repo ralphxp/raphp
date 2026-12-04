@@ -6,9 +6,6 @@ namespace Raphp\Tests\Async;
 
 use ArrayObject;
 use Error;
-use Monolog\Handler\TestHandler;
-use Monolog\Level;
-use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 
@@ -22,6 +19,9 @@ use function Raphp\Async\delay;
 
 use Raphp\Async\Future;
 use Raphp\Async\TimeoutCancellation;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\LogLevel;
+use Raphp\Core\Logging\MemoryHandler;
 use Revolt\EventLoop;
 use RuntimeException;
 use Stringable;
@@ -30,7 +30,7 @@ use TypeError;
 
 final class BackgroundTasksTest extends TestCase
 {
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     private BackgroundTasks $tasks;
 
@@ -39,7 +39,7 @@ final class BackgroundTasksTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
         $this->tasks = new BackgroundTasks(new Logger('test', [$this->logs]));
         $this->loopErrors = [];
         EventLoop::setErrorHandler(function (Throwable $error): void {
@@ -105,7 +105,7 @@ final class BackgroundTasksTest extends TestCase
         $this->settle();
 
         $record = $this->logs->getRecords()[0];
-        self::assertSame(Level::Error, $record->level);
+        self::assertSame(LogLevel::Error, $record->level);
         self::assertInstanceOf(Error::class, $record->context['exception']);
         self::assertSame([], $this->loopErrors);
     }

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Event;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
 use Raphp\Async\DeferredFuture;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\ShimFixture;
 use Raphp\Ui\Batch\CommandBatcher;
@@ -45,7 +45,7 @@ final class DoubleClickGoldenTest extends AsyncTestCase
         try {
             $tree = new VirtualTree(1, new WidgetIds());
             $batcher = new CommandBatcher($shim);
-            $dispatcher = new UiEventDispatcher($tree, new Logger('test', [new TestHandler()]), batcher: $batcher);
+            $dispatcher = new UiEventDispatcher($tree, new Logger('test', [new MemoryHandler()]), batcher: $batcher);
             // How the shim's events are split between wake-ups of the loop is timing, so the clicks are counted
             // rather than placed on the timeline; the handlers' order is not timing.
             $clicks = 0;

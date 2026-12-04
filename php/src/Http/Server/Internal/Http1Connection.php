@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Raphp\Http\Server\Internal;
 
 use Closure;
-use League\Uri\Http;
 use Psr\Log\LoggerInterface;
 
 use function Raphp\Async\async;
@@ -25,6 +24,7 @@ use Raphp\Http\Server\Request;
 use Raphp\Http\Server\RequestBody;
 use Raphp\Http\Server\RequestHandler;
 use Raphp\Http\Server\Response;
+use Raphp\Http\Uri;
 use Raphp\Socket\Socket;
 use Raphp\Stream\StreamException;
 use Revolt\EventLoop;
@@ -327,9 +327,9 @@ final class Http1Connection
             if (str_starts_with($head->target, '/')) {
                 $uri = RequestUri::fromTarget($scheme, $host, $head->target) ?? throw new \InvalidArgumentException('not a valid Host');
             } elseif ($head->target === '*' && $head->method === 'OPTIONS') {
-                $uri = Http::new("{$scheme}://{$host}");
+                $uri = Uri::parse("{$scheme}://{$host}");
             } elseif (preg_match('#\Ahttps?://#i', $head->target) === 1) {
-                $uri = Http::new($head->target);
+                $uri = Uri::parse($head->target);
             } else {
                 return new ParseError(400, 'a request target the server does not take');
             }

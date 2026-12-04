@@ -6,12 +6,12 @@ namespace Raphp\Tests\Http;
 
 use DateTimeImmutable;
 use InvalidArgumentException;
-use League\Uri\Http;
 use PHPUnit\Framework\TestCase;
 use Raphp\Crypto\Crypto;
 use Raphp\Http\Cookies;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
+use Raphp\Http\Uri;
 use Raphp\Tests\Support\FrozenClock;
 use Raphp\Tests\Support\TestClient;
 
@@ -222,6 +222,6 @@ final class CookiesTest extends TestCase
 
     private function request(string $url = 'http://example.org/', ?string $cookie = null): Request
     {
-        return new Request(TestClient::make(), 'GET', Http::new($url), $cookie === null ? [] : ['cookie' => $cookie]);
+        return new Request(TestClient::make(), 'GET', Uri::parse($url), $cookie === null ? [] : ['cookie' => $cookie]);
     }
 }

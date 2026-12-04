@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Level;
-use Monolog\Logger;
 use PHPUnit\Framework\TestCase;
 use Raphp\Async\DeferredFuture;
 
 use function Raphp\Async\delay;
 
 use Raphp\Core\Kernel;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\LogLevel;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Tests\Support\ShimFixture;
 use Raphp\Tests\Ui\Fixture\CounterScreen;
 use Raphp\Tests\Ui\Fixture\QueryScreen;
@@ -35,13 +35,13 @@ use RuntimeException;
  */
 final class ApplicationTest extends TestCase
 {
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     private Shim $shim;
 
     protected function setUp(): void
     {
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
         $this->shim = ShimFixture::library()->start();
     }
 
@@ -373,7 +373,7 @@ final class ApplicationTest extends TestCase
 
     private function assertNoWarnings(): void
     {
-        $bad = array_filter($this->logs->getRecords(), static fn($record): bool => $record->level->isHigherThan(Level::Info));
+        $bad = array_filter($this->logs->getRecords(), static fn($record): bool => $record->level->isAtLeast(LogLevel::Notice));
         self::assertSame([], array_map(static fn($record): string => $record->message, array_values($bad)));
     }
 

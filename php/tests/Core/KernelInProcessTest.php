@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Core;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
 use Psr\Log\AbstractLogger;
 
 use function Raphp\Async\delay;
 
 use Raphp\Core\Kernel;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\Recorder;
 use RuntimeException;
@@ -24,7 +24,7 @@ final class KernelInProcessTest extends AsyncTestCase
 {
     private function kernel(): Kernel
     {
-        return new Kernel(new Logger('test', [new TestHandler()]), 2.0, static function (int $code): never {
+        return new Kernel(new Logger('test', [new MemoryHandler()]), 2.0, static function (int $code): never {
             throw new RuntimeException("force exit {$code} must not happen in these tests");
         });
     }

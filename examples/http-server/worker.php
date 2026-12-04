@@ -7,8 +7,8 @@
 
 declare(strict_types=1);
 
-use DI\ContainerBuilder;
 use Psr\Log\LoggerInterface;
+use Raphp\Core\Container\Container;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
 use Raphp\Examples\HttpServer\PrimesService;
@@ -28,10 +28,7 @@ try {
 }
 
 $logger = (new LoggerFactory())->create(LogLevel::Info, channel: $arguments->name);
-$container = (new ContainerBuilder())
-    ->useAttributes(false)
-    ->addDefinitions([LoggerInterface::class => $logger])
-    ->build();
+$container = new Container([LoggerInterface::class => $logger]);
 $handlers = (new AttributeHandlers($container))->build(MethodCatalog::fromClasses([PrimesService::class]));
 
 exit((new WorkerRuntime($logger))->run($arguments, $handlers));

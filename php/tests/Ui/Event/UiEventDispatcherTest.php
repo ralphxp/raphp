@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui\Event;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Level;
-use Monolog\Logger;
 use Raphp\Async\CancelledException;
 use Raphp\Async\DeferredFuture;
 
 use function Raphp\Async\delay;
 
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\LogLevel;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Ui\Batch\RecordingSink;
 use Raphp\Ui\Batch\CommandBatcher;
@@ -37,7 +37,7 @@ use RuntimeException;
  */
 final class UiEventDispatcherTest extends AsyncTestCase
 {
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     private VirtualTree $tree;
 
@@ -47,7 +47,7 @@ final class UiEventDispatcherTest extends AsyncTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
         $this->tree = new VirtualTree(1, new WidgetIds());
         $this->calls = [];
     }
@@ -221,7 +221,7 @@ final class UiEventDispatcherTest extends AsyncTestCase
         $dispatcher->awaitIdle();
 
         self::assertSame(['good'], $this->calls);
-        $errors = array_values(array_filter($this->logs->getRecords(), static fn($record): bool => $record->level === Level::Error));
+        $errors = array_values(array_filter($this->logs->getRecords(), static fn($record): bool => $record->level === LogLevel::Error));
         self::assertCount(2, $errors);
         self::assertSame('a UI handler failed', $errors[0]->message);
         self::assertSame(['type' => 'click', 'widget' => $bad, 'handler' => 'click'], array_intersect_key($errors[0]->context, ['type' => 1, 'widget' => 1, 'handler' => 1]));
@@ -362,7 +362,7 @@ final class UiEventDispatcherTest extends AsyncTestCase
         $dispatcher->dispatch(new ShimEvent('error', ['type' => 'error', 'batch' => 4, 'index' => 0, 'op' => 'widget.set', 'code' => 'unknown_widget', 'message' => 'no widget 99', 'target' => 99]));
         $dispatcher->dispatch(new ShimEvent('batch.done', ['type' => 'batch.done', 'batch' => 4, 'applied' => 0, 'failed' => 1]));
 
-        $warnings = array_values(array_filter($this->logs->getRecords(), static fn($record): bool => $record->level === Level::Warning));
+        $warnings = array_values(array_filter($this->logs->getRecords(), static fn($record): bool => $record->level === LogLevel::Warning));
         self::assertCount(1, $warnings);
         self::assertSame('the shim refused a command', $warnings[0]->message);
         self::assertSame([

@@ -10,9 +10,6 @@ use Amp\Http\Client\Request as ClientRequest;
 use Amp\Http\Client\Response as ClientResponse;
 use InvalidArgumentException;
 use LogicException;
-use Monolog\Handler\TestHandler;
-use Monolog\Level;
-use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Group;
 
 use function Raphp\Async\async;
@@ -22,6 +19,9 @@ use Raphp\Async\DeferredFuture;
 use function Raphp\Async\delay;
 
 use Raphp\Async\TimeoutCancellation;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\LogLevel;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Router;
 use Raphp\Http\Server\HttpErrorException;
@@ -41,7 +41,7 @@ use RuntimeException;
  */
 final class HttpServerTest extends AsyncTestCase
 {
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     private ?HttpServer $server = null;
 
@@ -52,7 +52,7 @@ final class HttpServerTest extends AsyncTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
         $this->client = HttpClientBuilder::buildDefault();
     }
 
@@ -110,7 +110,7 @@ final class HttpServerTest extends AsyncTestCase
         self::assertSame("Short and stout\n", $teapot->getBody()->buffer());
         self::assertSame('fine', $this->get('/fine')->getBody()->buffer());
 
-        $errors = array_values(array_filter($this->logs->getRecords(), static fn($record): bool => $record->level === Level::Error));
+        $errors = array_values(array_filter($this->logs->getRecords(), static fn($record): bool => $record->level === LogLevel::Error));
         self::assertCount(1, $errors);
         self::assertSame('an HTTP handler failed', $errors[0]->message);
         self::assertSame(['GET', '/broken'], [$errors[0]->context['method'] ?? null, $errors[0]->context['path'] ?? null]);

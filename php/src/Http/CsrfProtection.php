@@ -7,7 +7,6 @@ namespace Raphp\Http;
 use Amp\Http\HttpStatus;
 use Closure;
 use InvalidArgumentException;
-use League\Uri\Http as HttpUri;
 use Raphp\Http\Server\HttpErrorException;
 use Raphp\Http\Server\Middleware;
 use Raphp\Http\Server\Request;
@@ -193,7 +192,7 @@ final readonly class CsrfProtection implements Middleware
     private static function origin(string $url): ?string
     {
         try {
-            $uri = HttpUri::new($url);
+            $uri = Uri::parse($url);
         } catch (\Throwable) {
             return null;
         }

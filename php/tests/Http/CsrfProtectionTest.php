@@ -6,7 +6,6 @@ namespace Raphp\Tests\Http;
 
 use Closure;
 use InvalidArgumentException;
-use League\Uri\Http;
 use LogicException;
 use Raphp\Http\CsrfProtection;
 use Raphp\Http\FormReader;
@@ -15,6 +14,7 @@ use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 use Raphp\Http\Session;
 use Raphp\Http\Sessions;
+use Raphp\Http\Uri;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\TestClient;
 
@@ -247,6 +247,6 @@ final class CsrfProtectionTest extends AsyncTestCase
             $all['origin'] = $origin;
         }
 
-        return new Request(TestClient::make(), $method, Http::new($url), $all, $body);
+        return new Request(TestClient::make(), $method, Uri::parse($url), $all, $body);
     }
 }

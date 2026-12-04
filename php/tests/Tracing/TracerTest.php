@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Tracing;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
-use Monolog\LogRecord;
 use Psr\Log\LogLevel as PsrLevel;
 
 use function Raphp\Async\async;
 use function Raphp\Async\await;
 use function Raphp\Async\delay;
 
+use Raphp\Core\Logging\Logger;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
+use Raphp\Core\Logging\LogRecord;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tracing\Span;
 use Raphp\Tracing\Trace;
@@ -26,14 +26,14 @@ use RuntimeException;
 /** The current context per fiber, spans written to the log, and log lines that carry the trace (plan P9.7). */
 final class TracerTest extends AsyncTestCase
 {
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     private Logger $logger;
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
         $this->logger = new Logger('test', [$this->logs], [new TraceProcessor()]);
     }
 
@@ -88,7 +88,7 @@ final class TracerTest extends AsyncTestCase
         self::assertSame(12, $result);
         $record = $this->only();
         self::assertSame('span db.query', $record->message);
-        self::assertSame('INFO', $record->level->getName());
+        self::assertSame('INFO', $record->level->name());
         self::assertIsString($record->context['trace']);
         self::assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', $record->context['trace']);
         self::assertNull($record->context['parent'], 'outside any trace: a new trace');
@@ -114,7 +114,7 @@ final class TracerTest extends AsyncTestCase
         $records = $this->logs->getRecords();
         self::assertSame(['in outer', 'in inner', 'also in inner', 'span inner', 'span outer'], array_map(static fn(LogRecord $r): string => $r->message, $records));
         [$inOuter, $explicit, $inInner, $inner, $outer] = $records;
-        self::assertSame('DEBUG', $outer->level->getName());
+        self::assertSame('DEBUG', $outer->level->name());
         self::assertSame($outer->context['trace'], $inner->context['trace']);
         self::assertSame($outer->context['span'], $inner->context['parent']);
         self::assertSame([$outer->context['trace'], $outer->context['span']], [$inOuter->context['trace'], $inOuter->context['span']]);

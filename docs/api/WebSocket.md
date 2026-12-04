@@ -68,9 +68,10 @@ public function count(): int
 
 ## WebSocketClient
 
-`final class Raphp\WebSocket\WebSocketClient`
+`class Raphp\WebSocket\WebSocketClient`
 
-One WebSocket connection on the server side (RFC 6455): `receive()` gives whole messages, `sendText()` and
+One WebSocket connection (RFC 6455): on the server side, or on the client side as its subclass
+`WebSocketConnection` (P10.7): `receive()` gives whole messages, `sendText()` and
 `sendBinary()` send them, `close()` ends the connection with a code. A peer that stops answering pings is taken as
 gone; one that sends too much, too fast, or breaks the protocol is closed with the code for it.
 
@@ -82,6 +83,7 @@ public function __construct(
     private readonly Raphp\Socket\Socket $socket,
     private readonly Raphp\WebSocket\WebSocketLimits $limits,
     private readonly Psr\Log\LoggerInterface $logger,
+    private readonly bool $clientSide = false,
 )
 ```
 
@@ -223,39 +225,67 @@ True when the other side closed the connection (or it was lost); false when this
 
 A message sent on a WebSocket connection that is closed or closing.
 
+## WebSocketConnection
+
+`final class Raphp\WebSocket\WebSocketConnection` extends `Raphp\WebSocket\WebSocketClient`
+
+A WebSocket connection this process opened (`WebSocketConnector`, plan P10.7): the same as the server side's,
+with its frames masked as a client's must be, and the headers of the server's handshake answer.
+
+### WebSocketConnection::__construct()
+
+```php
+public function __construct(
+    int $id,
+    Raphp\Socket\Socket $socket,
+    Raphp\WebSocket\WebSocketLimits $limits,
+    Psr\Log\LoggerInterface $logger,
+    private readonly array $responseHeaders,
+)
+```
+
+- `@param` array<string, list<string>> $responseHeaders lowercase name => values
+
+### WebSocketConnection::getResponseHeader()
+
+```php
+public function getResponseHeader(string $name): ?string
+```
+
+A header of the server's handshake answer; null when it sent none.
+
 ## WebSocketConnector
 
-`final readonly class Raphp\WebSocket\WebSocketConnector`
+`final class Raphp\WebSocket\WebSocketConnector`
 
-Opens WebSocket connections (`ws://`, `wss://`) over amphp/websocket-client, Amp-native: it returns Amp's
-`WebsocketConnection`. What it adds over Amp's defaults: the `WebSocketLimits` (Amp's client sends no pings,
-so it would never notice a server that is gone), one connect attempt within `connectTimeout`, no compression, and
-one exception that names the URL.
+Opens WebSocket connections (`ws://`, `wss://`; plan P7.4, Raphp's own since P10.7): one connect attempt within
+`connectTimeout` (the TLS handshake and the WebSocket handshake included), the `WebSocketLimits` (pings, so a
+server that is gone is noticed; message and rate limits), no compression, and one exception that names the URL.
 
-A connection that is not read from stops reading its socket (Amp hands messages over one at a time), so the server
-is held up, not this process's memory.
+A connection that is not read from stops reading its socket once a few messages wait, so the server is held up, not
+this process's memory.
 
 ### WebSocketConnector::__construct()
 
 ```php
 public function __construct(
-    private Raphp\WebSocket\WebSocketLimits $limits = new \Raphp\WebSocket\WebSocketLimits(),
-    private float $connectTimeout = 10.0,
+    private readonly Raphp\WebSocket\WebSocketLimits $limits = new \Raphp\WebSocket\WebSocketLimits(),
+    private readonly float $connectTimeout = 10.0,
     ?Raphp\Socket\ClientTlsContext $tls = NULL,
+    private readonly Raphp\Network\Network $network = new \Raphp\Network\SocketNetwork(),
+    private readonly Psr\Log\LoggerInterface $logger = new \Psr\Log\NullLogger(),
 )
 ```
-
-- `@param` ?ClientTlsContext $tls for `wss://`: the authorities trusted (`Tls::client()`); the system's by default
 
 ### WebSocketConnector::connect()
 
 ```php
-public function connect(string $url, array $headers = [], ?Raphp\Async\Cancellation $cancellation = NULL): Amp\Websocket\Client\WebsocketConnection
+public function connect(string $url, array $headers = [], ?Raphp\Async\Cancellation $cancellation = NULL): Raphp\WebSocket\WebSocketConnection
 ```
 
-- `@param` array<non-empty-string, string> $headers sent with the handshake
-- `@throws` NetworkException
-- `@throws` CancelledException
+- `@param` array<string, string> $headers more headers for the handshake (`origin`, `authorization`)
+- `@throws` NetworkException when the URL is not a WebSocket address, or the connection or its handshake fails
+- `@throws` CancelledException when the cancellation comes first
 
 ## WebSocketEndpoint
 

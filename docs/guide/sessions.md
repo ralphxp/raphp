@@ -170,9 +170,11 @@ store full of 1 KB sessions holds about 16 MB, and stays at that however many se
 
 > **Warning:** sessions in memory are lost when the program restarts, and every visitor is logged out.
 
-Any other place works through Amp's `SessionStorage` interface (`read($id)` and `write($id, $data)`; writing `[]`
-deletes). Amp's `RedisSessionStorage` is one; it needs the `amphp/redis` package. Raphp checks the idle and age limits
-itself, whatever the storage.
+Any other place works through `Raphp\Http\SessionStorage`: two methods, `read(string $id): array` and
+`write(string $id, array $data): void`, where writing `[]` deletes. They are the methods of Amp's interface of the same
+name, so a storage written for Amp changes its import only. Raphp checks the idle and age limits itself, whatever the
+storage. Requests of one browser take turns within one process; with several HTTP processes and a shared storage, two
+processes may still change one session at once, and the last to save wins.
 
 ## Limits
 

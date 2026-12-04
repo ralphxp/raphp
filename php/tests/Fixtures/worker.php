@@ -14,12 +14,12 @@
 
 declare(strict_types=1);
 
-use DI\ContainerBuilder;
 use Psr\Log\NullLogger;
 use Raphp\Async\Cancellation;
 
 use function Raphp\Async\delay;
 
+use Raphp\Core\Container\Container;
 use Raphp\Rpc\Attribute\RpcMethod;
 use Raphp\Rpc\AttributeHandlers;
 use Raphp\Rpc\Blob;
@@ -270,7 +270,7 @@ $handlers->register('fork-holder', static function (): int {
 
 // Blobs (P8.3): a handler with a typed Blob parameter, through the attribute handlers, and a closure that takes one
 // with Blob::fromParam(). Both read it as a stream and report what they saw and what it cost them.
-(new AttributeHandlers((new ContainerBuilder())->useAutowiring(true)->build()))->register($handlers, MethodCatalog::fromClasses([BlobService::class]));
+(new AttributeHandlers(new Container()))->register($handlers, MethodCatalog::fromClasses([BlobService::class]));
 $handlers->register('blob-closure', static function (RpcRequest $request): array {
     $blob = Blob::fromParam($request->params['data'] ?? null);
 

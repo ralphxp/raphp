@@ -21,6 +21,32 @@ enum LogLevel: string
     case Info = 'info';
     case Debug = 'debug';
 
+    /** How severe: debug is 100, emergency 600 (RFC 5424's order, the numbers Monolog used). */
+    public function severity(): int
+    {
+        return match ($this) {
+            self::Debug => 100,
+            self::Info => 200,
+            self::Notice => 250,
+            self::Warning => 300,
+            self::Error => 400,
+            self::Critical => 500,
+            self::Alert => 550,
+            self::Emergency => 600,
+        };
+    }
+
+    /** The name in log lines: `ERROR`, `INFO`. */
+    public function name(): string
+    {
+        return strtoupper($this->value);
+    }
+
+    public function isAtLeast(self $level): bool
+    {
+        return $this->severity() >= $level->severity();
+    }
+
     /**
      * Looks a level up by name, ignoring case. Returns null for anything that is not a level.
      */

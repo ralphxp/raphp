@@ -1,6 +1,6 @@
 # Logging
 
-Raphp logs through a standard PSR-3 logger (Monolog), one line per record, to stderr. This page shows how to make one,
+Raphp logs through a standard PSR-3 logger (its own, `Raphp\Core\Logging\Logger`), one line per record, to stderr. This page shows how to make one,
 what the lines look like, and how a worker's logs reach the master's.
 
 ## Creating a logger
@@ -135,3 +135,19 @@ only problems: failed handlers, refused connections, TLS failures.
 
 - [Error handling](errors.md), [configuration](configuration.md).
 - [`Raphp\Core\Logging`](../api/Core-Logging.md) in the API reference.
+
+## In tests
+
+`MemoryHandler` keeps records instead of writing them, and answers the usual questions:
+
+```php
+$logs = new MemoryHandler();
+$logger = new Logger('test', [$logs]);
+// ... run the code under test with $logger ...
+self::assertTrue($logs->hasErrorThatContains('payment failed'));
+self::assertSame(1001, $logs->getRecords()[0]->context['order']);
+```
+
+`hasErrorRecords()`, `hasWarningThatContains()`, `hasErrorThatPasses(fn(LogRecord $r): bool => ...)` and so on, one
+for each level. A `Logger` takes a channel name, its handlers (`StreamHandler`, `MemoryHandler`, `NullHandler`, or your
+own `LogHandler`) and processors, functions that take a `LogRecord` and return it, changed or not.

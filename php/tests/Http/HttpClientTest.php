@@ -8,8 +8,6 @@ use Amp\Http\Client\ParseException;
 use Amp\Http\Client\Request as ClientRequest;
 use Amp\Http\Client\TimeoutException;
 use InvalidArgumentException;
-use Monolog\Handler\NullHandler;
-use Monolog\Logger;
 
 use function Raphp\Async\async;
 use function Raphp\Async\await;
@@ -20,6 +18,8 @@ use Raphp\Async\DeferredCancellation;
 use function Raphp\Async\delay;
 
 use Raphp\Async\TimeoutCancellation;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\NullHandler;
 use Raphp\Http\ClientLimits;
 use Raphp\Http\HttpClient;
 use Raphp\Http\HttpClientException;

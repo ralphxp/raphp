@@ -10,8 +10,6 @@ declare(strict_types=1);
 
 use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\Request as ClientRequest;
-use Monolog\Handler\NullHandler;
-use Monolog\Logger;
 
 use function Raphp\Async\async;
 
@@ -20,6 +18,8 @@ use Raphp\Async\DeferredFuture;
 use function Raphp\Async\delay;
 
 use Raphp\Core\Kernel;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\NullHandler;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Server\Response;
 

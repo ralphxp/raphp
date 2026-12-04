@@ -138,7 +138,7 @@ use Raphp\Async\Cancellation;
 use Amp\Http\HttpStatus;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
-use DI\ContainerBuilder;
+use Raphp\Core\Container\Container;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
@@ -185,7 +185,7 @@ final class PrimeService
 if (WorkerArguments::isWorker($argv)) {
     $arguments = WorkerArguments::parse($argv);
     $logger = (new LoggerFactory())->create(LogLevel::Info, channel: $arguments->name);
-    $container = (new ContainerBuilder())->useAttributes(false)->build();
+    $container = new Container();
     $handlers = (new AttributeHandlers($container))->build(MethodCatalog::fromClasses([PrimeService::class]));
 
     exit((new WorkerRuntime($logger))->run($arguments, $handlers));

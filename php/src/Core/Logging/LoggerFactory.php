@@ -4,16 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Core\Logging;
 
-use DateTimeZone;
-use Monolog\Handler\StreamHandler;
-use Monolog\Level;
-use Monolog\Logger;
 use Psr\Clock\ClockInterface;
 use Psr\Log\LoggerInterface;
 use Raphp\Tracing\TraceProcessor;
 
 /**
- * Builds the PSR-3 logger (Monolog, FRAMEWORK 4.9).
+ * Builds the PSR-3 logger (Raphp's own {@see Logger} since P10.8; FRAMEWORK 4.9).
  *
  * It writes one line per record to stderr by default. A worker's stderr is captured by
  * the master, which aggregates it with the worker's name (FRAMEWORK 14). Timestamps are in
@@ -32,23 +28,6 @@ final class LoggerFactory
         string $channel = 'raphp',
         ?ClockInterface $clock = null,
     ): LoggerInterface {
-        $handler = new StreamHandler($stream, $this->monologLevel($level));
-        $handler->setFormatter(new LineLogFormatter());
-
-        return new Logger($channel, [$handler], [new TraceProcessor()], new DateTimeZone('UTC'), $clock);
-    }
-
-    private function monologLevel(LogLevel $level): Level
-    {
-        return match ($level) {
-            LogLevel::Emergency => Level::Emergency,
-            LogLevel::Alert => Level::Alert,
-            LogLevel::Critical => Level::Critical,
-            LogLevel::Error => Level::Error,
-            LogLevel::Warning => Level::Warning,
-            LogLevel::Notice => Level::Notice,
-            LogLevel::Info => Level::Info,
-            LogLevel::Debug => Level::Debug,
-        };
+        return new Logger($channel, [new StreamHandler($stream, $level)], [new TraceProcessor()], $clock);
     }
 }

@@ -7,8 +7,8 @@ namespace Raphp\WebSocket\Internal;
 use Raphp\WebSocket\WebSocketCloseCode;
 
 /**
- * RFC 6455 frames, read push-based (bytes in, frames out) on the server side: every frame from a client must be
- * masked; no extension is agreed, so the reserved bits must be clear; control frames are final and at most 125 bytes;
+ * RFC 6455 frames, read push-based (bytes in, frames out), on either side: frames from a client must be masked, and
+ * frames from a server must not be (P10.7); no extension is agreed, so the reserved bits must be clear; control frames are final and at most 125 bytes;
  * a frame longer than the message limit stops the connection (1009) before its payload is read.
  *
  * @internal
@@ -31,7 +31,8 @@ final class Frames
 
     private bool $failed = false;
 
-    public function __construct(private readonly int $maxPayload) {}
+    /** @param bool $fromClient whether the frames read come from a client (masked), or from a server (not masked) */
+    public function __construct(private readonly int $maxPayload, private readonly bool $fromClient = true) {}
 
     /**
      * @return list<array{bool, int, string}|array{int, string}> frames [final, opcode, payload], then possibly one
@@ -55,9 +56,11 @@ final class Frames
             if (!in_array($opcode, [self::CONTINUATION, self::TEXT, self::BINARY, self::CLOSE, self::PING, self::PONG], true)) {
                 return $this->fail($out, WebSocketCloseCode::PROTOCOL_ERROR, "an unknown opcode {$opcode}");
             }
-            if (($second & 0x80) === 0) {
-                return $this->fail($out, WebSocketCloseCode::PROTOCOL_ERROR, 'a client frame without a mask');
+            $masked = ($second & 0x80) !== 0;
+            if ($masked !== $this->fromClient) {
+                return $this->fail($out, WebSocketCloseCode::PROTOCOL_ERROR, $this->fromClient ? 'a client frame without a mask' : 'a server frame with a mask');
             }
+            $maskBytes = $masked ? 4 : 0;
             $length = $second & 0x7F;
             $offset = 2;
             if ($length === 126) {
@@ -85,32 +88,42 @@ final class Frames
             if ($length > $this->maxPayload) {
                 return $this->fail($out, WebSocketCloseCode::MESSAGE_TOO_LARGE, "a frame over the message limit of {$this->maxPayload} bytes");
             }
-            if (strlen($this->buffer) < $offset + 4 + $length) {
+            if (strlen($this->buffer) < $offset + $maskBytes + $length) {
                 break;
             }
-            $mask = substr($this->buffer, $offset, 4);
-            $payload = substr($this->buffer, $offset + 4, $length);
-            $this->buffer = substr($this->buffer, $offset + 4 + $length);
-            $out[] = [$final, $opcode, $payload ^ str_repeat($mask, intdiv($length, 4) + 1)];
+            $payload = substr($this->buffer, $offset + $maskBytes, $length);
+            if ($masked) {
+                $payload ^= str_repeat(substr($this->buffer, $offset, 4), intdiv($length, 4) + 1);
+            }
+            $this->buffer = substr($this->buffer, $offset + $maskBytes + $length);
+            $out[] = [$final, $opcode, $payload];
         }
 
         return $out;
     }
 
-    /** A frame from the server (never masked), the whole payload in one frame. */
-    public static function encode(int $opcode, string $payload): string
+    /**
+     * A frame, the whole payload in one: from a server never masked, from a client always, with a fresh random mask
+     * (RFC 6455 5.3).
+     */
+    public static function encode(int $opcode, string $payload, bool $mask = false): string
     {
         $length = strlen($payload);
         $head = chr((0x80 | $opcode) & 0xFF);
+        $flag = $mask ? 0x80 : 0;
         if ($length < 126) {
-            $head .= chr($length);
+            $head .= chr(($flag | $length) & 0xFF);
         } elseif ($length < 65_536) {
-            $head .= chr(126) . pack('n', $length);
+            $head .= chr($flag | 126) . pack('n', $length);
         } else {
-            $head .= chr(127) . pack('J', $length);
+            $head .= chr($flag | 127) . pack('J', $length);
         }
+        if (!$mask) {
+            return $head . $payload;
+        }
+        $key = random_bytes(4);
 
-        return $head . $payload;
+        return $head . $key . ($payload ^ str_repeat($key, intdiv($length, 4) + 1));
     }
 
     /**

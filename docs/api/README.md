@@ -9,13 +9,13 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Core`](Core.md) | `Kernel` |
 | [`Raphp\Core\Clock`](Core-Clock.md) | `SystemClock` |
 | [`Raphp\Core\Config`](Core-Config.md) | `BuildConfig`, `Config`, `ConfigLoader`, `InvalidConfigException`, `PhpConfig`, `UiConfig`, `WorkerConfig` |
-| [`Raphp\Core\Container`](Core-Container.md) | `ContainerFactory` |
-| [`Raphp\Core\Logging`](Core-Logging.md) | `LineLogFormatter`, `LogLevel`, `LoggerFactory` |
+| [`Raphp\Core\Container`](Core-Container.md) | `AutowireDefinition`, `Container`, `ContainerException`, `ContainerFactory`, `Definition`, `FactoryDefinition`, `NotFoundException`, `Reference`, `ValueDefinition` |
+| [`Raphp\Core\Logging`](Core-Logging.md) | `LineLogFormatter`, `LogHandler`, `LogLevel`, `LogRecord`, `Logger`, `LoggerFactory`, `MemoryHandler`, `NullHandler`, `StreamHandler` |
 | [`Raphp\Crypto`](Crypto.md) | `Crypto`, `CryptoException` |
 | [`Raphp\Dns`](Dns.md) | `ConfigLoader`, `DnsConfig`, `DnsException`, `DnsTimeoutException`, `HostsFile`, `Record`, `RecordType`, `ResolvConfLoader`, `Resolver`, `StaticConfigLoader`, `SystemConfigLoader`, `WindowsConfigLoader` |
 | [`Raphp\Error`](Error.md) | `ApplicationException`, `ErrorCode`, `InternalErrorException`, `InvalidParamsException`, `MethodNotFoundException`, `PayloadTooLargeException`, `ProtocolException`, `RaphpException`, `RequestCancelledException`, `RequestTimeoutException`, `RpcException`, `Text`, `WorkerCrashedException`, `WorkerUnavailableException` |
 | [`Raphp\Filesystem`](Filesystem.md) | `CooperativeFilesystem`, `CooperativeReadStream`, `FileNotFoundException`, `FileStat`, `FileType`, `Filesystem`, `FilesystemException`, `Path` |
-| [`Raphp\Http`](Http.md) | `ClientLimits`, `Cookies`, `CsrfProtection`, `Form`, `FormReader`, `HttpClient`, `HttpClientException`, `HttpProcess`, `HttpProcesses`, `HttpServer`, `MasterCalls`, `MemorySessionStorage`, `RequestTracing`, `Router`, `ServerLimits`, `Session`, `SessionException`, `Sessions`, `UploadedFile`, `Url`, `UrlGenerator`, `UrlSigner` |
+| [`Raphp\Http`](Http.md) | `ClientLimits`, `Cookies`, `CsrfProtection`, `Form`, `FormReader`, `HttpClient`, `HttpClientException`, `HttpProcess`, `HttpProcesses`, `HttpServer`, `MasterCalls`, `MemorySessionStorage`, `RequestTracing`, `Router`, `ServerLimits`, `Session`, `SessionException`, `SessionStorage`, `Sessions`, `UploadedFile`, `Uri`, `Url`, `UrlGenerator`, `UrlSigner` |
 | [`Raphp\Http\Server`](Http-Server.md) | `Client`, `ClientException`, `ClosureRequestHandler`, `HttpErrorException`, `Message`, `Middleware`, `MissingAttributeError`, `Request`, `RequestBody`, `RequestHandler`, `Response`, `Server`, `Status` |
 | [`Raphp\Http\Server\Http2`](Http-Server-Http2.md) | `HpackException` |
 | [`Raphp\Ipc`](Ipc.md) | `Protocol` |
@@ -42,5 +42,5 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Ui\Tree`](Ui-Tree.md) | `TextRevisions`, `VirtualTree`, `WidgetIds`, `WidgetLookup` |
 | [`Raphp\Ui\Widget`](Ui-Widget.md) | `Button`, `Canvas`, `Checkbox`, `Column`, `InvalidWidgetException`, `Label`, `ProgressBar`, `Role`, `Row`, `ScrollView`, `TextInput`, `Widget` |
 | [`Raphp\Validation`](Validation.md) | `Field`, `ValidationResult`, `Validator` |
-| [`Raphp\WebSocket`](WebSocket.md) | `Broadcaster`, `WebSocketClient`, `WebSocketCloseCode`, `WebSocketCloseInfo`, `WebSocketClosedException`, `WebSocketConnector`, `WebSocketEndpoint`, `WebSocketLimits`, `WebSocketMessage` |
+| [`Raphp\WebSocket`](WebSocket.md) | `Broadcaster`, `WebSocketClient`, `WebSocketCloseCode`, `WebSocketCloseInfo`, `WebSocketClosedException`, `WebSocketConnection`, `WebSocketConnector`, `WebSocketEndpoint`, `WebSocketLimits`, `WebSocketMessage` |
 | [`Raphp\Worker`](Worker.md) | `WorkerArguments`, `WorkerRuntime` |

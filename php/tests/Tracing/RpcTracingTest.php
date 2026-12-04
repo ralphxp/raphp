@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Tracing;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Rpc\Middleware\TraceIdMiddleware;
 use Raphp\Rpc\MiddlewareStack;
 use Raphp\Rpc\RpcRequest;
@@ -24,7 +24,7 @@ final class RpcTracingTest extends AsyncTestCase
     public function testTheHandlerContinuesTheCallersTrace(): void
     {
         $pair = PeerPair::open();
-        $logs = new TestHandler();
+        $logs = new MemoryHandler();
         $logger = new Logger('worker', [$logs], [new TraceProcessor()]);
         $pair->serverHandlers->register('work', static function (RpcRequest $request) use ($logger): array {
             $logger->info('working');

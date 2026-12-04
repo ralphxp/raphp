@@ -96,6 +96,9 @@ final class Http2Connection
 
     private bool $done = false;
 
+    /** When a frame last came or a stream was last answered (hrtime), for the idle timeout. */
+    private int $lastActive = 0;
+
     /**
      * @param Closure(int, ?string): Response $errorPage
      * @param Closure(): void $acquire
@@ -151,12 +154,19 @@ final class Http2Connection
                         }
                     }
                 }
-                if ($this->done || ($this->goingAway && $this->streams === [])) {
+                if ($this->done || ($this->goingAway && !$this->busy())) {
                     break;
                 }
                 try {
-                    $bytes = $this->socket->read(new TimeoutCancellation($this->streams === [] ? $this->connectionTimeout : 3600.0));
+                    $bytes = $this->socket->read(new TimeoutCancellation($this->connectionTimeout));
                 } catch (CancelledException) {
+                    // idle: nothing came for connectionTimeout, and no stream has been waiting for its response since
+                    // (a read begun while a request was answered must not keep the connection for longer)
+                    if ($this->busy() || hrtime(true) - $this->lastActive < (int) ($this->connectionTimeout * 1e9)) {
+                        $bytes = '';
+
+                        continue;
+                    }
                     $this->write(FrameWriter::goaway($this->lastStream, ErrorCode::NO_ERROR, 'idle'));
 
                     return;
@@ -164,6 +174,7 @@ final class Http2Connection
                 if ($bytes === null) {
                     return;
                 }
+                $this->lastActive = hrtime(true);
             }
         } catch (Http2Error $error) {
             $this->write(FrameWriter::goaway($this->lastStream, $error->errorCode, substr($error->getMessage(), 0, 200)));
@@ -189,7 +200,7 @@ final class Http2Connection
             $this->goingAway = true;
             async(fn() => $this->write(FrameWriter::goaway($this->lastStream, ErrorCode::NO_ERROR, 'the server is stopping')))->ignore();
         }
-        if ($this->streams === []) {
+        if (!$this->busy()) {
             $this->socket->close();
         }
     }
@@ -385,6 +396,16 @@ final class Http2Connection
         }
         $this->receiveWindow -= $length;
         $stream = $this->streams[$frame->stream] ?? null;
+        if ($stream !== null && $stream->answered) {
+            $this->giveBack(0, $length);
+            if ($length > 0) {
+                $this->resetStream($stream->id, ErrorCode::NO_ERROR); // answered already: the rest is not wanted
+            } elseif ($frame->has(Frame::END_STREAM)) {
+                $this->endOfRequest($stream); // the client ends it: closed quietly
+            }
+
+            return;
+        }
         if ($stream === null || !$stream->remoteOpen) {
             $this->giveBack(0, $length);
             if ($frame->stream > $this->lastStream) {
@@ -589,6 +610,21 @@ final class Http2Connection
             return;
         }
         $stream->body?->end();
+        if ($stream->answered) {
+            $this->close($stream);
+        }
+    }
+
+    /** True while a stream waits for its response (not one answered that only waits for the peer to end it). */
+    private function busy(): bool
+    {
+        foreach ($this->streams as $stream) {
+            if (!$stream->answered) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private function respond(Stream $stream, Request $request): void
@@ -621,13 +657,20 @@ final class Http2Connection
             $this->logger->error('a response body failed while it was sent: ' . $error->getMessage(), ['exception' => $error]);
             $this->resetStream($stream->id, ErrorCode::INTERNAL_ERROR);
         } finally {
-            if ($stream->remoteOpen) {
-                // answered before the whole body came: the rest is not wanted (RFC 9113 8.1)
+            $this->lastActive = hrtime(true);
+            if ($stream->remoteOpen && isset($this->streams[$stream->id])) {
+                // answered before the whole request came: the rest of its body is not wanted (RFC 9113 8.1). The
+                // stream is kept, so the peer's frames on it are still checked, until it ends it, resets it or sends
+                // more DATA (refused then with NO_ERROR); stopping does not wait for it
                 $stream->body?->close();
-                $this->resetStream($stream->id, ErrorCode::NO_ERROR);
+                $stream->answered = true;
+                if ($this->goingAway) {
+                    $this->resetStream($stream->id, ErrorCode::NO_ERROR);
+                }
+            } else {
+                $this->close($stream);
             }
-            $this->close($stream);
-            if ($this->goingAway && $this->streams === []) {
+            if ($this->goingAway && !$this->busy()) {
                 $this->socket->close();
             }
         }

@@ -194,6 +194,63 @@ final class Http2ConnectionTest extends AsyncTestCase
         self::assertSame(ErrorCode::PROTOCOL_ERROR, unpack('N', $reset->payload)[1] ?? null);
     }
 
+    public function testAStreamAnsweredBeforeItsRequestEndedIsStillCheckedThenItsDataRefused(): void
+    {
+        $socket = $this->open();
+        // a GET whose stream the client leaves open: the server answers at once
+        $socket->write(FrameWriter::headers(1, self::get('/early'), false, 16_384));
+        self::assertSame('hello /early ', $this->response($socket, 1)[1]);
+
+        // the stream is kept: a window over 2^31-1 on it is still a flow-control error (h2spec 6.9.1/3)
+        $socket->write(FrameWriter::windowUpdate(1, 0x7FFFFFFF) . FrameWriter::windowUpdate(1, 0x7FFFFFFF));
+        $reset = $this->until($socket, static fn(Frame $frame): bool => $frame->type === Frame::RST_STREAM);
+        self::assertSame([1, ErrorCode::FLOW_CONTROL_ERROR], [$reset->stream, unpack('N', $reset->payload)[1] ?? null]);
+
+        // more of a body the response did not wait for is refused without error
+        $socket->write(FrameWriter::headers(3, self::get('/early'), false, 16_384));
+        $this->response($socket, 3);
+        $socket->write(FrameWriter::data(3, 'unwanted', false, 16_384));
+        $reset = $this->until($socket, static fn(Frame $frame): bool => $frame->type === Frame::RST_STREAM);
+        self::assertSame([3, ErrorCode::NO_ERROR], [$reset->stream, unpack('N', $reset->payload)[1] ?? null]);
+
+        // one the client ends is closed, and the connection carries on
+        $socket->write(FrameWriter::headers(5, self::get('/early'), false, 16_384));
+        $this->response($socket, 5);
+        $socket->write(FrameWriter::data(5, '', true, 16_384) . FrameWriter::headers(7, self::get('/next'), true, 16_384));
+        self::assertSame('hello /next ', $this->response($socket, 7)[1]);
+    }
+
+    public function testAnsweredStreamsTheClientEndsFreeTheirPlaces(): void
+    {
+        $socket = $this->open();
+        for ($stream = 1; $stream <= 2 * Http2Connection::MAX_STREAMS + 1; $stream += 2) {
+            $socket->write(FrameWriter::headers($stream, self::get('/early'), false, 16_384));
+            $this->response($socket, $stream);
+            $socket->write(FrameWriter::data($stream, '', true, 16_384));
+        }
+        $last = 2 * Http2Connection::MAX_STREAMS + 3;
+        $socket->write(FrameWriter::headers($last, self::get('/last'), true, 16_384));
+
+        self::assertSame('hello /last ', $this->response($socket, $last)[1]);
+    }
+
+    public function testAnAnsweredStreamDoesNotKeepAnIdleConnectionOpen(): void
+    {
+        $this->server?->stop();
+        $this->start(static fn(): Response => new Response(200, [], 'early'), new ServerLimits(headerBytes: 16 * 1024, connectionTimeout: 1));
+        foreach ([false, true] as $requestEnded) {
+            $socket = $this->open();
+            $socket->write(FrameWriter::headers(1, self::get('/'), $requestEnded, 16_384));
+            $this->response($socket, 1);
+            $started = hrtime(true);
+
+            // the idle time counts from the answer, not from a read begun while the request was being answered
+            $goaway = $this->until($socket, static fn(Frame $frame): bool => $frame->type === Frame::GOAWAY);
+            self::assertStringEndsWith('idle', $goaway->payload);
+            self::assertLessThan(3.0, (hrtime(true) - $started) / 1e9);
+        }
+    }
+
     public function testStreamsOverTheLimitAreRefused(): void
     {
         $socket = $this->open();
@@ -223,9 +280,9 @@ final class Http2ConnectionTest extends AsyncTestCase
     }
 
     /** @param Closure(Request): Response $handler */
-    private function start(Closure $handler): void
+    private function start(Closure $handler, ServerLimits $limits = new ServerLimits(headerBytes: 16 * 1024)): void
     {
-        $this->server = new Server(new NullLogger(), new ServerLimits(headerBytes: 16 * 1024));
+        $this->server = new Server(new NullLogger(), $limits);
         $this->server->expose('tcp://127.0.0.1:0');
         $this->server->start(new ClosureRequestHandler($handler));
         $this->address = (string) $this->server->getAddresses()[0];

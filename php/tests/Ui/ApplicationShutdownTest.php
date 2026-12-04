@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
 use Psr\Log\NullLogger;
 use Raphp\Core\Kernel;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;
 use Raphp\Process\SelfCommand;
@@ -39,7 +39,7 @@ final class ApplicationShutdownTest extends TestCase
 {
     public function testTheUiClosesFirstAndTheWorkersDrainAfter(): void
     {
-        $logs = new TestHandler();
+        $logs = new MemoryHandler();
         $logger = new Logger('test', [$logs]);
         $shim = ShimFixture::library()->start();
         $events = new class ($shim) implements EventDispatcherInterface {

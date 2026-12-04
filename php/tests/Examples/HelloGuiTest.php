@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Examples;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
@@ -13,6 +11,8 @@ use Psr\Log\NullLogger;
 use function Raphp\Async\delay;
 
 use Raphp\Core\Kernel;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Examples\HelloGui\FilesScreen;
 use Raphp\Examples\HelloGui\FilesState;
 use Raphp\Process\ChannelFactory;
@@ -46,7 +46,7 @@ final class HelloGuiTest extends TestCase
 
     private Shim $shim;
 
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     protected function setUp(): void
     {
@@ -59,7 +59,7 @@ final class HelloGuiTest extends TestCase
             file_put_contents("{$dir}/f{$i}.txt", str_repeat('x', 10));
         }
         $this->shim = ShimFixture::library()->start();
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
     }
 
     protected function tearDown(): void

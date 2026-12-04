@@ -7,7 +7,6 @@ namespace Raphp\Tests\Http;
 use Closure;
 use DateTimeImmutable;
 use InvalidArgumentException;
-use League\Uri\Http;
 use LogicException;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -23,6 +22,7 @@ use Raphp\Http\Server\Response;
 use Raphp\Http\Session;
 use Raphp\Http\SessionException;
 use Raphp\Http\Sessions;
+use Raphp\Http\Uri;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\MovableClock;
 use Raphp\Tests\Support\TestClient;
@@ -491,6 +491,6 @@ final class SessionsTest extends AsyncTestCase
 
     private function request(string $url = 'http://example.org/', ?string $cookie = null): Request
     {
-        return new Request(TestClient::make(), 'GET', Http::new($url), $cookie === null ? [] : ['cookie' => $cookie]);
+        return new Request(TestClient::make(), 'GET', Uri::parse($url), $cookie === null ? [] : ['cookie' => $cookie]);
     }
 }

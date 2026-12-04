@@ -6,7 +6,6 @@ namespace Raphp\Tests\Auth;
 
 use Closure;
 use InvalidArgumentException;
-use League\Uri\Http;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
 
@@ -24,6 +23,7 @@ use Raphp\Http\Server\ClosureRequestHandler;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 use Raphp\Http\Sessions;
+use Raphp\Http\Uri;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;
 use Raphp\Process\SelfCommand;
@@ -135,7 +135,7 @@ final class WorkerPasswordHasherTest extends AsyncTestCase
     {
         $result = null;
         (new Sessions())->handleRequest(
-            new Request(TestClient::make(), 'POST', Http::new('http://example.org/login')),
+            new Request(TestClient::make(), 'POST', Uri::parse('http://example.org/login')),
             new ClosureRequestHandler(static function (Request $request) use ($auth, $login, $password, &$result): Response {
                 $result = $auth->attempt($request, $login, $password);
 

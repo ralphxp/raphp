@@ -6,9 +6,6 @@ namespace Raphp\Tests\Rpc;
 
 use Closure;
 use InvalidArgumentException;
-use Monolog\Handler\TestHandler;
-use Monolog\Level;
-use Monolog\Logger;
 
 use function Raphp\Async\async;
 use function Raphp\Async\await;
@@ -20,6 +17,9 @@ use Raphp\Async\DeferredFuture;
 
 use function Raphp\Async\delay;
 
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\LogLevel;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Error\ApplicationException;
 use Raphp\Error\ErrorCode;
 use Raphp\Error\InternalErrorException;
@@ -693,8 +693,8 @@ final class RpcPeerTest extends AsyncTestCase
         $pair->client->close();
         $pair->server->awaitClosed();
 
-        self::assertFalse($pair->clientLogs->hasRecords(Level::Warning));
-        self::assertFalse($pair->serverLogs->hasRecords(Level::Error));
+        self::assertFalse($pair->clientLogs->hasRecords(LogLevel::Warning));
+        self::assertFalse($pair->serverLogs->hasRecords(LogLevel::Error));
         self::assertSame([], $this->loopErrors);
     }
 
@@ -783,7 +783,7 @@ final class RpcPeerTest extends AsyncTestCase
     {
         $pair = PeerPair::open(
             clientOutbound: new MiddlewareStack([new TraceIdMiddleware()]),
-            serverInbound: new MiddlewareStack([new TimingMiddleware(new Logger('timing', [$serverLogs = new TestHandler()]))]),
+            serverInbound: new MiddlewareStack([new TimingMiddleware(new Logger('timing', [$serverLogs = new MemoryHandler()]))]),
         );
         $this->pair = $pair;
         $pair->serverHandlers->register('x', static fn(): string => 'ok');

@@ -361,7 +361,7 @@ final class RpcPeerLimitsTest extends AsyncTestCase
         self::assertInstanceOf(WorkerUnavailableException::class, $failure, 'the forged answer is not taken');
         self::assertTrue($peer->isClosed());
         self::assertTrue($connection->logs->hasWarningThatPasses(
-            static fn(\Monolog\LogRecord $record): bool => is_string($record->context['problem'] ?? null) && str_contains($record->context['problem'], "request {$next} before it was sent"),
+            static fn(\Raphp\Core\Logging\LogRecord $record): bool => is_string($record->context['problem'] ?? null) && str_contains($record->context['problem'], "request {$next} before it was sent"),
         ));
     }
 

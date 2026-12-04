@@ -24,11 +24,12 @@ use Revolt\EventLoop;
 use Revolt\EventLoop\Suspension;
 
 /**
- * One WebSocket connection on the server side (RFC 6455): `receive()` gives whole messages, `sendText()` and
+ * One WebSocket connection (RFC 6455): on the server side, or on the client side as its subclass
+ * {@see WebSocketConnection} (P10.7): `receive()` gives whole messages, `sendText()` and
  * `sendBinary()` send them, `close()` ends the connection with a code. A peer that stops answering pings is taken as
  * gone; one that sends too much, too fast, or breaks the protocol is closed with the code for it.
  */
-final class WebSocketClient
+class WebSocketClient
 {
     /** Messages received but not taken by `receive()`, above which the connection stops reading. */
     private const int QUEUE = 32;
@@ -64,6 +65,7 @@ final class WebSocketClient
         private readonly Socket $socket,
         private readonly WebSocketLimits $limits,
         private readonly LoggerInterface $logger,
+        private readonly bool $clientSide = false,
     ) {
         $this->messages = new \SplQueue();
         $this->closed = new DeferredFuture();
@@ -143,7 +145,7 @@ final class WebSocketClient
     /** Closes with a code and a reason (at most 123 bytes); returns once the peer answered or the close timed out. */
     public function close(int $code = WebSocketCloseCode::NORMAL_CLOSE, string $reason = ''): void
     {
-        $this->closeWith($code, $reason, false);
+        $this->closeWith($code, $reason, false, fail: false);
         $this->closed->getFuture()->await();
     }
 
@@ -176,7 +178,7 @@ final class WebSocketClient
             throw new WebSocketClosedException('the WebSocket connection is closed');
         }
         try {
-            $this->socket->write(Frames::encode($opcode, $data));
+            $this->socket->write(Frames::encode($opcode, $data, $this->clientSide));
         } catch (StreamException $error) {
             $this->finish(WebSocketCloseCode::ABNORMAL_CLOSE, 'the connection was lost', true);
 
@@ -187,7 +189,7 @@ final class WebSocketClient
     /** Reads frames until the connection ends, keeping to the rate limits. */
     private function read(): void
     {
-        $frames = new Frames($this->limits->messageBytes);
+        $frames = new Frames($this->limits->messageBytes, fromClient: !$this->clientSide);
         $message = null; // [binary, data] of a fragmented message in progress
         $window = 0;
         $bytes = 0;
@@ -323,7 +325,12 @@ final class WebSocketClient
         $this->finish($code, $reason, $byPeer);
     }
 
-    private function closeWith(int $code, string $reason, bool $byPeer): void
+    /**
+     * Sends a close frame; the connection ends on the peer's answer, the end of the connection, or `closeSeconds`.
+     * When this side `fail`s the connection (a protocol error, a limit), a server ends it as soon as the frame is
+     * written, as RFC 6455 7.1.7 prefers; a client still leaves the TCP close to the server (7.1.1).
+     */
+    private function closeWith(int $code, string $reason, bool $byPeer, bool $fail = true): void
     {
         if ($this->closing || $this->closeInfo !== null) {
             return;
@@ -334,13 +341,18 @@ final class WebSocketClient
         // the reader finishes on the peer's answer or the end of the connection; this, if neither comes in time. It is
         // set first: a peer that does not read may never take the close frame, and then the write waits for ever.
         EventLoop::unreference(EventLoop::delay($this->limits->closeSeconds, fn() => $this->finish($code, $reason, $byPeer)));
-        async(fn() => $this->control(Frames::CLOSE, pack('n', $code) . $reason));
+        async(function () use ($code, $reason, $byPeer, $fail): void {
+            $this->control(Frames::CLOSE, pack('n', $code) . $reason);
+            if ($fail && !$this->clientSide) {
+                $this->finish($code, $reason, $byPeer);
+            }
+        });
     }
 
     private function control(int $opcode, string $payload): void
     {
         try {
-            $this->socket->write(Frames::encode($opcode, $payload));
+            $this->socket->write(Frames::encode($opcode, $payload, $this->clientSide));
         } catch (StreamException) {
             // the connection is gone; finish() records it
         }

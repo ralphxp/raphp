@@ -1,6 +1,6 @@
 # Service Container
 
-`ContainerFactory` builds a PSR-11 container (PHP-DI 7) that knows Raphp's core services and builds your own classes from their constructor types. Using it is optional: the examples build their objects by hand.
+`ContainerFactory` builds a PSR-11 container (Raphp's own `Raphp\Core\Container\Container`; PHP-DI's until P10.8) that knows Raphp's core services and builds your own classes from their constructor types. Using it is optional: the examples build their objects by hand.
 
 ## Creating the container
 
@@ -37,7 +37,7 @@ Each is built once, the first time it is asked for, and shared after that. Nothi
 
 ## Autowiring your classes
 
-A class whose constructor asks for known services, or for other autowirable classes, needs no definition.
+A class whose constructor asks for known services, or for other autowirable classes, needs no definition. A parameter with a default keeps its default; one without is filled from its type, or given `null` when the type allows it.
 
 ```php
 use Psr\Clock\ClockInterface;
@@ -66,16 +66,16 @@ $container->get(Reporter::class)->report(__FILE__);
 [2026-12-02T17:51:09.222+00:00] raphp.INFO: main.php: 54 lines at 17:51
 ```
 
-PHP attributes (`#[Inject]`) are switched off. Wire by constructor types, or with definitions.
+There are no attributes (`#[Inject]`): wire by constructor types, or with definitions. A class's constructor is read once per process.
 
 ## Overriding a service
 
-The second argument of `create()` holds definitions in PHP-DI syntax. They replace the defaults with the same id. A test, for example, fixes the time:
+The second argument of `create()` holds definitions, keyed by id. They replace the defaults with the same id. A test, for example, fixes the time:
 
 ```php
 use Psr\Clock\ClockInterface;
 
-use function DI\create;
+use function Raphp\Core\Container\create;
 
 final class FixedClock implements ClockInterface
 {
@@ -97,9 +97,23 @@ $container->get(Reporter::class)->report(__FILE__);
 
 The log's own timestamp moved too: the default logger takes its time from the container's clock.
 
-Any PHP-DI definition works here: `DI\create()`, `DI\autowire()`, `DI\factory()`, `DI\get()`, or a plain value. Use it to bind your own interfaces and settings:
+A definition is one of these functions of `Raphp\Core\Container` (PHP-DI's names, so code that used PHP-DI changes its imports), a closure, or a plain value:
+
+| Definition | Builds |
+|---|---|
+| `autowire(Foo::class)` | `Foo` through its constructor, parameters from their types; `->constructorParameter('name', $value)` gives one by name |
+| `create(Foo::class)` | `Foo` with only the parameters given by name, defaults and nulls |
+| `factory(fn(Config $config) => ...)` or a bare closure | what the function returns; its parameters are filled like a constructor's, `ContainerInterface` is the container |
+| `get('id')` | another entry |
+| `value($closure)` | the closure itself, not what it returns |
+| anything else | itself |
+
+Use them to bind your own interfaces and settings:
 
 ```php
+use function Raphp\Core\Container\autowire;
+use function Raphp\Core\Container\get;
+
 interface Greeter
 {
     public function greet(): string;
@@ -116,7 +130,7 @@ final class PoliteGreeter implements Greeter
 }
 
 $container = (new ContainerFactory())->create($config, [
-    Greeter::class => DI\autowire(PoliteGreeter::class)->constructorParameter('name', DI\get('greeting.name')),
+    Greeter::class => autowire(PoliteGreeter::class)->constructorParameter('name', get('greeting.name')),
     'greeting.name' => 'Ana',
 ]);
 echo $container->get(Greeter::class)->greet(), "\n";   // good day, Ana
@@ -150,14 +164,13 @@ if (WorkerArguments::isWorker($argv)) {
 
 `TimeService` asks for `ClockInterface` and `LoggerInterface` in its constructor and gets them. The services are taken from the container once, when the worker starts. A constructor parameter the container cannot fill is reported then, as an exception, before any call arrives.
 
-The examples' workers use a bare PHP-DI container instead (`new DI\ContainerBuilder()`, with the logger added as a definition). Both work.
+The examples' workers use a bare container instead (`new Container([LoggerInterface::class => $logger])`). Both work.
 
-## Do not wait inside constructors
+## Constructors that wait
 
-> **Warning:** build services without waiting in their constructors or factories (no `delay()`, network call or worker call). PHP-DI's guard against circular dependencies is shared by all fibers, so if a constructor suspends while another fiber asks for the same service, the second gets a misleading "Circular dependency" error. Do slow setup in a separate step, after the container is built, for example at the start of your main closure.
+A constructor or factory may wait (a `delay()`, a network or worker call). Another fiber that asks for the same service meanwhile waits for it and gets the same one; if the build fails, both get its exception, and the next `get()` tries again. A circular dependency is reported with its chain (`circular dependency: a -> b -> a`), and a missing one with what needed it.
 
 ## See also
 
 - [`ContainerFactory`](../api/Core-Container.md#containerfactory) in the API reference.
-- [PHP-DI's documentation](https://php-di.org/doc/) for the definition syntax.
 - [Testing](testing.md): replacing services in tests.

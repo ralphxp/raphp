@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ui;
 
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Psr\EventDispatcher\EventDispatcherInterface;
@@ -15,6 +13,8 @@ use function Raphp\Async\async;
 use function Raphp\Async\delay;
 
 use Raphp\Core\Kernel;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;
 use Raphp\Process\SelfCommand;
@@ -50,7 +50,7 @@ final class TypedTextTest extends TestCase
 {
     private Shim $shim;
 
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     /** @var list<UiEvent> */
     private array $texts = [];
@@ -58,7 +58,7 @@ final class TypedTextTest extends TestCase
     protected function setUp(): void
     {
         $this->shim = ShimFixture::library()->start();
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
         $this->texts = [];
     }
 

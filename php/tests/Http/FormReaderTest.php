@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace Raphp\Tests\Http;
 
 use InvalidArgumentException;
-use League\Uri\Http;
 use PHPUnit\Framework\Attributes\Group;
 use Raphp\Http\Form;
 use Raphp\Http\FormReader;
 use Raphp\Http\Server\HttpErrorException;
 use Raphp\Http\Server\Request;
+use Raphp\Http\Uri;
 use Raphp\Stream\ReadableIterableStream;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\TestClient;
@@ -308,6 +308,6 @@ final class FormReaderTest extends AsyncTestCase
     {
         $headers = $type === '' ? [] : ['content-type' => $type];
 
-        return new Request(TestClient::make(), 'POST', Http::new('http://example.org/form'), $headers, is_string($body) ? $body : new ReadableIterableStream($body));
+        return new Request(TestClient::make(), 'POST', Uri::parse('http://example.org/form'), $headers, is_string($body) ? $body : new ReadableIterableStream($body));
     }
 }

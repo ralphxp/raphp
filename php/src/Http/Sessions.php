@@ -4,13 +4,11 @@ declare(strict_types=1);
 
 namespace Raphp\Http;
 
-use Amp\Http\Server\Session\Base64UrlSessionIdGenerator;
-use Amp\Http\Server\Session\SessionFactory;
-use Amp\Http\Server\Session\SessionStorage;
-use Amp\Sync\LocalKeyedMutex;
 use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 use Raphp\Core\Clock\SystemClock;
+use Raphp\Http\Internal\KeyedLocks;
+use Raphp\Http\Internal\SessionState;
 use Raphp\Http\Server\Middleware;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\RequestHandler;
@@ -18,8 +16,8 @@ use Raphp\Http\Server\Response;
 
 /**
  * Sessions for an HTTP server (plan P9.2): a middleware that gives each request its browser's {@see Session}, by a
- * random id in a cookie, and saves it when the handler is done. Built on amphp/http-server-session (its locking, ids
- * and storage interface) with Raphp's limits:
+ * random id in a cookie, and saves it when the handler is done (Raphp's own since P10.8; amphp/http-server-session
+ * before). One request of a browser at a time changes its session (a lock per session id, in this process). Limits:
  *
  * - a session ends after `$idleTimeout` seconds unused and `$maxAge` seconds after it began, whatever the storage;
  * - an id the browser sends that is unknown or ended is never taken up: a new session gets a new id;
@@ -49,7 +47,9 @@ final readonly class Sessions implements Middleware
     /** The largest session by default, in bytes (serialized). */
     public const int MAX_BYTES = 8192;
 
-    private SessionFactory $factory;
+    private KeyedLocks $locks;
+
+    private SessionStorage $storage;
 
     private Cookies $cookies;
 
@@ -74,11 +74,8 @@ final readonly class Sessions implements Middleware
         if ($idleTimeout < 1 || $maxAge < 1 || $maxBytes < 1) {
             throw new InvalidArgumentException('the idle timeout, the maximum age and the maximum size of a session are 1 or more');
         }
-        $this->factory = new SessionFactory(
-            new LocalKeyedMutex(),
-            $storage ?? new MemorySessionStorage(lifetime: $idleTimeout, clock: $clock),
-            new Base64UrlSessionIdGenerator(),
-        );
+        $this->locks = new KeyedLocks();
+        $this->storage = $storage ?? new MemorySessionStorage(lifetime: $idleTimeout, clock: $clock);
         $this->cookies = $cookies ?? new Cookies();
         $this->clock = $clock ?? new SystemClock();
     }
@@ -86,7 +83,7 @@ final readonly class Sessions implements Middleware
     public function handleRequest(Request $request, RequestHandler $requestHandler): Response
     {
         $sent = $this->cookies->get($request, $this->cookieName);
-        $session = new Session($this->factory->create($sent), $this->clock, $this->idleTimeout, $this->maxAge, $this->maxBytes);
+        $session = new Session(new SessionState($this->locks, $this->storage, $sent), $this->clock, $this->idleTimeout, $this->maxAge, $this->maxBytes);
         $request->setAttribute(Session::class, $session);
         try {
             $response = $requestHandler->handleRequest($request);

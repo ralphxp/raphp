@@ -5,8 +5,6 @@ declare(strict_types=1);
 namespace Raphp\Tests\Process;
 
 use Closure;
-use Monolog\Handler\TestHandler;
-use Monolog\Logger;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
 
@@ -17,6 +15,8 @@ use Raphp\Async\CancelledException;
 use function Raphp\Async\delay;
 
 use Raphp\Async\TimeoutCancellation;
+use Raphp\Core\Logging\Logger;
+use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Error\WorkerCrashedException;
 use Raphp\Ipc\Codec\JsonLineCodec;
 use Raphp\Ipc\Message\EnvelopeReader;
@@ -43,7 +43,7 @@ use Throwable;
 #[Group('slow')]
 final class ProcessSpawnerTest extends AsyncTestCase
 {
-    private TestHandler $logs;
+    private MemoryHandler $logs;
 
     private ProcessSpawner $spawner;
 
@@ -56,7 +56,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->logs = new TestHandler();
+        $this->logs = new MemoryHandler();
         $this->spawner = new ProcessSpawner(new ChannelFactory(), new Logger('test', [$this->logs]));
         $this->handles = [];
         $this->peers = [];
@@ -181,7 +181,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
             $line = $record->context['line'] ?? null;
             $worker = $record->context['worker'] ?? null;
             if (is_string($stream) && is_string($line) && is_string($worker)) {
-                $byStream[$stream] = [$record->level->getName(), $line, $worker];
+                $byStream[$stream] = [$record->level->name(), $line, $worker];
             }
         }
 

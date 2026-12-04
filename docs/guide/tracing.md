@@ -14,7 +14,7 @@ declare(strict_types=1);
 
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
-use DI\ContainerBuilder;
+use Raphp\Core\Container\Container;
 use Psr\Log\LoggerInterface;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;
@@ -54,7 +54,7 @@ final readonly class ReportService
 if (WorkerArguments::isWorker($argv)) {
     $arguments = WorkerArguments::parse($argv);
     $logger = (new LoggerFactory())->create(LogLevel::Info, channel: $arguments->name);
-    $container = (new ContainerBuilder())->addDefinitions([LoggerInterface::class => $logger])->build();
+    $container = new Container([LoggerInterface::class => $logger]);
     $handlers = (new AttributeHandlers($container))->build(MethodCatalog::fromClasses([ReportService::class]));
 
     exit((new WorkerRuntime($logger))->run($arguments, $handlers));
@@ -115,7 +115,7 @@ Search the log for the id a user reports, and you have the whole request.
   `reports.build` a part of it, and the worker's work a part of that.
 
 Every log line written inside a trace carries `trace` and `span` in its context. That comes from the loggers
-`LoggerFactory` makes; with a Monolog logger of your own, add `new TraceProcessor()` to its processors. A line that
+`LoggerFactory` makes; with a `Logger` of your own, add `new TraceProcessor()` to its processors. A line that
 sets `trace` in its own context keeps it.
 
 ## Requests

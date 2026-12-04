@@ -47,7 +47,8 @@
     "files": [
       "php/src/Async/functions.php",
       "php/src/Stream/functions.php",
-      "php/src/Http/Server/functions.php"
+      "php/src/Http/Server/functions.php",
+      "php/src/Core/Container/functions.php"
     ]
   },
   "autoload-dev": {

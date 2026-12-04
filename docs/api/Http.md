@@ -524,7 +524,7 @@ public function pids(): array
 `final class Raphp\Http\HttpServer`
 
 An HTTP server for a Raphp application (plan P7.2, `docs/protocol/http.md`), on Raphp's own HTTP/1.1 core since P10.4
-(`Server`; HTTP/2 comes back in P10.6, D95).
+and HTTP/2 since P10.6 (`Server`: `h2` by ALPN over TLS, prior knowledge in the clear).
 
 ```php
 $server = new HttpServer($logger);
@@ -672,7 +672,7 @@ public function call(string $pool, string $method, array $params = [], ?float $t
 
 ## MemorySessionStorage
 
-`final class Raphp\Http\MemorySessionStorage` implements `Amp\Http\Server\Session\SessionStorage`, `Countable`
+`final class Raphp\Http\MemorySessionStorage` implements `Raphp\Http\SessionStorage`, `Countable`
 
 Sessions kept in the master's memory (plan P9.2), the default for `Sessions`: the master is one process, so
 every request sees the same sessions. Bounded twice: a session not used for `$lifetime` seconds is dropped, and
@@ -681,7 +681,7 @@ past `$maxSessions` the least recently used one is dropped to make room. Memory 
 a restart.
 
 Values are stored serialized, so a session holds a copy: changing an object after setting it changes nothing
-stored. Implements Amp's `SessionStorage`, as any other storage for `Sessions` does.
+stored. Implements `SessionStorage`, as any other storage for `Sessions` does.
 
 ### MemorySessionStorage::__construct()
 
@@ -952,13 +952,40 @@ session again and reads it afresh.
 
 A session could not be saved as asked: above all, it would be larger than its limit (plan P9.2).
 
+## SessionStorage
+
+`interface Raphp\Http\SessionStorage`
+
+Where `Sessions` keeps sessions: `MemorySessionStorage` by default, or your own (a database, Redis). The
+same two methods as Amp's `SessionStorage`, so a storage written for it changes its import only.
+
+### SessionStorage::read()
+
+```php
+abstract public function read(string $id): array
+```
+
+The values of session `$id`; `[]` when there is none.
+
+- `@return` array<array-key, mixed>
+
+### SessionStorage::write()
+
+```php
+abstract public function write(string $id, array $data): void
+```
+
+Keeps the values of session `$id`; `[]` deletes it.
+
+- `@param` array<array-key, mixed> $data
+
 ## Sessions
 
 `final readonly class Raphp\Http\Sessions` implements `Raphp\Http\Server\Middleware`
 
 Sessions for an HTTP server (plan P9.2): a middleware that gives each request its browser's `Session`, by a
-random id in a cookie, and saves it when the handler is done. Built on amphp/http-server-session (its locking, ids
-and storage interface) with Raphp's limits:
+random id in a cookie, and saves it when the handler is done (Raphp's own since P10.8; amphp/http-server-session
+before). One request of a browser at a time changes its session (a lock per session id, in this process). Limits:
 
 - a session ends after `$idleTimeout` seconds unused and `$maxAge` seconds after it began, whatever the storage;
 - an id the browser sends that is unknown or ended is never taken up: a new session gets a new id;
@@ -987,7 +1014,7 @@ Constants:
 
 ```php
 public function __construct(
-    ?Amp\Http\Server\Session\SessionStorage $storage = NULL,
+    ?Raphp\Http\SessionStorage $storage = NULL,
     private int $idleTimeout = self::IDLE_TIMEOUT,
     private int $maxAge = self::MAX_AGE,
     private int $maxBytes = self::MAX_BYTES,
@@ -1074,13 +1101,147 @@ upload folder; across filesystems PHP copies it, which stops the event loop for 
 
 - `@throws` RuntimeException when it cannot be moved
 
+## Uri
+
+`final class Raphp\Http\Uri` implements `Psr\Http\Message\UriInterface`
+
+A URI (RFC 3986), as PSR-7 has it (plan P10.8, in place of league/uri): `self::parse()` checks it, the
+`with...()` methods return changed copies, `self::resolve()` resolves a reference against it (section 5.2),
+and `self::getOrigin()` gives the origin a browser sends. The scheme and host are kept in lower case.
+
+Non-ASCII characters are taken as they are in the host (an internationalised name is not converted to punycode)
+and must be percent-encoded elsewhere; spaces and control characters are refused everywhere.
+
+### Uri::parse()
+
+```php
+public static function parse(string $uri): Raphp\Http\Uri
+```
+
+- `@throws` InvalidArgumentException when `$uri` is not a URI or a relative reference
+
+### Uri::resolve()
+
+```php
+public function resolve(Psr\Http\Message\UriInterface|string $reference): Raphp\Http\Uri
+```
+
+`$reference` resolved against this URI (RFC 3986 section 5.2.2), dot segments removed.
+
+### Uri::getOrigin()
+
+```php
+public function getOrigin(): ?string
+```
+
+The origin a browser sends in `Origin` (`https://example.org`, `http://localhost:8080`): scheme, host and a
+port that is not the scheme's default. Null for a scheme without one (`file:`, `data:`, `mailto:`).
+
+### Uri::getScheme()
+
+```php
+public function getScheme(): string
+```
+
+### Uri::getAuthority()
+
+```php
+public function getAuthority(): string
+```
+
+### Uri::getUserInfo()
+
+```php
+public function getUserInfo(): string
+```
+
+### Uri::getHost()
+
+```php
+public function getHost(): string
+```
+
+### Uri::getPort()
+
+```php
+public function getPort(): ?int
+```
+
+The port, or null when there is none or it is the scheme's default (as PSR-7 has it).
+
+### Uri::getPath()
+
+```php
+public function getPath(): string
+```
+
+### Uri::getQuery()
+
+```php
+public function getQuery(): string
+```
+
+### Uri::getFragment()
+
+```php
+public function getFragment(): string
+```
+
+### Uri::withScheme()
+
+```php
+public function withScheme(string $scheme): Raphp\Http\Uri
+```
+
+### Uri::withUserInfo()
+
+```php
+public function withUserInfo(string $user, ?string $password = NULL): Raphp\Http\Uri
+```
+
+### Uri::withHost()
+
+```php
+public function withHost(string $host): Raphp\Http\Uri
+```
+
+### Uri::withPort()
+
+```php
+public function withPort(?int $port): Raphp\Http\Uri
+```
+
+### Uri::withPath()
+
+```php
+public function withPath(string $path): Raphp\Http\Uri
+```
+
+### Uri::withQuery()
+
+```php
+public function withQuery(string $query): Raphp\Http\Uri
+```
+
+### Uri::withFragment()
+
+```php
+public function withFragment(string $fragment): Raphp\Http\Uri
+```
+
+### Uri::__toString()
+
+```php
+public function __toString(): string
+```
+
 ## Url
 
 `final class Raphp\Http\Url`
 
-URL helpers (plan P8.1) over league/uri (RFC 3986), for what is easy to get wrong by hand: resolving a link
-against the page it is on, adding query parameters with the right escaping, and the origin to compare with an
-`Origin` header. For anything more, use `League\Uri\Uri` itself; the HTTP client takes its URLs.
+URL helpers (plan P8.1) over `Uri` (RFC 3986; league/uri until P10.8), for what is easy to get wrong by hand:
+resolving a link against the page it is on, adding query parameters with the right escaping, and the origin to
+compare with an `Origin` header. For anything more, use `Uri` itself.
 
 ### Url::resolve()
 

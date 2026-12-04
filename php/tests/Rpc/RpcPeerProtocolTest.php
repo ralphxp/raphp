@@ -341,7 +341,7 @@ final class RpcPeerProtocolTest extends AsyncTestCase
 
         self::assertTrue($connection->peer->isClosed());
         self::assertTrue($connection->logs->hasWarningThatPasses(
-            static fn(\Monolog\LogRecord $record): bool => is_string($record->context['problem'] ?? null) && str_contains($record->context['problem'], 'request 999, which was never sent or was answered already'),
+            static fn(\Raphp\Core\Logging\LogRecord $record): bool => is_string($record->context['problem'] ?? null) && str_contains($record->context['problem'], 'request 999, which was never sent or was answered already'),
         ));
     }
 
