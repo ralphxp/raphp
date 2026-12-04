@@ -156,6 +156,22 @@ public function toStreamOptions(): array
 
 - `@return` array<string, mixed> the `ssl` stream context options
 
+## InheritedListener
+
+`final class Raphp\Socket\InheritedListener`
+
+A listening socket this process inherited from the one that started it, on a descriptor (plan P10.5): every process
+given the same listener accepts connections from it (the way to share a port where `SO_REUSEPORT` does not spread
+the load, as on macOS).
+
+### InheritedListener::open()
+
+```php
+public static function open(int $descriptor, ?Raphp\Socket\ServerTlsContext $tls = NULL): Raphp\Socket\ServerSocket
+```
+
+- `@throws` SocketException when the descriptor is not an inherited listening socket
+
 ## InternetAddress
 
 `final readonly class Raphp\Socket\InternetAddress` implements `Raphp\Socket\SocketAddress`
@@ -246,6 +262,14 @@ public function __construct(
 ```php
 public function accept(?Raphp\Async\Cancellation $cancellation = NULL): ?Raphp\Socket\Socket
 ```
+
+### ResourceServerSocket::getResource()
+
+```php
+public function getResource()
+```
+
+- `@return` resource|null the listening socket, to hand to other processes (P10.5); null once closed
 
 ### ResourceServerSocket::getAddress()
 

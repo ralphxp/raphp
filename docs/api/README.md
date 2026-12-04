@@ -15,8 +15,9 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Dns`](Dns.md) | `ConfigLoader`, `DnsConfig`, `DnsException`, `DnsTimeoutException`, `HostsFile`, `Record`, `RecordType`, `ResolvConfLoader`, `Resolver`, `StaticConfigLoader`, `SystemConfigLoader`, `WindowsConfigLoader` |
 | [`Raphp\Error`](Error.md) | `ApplicationException`, `ErrorCode`, `InternalErrorException`, `InvalidParamsException`, `MethodNotFoundException`, `PayloadTooLargeException`, `ProtocolException`, `RaphpException`, `RequestCancelledException`, `RequestTimeoutException`, `RpcException`, `Text`, `WorkerCrashedException`, `WorkerUnavailableException` |
 | [`Raphp\Filesystem`](Filesystem.md) | `CooperativeFilesystem`, `CooperativeReadStream`, `FileNotFoundException`, `FileStat`, `FileType`, `Filesystem`, `FilesystemException`, `Path` |
-| [`Raphp\Http`](Http.md) | `ClientLimits`, `Cookies`, `CsrfProtection`, `Form`, `FormReader`, `HttpClient`, `HttpClientException`, `HttpServer`, `MemorySessionStorage`, `RequestTracing`, `Router`, `ServerLimits`, `Session`, `SessionException`, `Sessions`, `UploadedFile`, `Url`, `UrlGenerator`, `UrlSigner` |
+| [`Raphp\Http`](Http.md) | `ClientLimits`, `Cookies`, `CsrfProtection`, `Form`, `FormReader`, `HttpClient`, `HttpClientException`, `HttpProcess`, `HttpProcesses`, `HttpServer`, `MasterCalls`, `MemorySessionStorage`, `RequestTracing`, `Router`, `ServerLimits`, `Session`, `SessionException`, `Sessions`, `UploadedFile`, `Url`, `UrlGenerator`, `UrlSigner` |
 | [`Raphp\Http\Server`](Http-Server.md) | `Client`, `ClientException`, `ClosureRequestHandler`, `HttpErrorException`, `Message`, `Middleware`, `MissingAttributeError`, `Request`, `RequestBody`, `RequestHandler`, `Response`, `Server`, `Status` |
+| [`Raphp\Http\Server\Http2`](Http-Server-Http2.md) | `HpackException` |
 | [`Raphp\Ipc`](Ipc.md) | `Protocol` |
 | [`Raphp\Ipc\Codec`](Ipc-Codec.md) | `Codec`, `Decoder`, `JsonLineCodec` |
 | [`Raphp\Ipc\Message`](Ipc-Message.md) | `Bye`, `Cancel`, `Envelope`, `EnvelopeReader`, `Event`, `Hello`, `Kind`, `Ping`, `Pong`, `Request`, `Response` |
@@ -28,7 +29,7 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Rpc\Middleware`](Rpc-Middleware.md) | `ErrorMappingMiddleware`, `RetryMiddleware`, `TimingMiddleware`, `TraceIdMiddleware` |
 | [`Raphp\Runtime`](Runtime.md) | `Accelerator`, `Accelerators` |
 | [`Raphp\Runtime\Libc`](Runtime-Libc.md) | `DescriptorGuard`, `LibcException`, `MemoryFile`, `ParentDeathSignal` |
-| [`Raphp\Socket`](Socket.md) | `Certificate`, `ClientTlsContext`, `InternetAddress`, `PendingAcceptError`, `ResourceServerSocket`, `ResourceSocket`, `ResourceUdpSocket`, `ServerSocket`, `ServerTlsContext`, `Socket`, `SocketAddress`, `SocketException`, `TlsException`, `TlsInfo`, `TlsVersion`, `UdpSocket`, `UnixAddress` |
+| [`Raphp\Socket`](Socket.md) | `Certificate`, `ClientTlsContext`, `InheritedListener`, `InternetAddress`, `PendingAcceptError`, `ResourceServerSocket`, `ResourceSocket`, `ResourceUdpSocket`, `ServerSocket`, `ServerTlsContext`, `Socket`, `SocketAddress`, `SocketException`, `TlsException`, `TlsInfo`, `TlsVersion`, `UdpSocket`, `UnixAddress` |
 | [`Raphp\Stream`](Stream.md) | `BufferException`, `ClosedException`, `CompressingStream`, `CompressionException`, `CompressionFormat`, `DecompressingStream`, `LineBuffer`, `LineReader`, `LineTooLongException`, `PendingReadError`, `ProgressStream`, `ReadableBuffer`, `ReadableIterableStream`, `ReadableResourceStream`, `ReadableStream`, `ReadsInChunks`, `StreamException`, `WritableBuffer`, `WritableResourceStream`, `WritableStream` |
 | [`Raphp\Supervisor`](Supervisor.md) | `RecyclePolicy`, `RestartPolicy`, `Routing`, `Supervisor`, `WorkerDefinition`, `WorkerEvent`, `WorkerEventType`, `WorkerState` |
 | [`Raphp\Tracing`](Tracing.md) | `Span`, `Trace`, `TraceContext`, `TraceProcessor`, `Tracer` |

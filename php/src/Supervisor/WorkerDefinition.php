@@ -26,6 +26,8 @@ final readonly class WorkerDefinition
      * @param RpcHandler $handler answers the calls a worker makes to the master
      * @param array<string, string> $environment added to the environment of each process
      * @param list<string> $extraArguments appended to each process's command line
+     * @param array<int, resource> $inherit more descriptors each process gets, by number (4 and up), such as a shared
+     *                                      listening socket (P10.5)
      * @param float $handshakeTimeout seconds a new process has to say hello
      * @param float $readyTimeout seconds a call waits for a ready member before it fails with `E_WORKER_UNAVAILABLE`
      * @param float $shutdownGrace seconds a worker has to end after `bye` (when no other time is given to stop) before SIGTERM
@@ -45,6 +47,7 @@ final readonly class WorkerDefinition
         public array $environment = [],
         public ?string $cwd = null,
         public array $extraArguments = [],
+        public array $inherit = [],
         public bool $armDeathSignal = true,
         public float $handshakeTimeout = 10.0,
         public float $readyTimeout = 5.0,

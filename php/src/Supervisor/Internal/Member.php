@@ -206,7 +206,7 @@ final class Member
         $definition = $this->definition;
 
         try {
-            $handle = $this->spawner->spawn(new WorkerSpec($this->name, $definition->command, $definition->environment, $definition->cwd, $definition->armDeathSignal, null, $definition->extraArguments));
+            $handle = $this->spawner->spawn(new WorkerSpec($this->name, $definition->command, $definition->environment, $definition->cwd, $definition->armDeathSignal, null, $definition->extraArguments, $definition->inherit));
         } catch (SpawnException $exception) {
             $this->logger->error('a worker could not be started', ['worker' => $this->name, 'problem' => $exception->getMessage()]);
             $this->emitEvent(WorkerEventType::Crashed, null, $exception->getMessage());

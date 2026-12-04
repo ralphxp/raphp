@@ -86,6 +86,12 @@ final class ResourceServerSocket implements ServerSocket
         return null;
     }
 
+    /** @return resource|null the listening socket, to hand to other processes (P10.5); null once closed */
+    public function getResource()
+    {
+        return $this->resource;
+    }
+
     public function getAddress(): SocketAddress
     {
         return $this->address;

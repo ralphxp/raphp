@@ -396,6 +396,129 @@ A request sent by `HttpClient` got no response: the connection failed or broke, 
 could not be read, or there were too many redirects. The message names the method and the URL; Amp's error is the
 previous exception. A response with an error status (4xx, 5xx) is a response, not this exception.
 
+## HttpProcess
+
+`final class Raphp\Http\HttpProcess`
+
+The side of an HTTP process started by `HttpProcesses` (plan P10.5): it listens where the master says, serves
+until the master ends it, then stops accepting and finishes its requests.
+
+```php
+if (HttpProcess::isOne()) {
+    $server = new HttpServer($logger);   // the same routes as ever
+    exit(HttpProcess::run($server, WorkerArguments::parse($argv), $logger, function (MasterCalls $master) {
+        // keep $master for the routes that call the compute pools
+    }));
+}
+```
+
+### HttpProcess::isOne()
+
+```php
+public static function isOne(): bool
+```
+
+Whether this process was started as an HTTP process.
+
+### HttpProcess::run()
+
+```php
+public static function run(
+    Raphp\Http\HttpServer $server,
+    Raphp\Worker\WorkerArguments $arguments,
+    Psr\Log\LoggerInterface $logger,
+    ?Closure $onMaster = NULL,
+    ?Raphp\Socket\ServerTlsContext $tls = NULL,
+): int
+```
+
+Serves until the master ends this process; returns the exit code.
+
+- `@param` ?Closure(MasterCalls): void $onMaster given the way to call the master's compute pools, once connected
+
+## HttpProcesses
+
+`final class Raphp\Http\HttpProcesses`
+
+Several HTTP server processes on one port (plan P10.5, D96), started by the master like workers: each is this
+program again, run as an `HttpProcess`, serving the same routes.
+
+- **Sharing the port:** with `SO_REUSEPORT` on Linux, where the system spreads the connections; elsewhere the master
+  listens once and every process accepts from that listener, inherited on descriptor 4 (macOS does not spread with
+  `SO_REUSEPORT`).
+- **A crashed process is replaced** by its generation's supervisor, with the restart policy given.
+- **`reload()`** starts a new generation, waits until all of it listens, then stops the old one: it stops accepting
+  and finishes the requests it has. No request is dropped.
+- **The compute workers stay the master's:** a process's call to a pool goes through the master
+  (`MasterCalls`); there is one set of them.
+- **What is per process:** in-memory sessions (use a storage that the processes share, or keep a client on one
+  process), WebSocket connections, counters.
+
+Constants:
+
+- `RELAY = 'raphp.http.relay'`: The method the master answers to relay a process's call to a compute pool.
+- `ENV = 'RAPHP_HTTP_LISTEN'`: Tells a process where to listen: `fd:4` (an inherited listener) or the address to share by `SO_REUSEPORT`.
+
+### HttpProcesses::__construct()
+
+```php
+public function __construct(
+    private readonly Raphp\Process\ProcessSpawner $spawner,
+    private readonly Psr\Log\LoggerInterface $logger,
+    private readonly array $command,
+    private readonly string $address,
+    private readonly int $processes,
+    private readonly ?Raphp\Supervisor\Supervisor $workers = NULL,
+    private readonly ?bool $reusePort = NULL,
+    private readonly Raphp\Supervisor\RestartPolicy $restart = new \Raphp\Supervisor\RestartPolicy(initialDelay: 0.2),
+    private readonly float $grace = 5.0,
+    private readonly Raphp\Network\Network $network = new \Raphp\Network\SocketNetwork(),
+)
+```
+
+- `@param` list<string> $command the program to run as an HTTP process (`SelfCommand` gives this one)
+- `@param` string $address `tcp://host:port` (a port of 0 takes a free one)
+- `@param` ?Supervisor $workers the compute pools the processes may call through the master
+- `@param` ?bool $reusePort true: share by `SO_REUSEPORT`; false: by an inherited listener; null: the first on Linux
+
+### HttpProcesses::start()
+
+```php
+public function start(): void
+```
+
+Starts the first generation; returns once every process listens.
+
+### HttpProcesses::reload()
+
+```php
+public function reload(): void
+```
+
+Replaces every process: the new ones first, then the old ones stop, finishing their requests.
+
+### HttpProcesses::stop()
+
+```php
+public function stop(): void
+```
+
+### HttpProcesses::address()
+
+```php
+public function address(): string
+```
+
+The address the processes serve (with the port chosen for `:0`).
+
+### HttpProcesses::pids()
+
+```php
+public function pids(): array
+```
+
+- `@return` list<int> the pids of the processes of the current generation
+
 ## HttpServer
 
 `final class Raphp\Http\HttpServer`
@@ -474,12 +597,21 @@ Adds a middleware around every route; the first added is the outermost. Before `
 ### HttpServer::expose()
 
 ```php
-public function expose(string $address, ?Raphp\Socket\ServerTlsContext $tls = NULL): void
+public function expose(string $address, ?Raphp\Socket\ServerTlsContext $tls = NULL, bool $reusePort = false): void
 ```
 
 Listens on an address: `127.0.0.1:8080`, `[::1]:8080`, `0.0.0.0:0` (a free port), or `unix:///path.sock`.
 With `$tls` (see `\Raphp\Network\Tls::server()`) it speaks HTTPS there, and WebSocket over TLS (`wss://`).
 Before `start()`.
+
+### HttpServer::adopt()
+
+```php
+public function adopt(Raphp\Socket\ServerSocket $listener, bool $tls = false): void
+```
+
+Serves on a listener made elsewhere: the one an HTTP process inherited from its master (P10.5). `$tls` says
+whether it was made with a TLS context.
 
 ### HttpServer::attach()
 
@@ -515,6 +647,28 @@ public function addresses(): array
 ```
 
 - `@return` list<string> the addresses listened on (`127.0.0.1:43211`)
+
+## MasterCalls
+
+`final readonly class Raphp\Http\MasterCalls`
+
+Calls to the master's compute pools from an HTTP process (plan P10.5, D96): each is relayed by the master, as if the
+master had made it (`Supervisor::call()` there: the same pools, routing and restarts).
+
+### MasterCalls::__construct()
+
+```php
+public function __construct(private Raphp\Rpc\RpcPeer $master)
+```
+
+### MasterCalls::call()
+
+```php
+public function call(string $pool, string $method, array $params = [], ?float $timeout = NULL): mixed
+```
+
+- `@param` array<string, mixed> $params
+- `@throws` \Raphp\Error\RpcException when the worker or the relay fails
 
 ## MemorySessionStorage
 

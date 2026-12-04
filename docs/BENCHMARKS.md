@@ -280,6 +280,18 @@ Against the P10.1 baseline (Raphp on Amp's server: hello 4,196 req/s at 215 µs)
 
 The soaks (`tools/bench/http-soak.php`, 45,000 requests each after 5,000 of warm-up) pass on the new core: bare 669 requests/s, no failure, resident growth 40 KiB; `--web` (tracing, sessions, CSRF) 583 requests/s, no failure, resident growth 344 KiB; both within the tolerance.
 
+## Several HTTP processes on one port (plan P10.5, 2026-12-04)
+
+`php tools/bench/http-scale.php`: the same small app (`tools/bench/http-scale-app.php`, a 17-byte JSON answer) on 1, 2 and 4 HTTP processes, oha with 50 keep-alive connections for 10 s after a 3 s warm-up, the CPU of all the processes together from /proc. Four cores, shared with oha; the desktop busy (load about 2 to 3), so the runs move.
+
+| processes | `SO_REUSEPORT` req/s | CPU µs/req | p99 ms | inherited listener req/s | CPU µs/req | p99 ms |
+|---|---|---|---|---|---|---|
+| 1 | 8,589 | 108 | 11.3 | 6,551 | 135 | 37.0 |
+| 2 | 12,410 | 139 | 13.5 | 15,009 | 121 | 11.1 |
+| 4 | 18,271 | 143 | 11.8 | 18,298 | 138 | 10.8 |
+
+Throughput grows with the processes, 2.1 times at four, both ways; the limit at four is the cores the load tool shares. An earlier run gave 7,575, 8,482 and 14,301: the machine was busier. The relay (D96), one call at a time to a compute worker that echoes: 194 to 362 µs from the master, 519 to 755 µs from an HTTP process through the master (150 to 440 µs more, over three runs).
+
 ## Findings
 
 - **F48 (measured, P2.13): the queues are bounded by message count, not bytes.** Several large calls in flight make the master's memory grow linearly with their number, with no limit but PHP's `memory_limit`. The cap on a single message (8 MiB) is the only byte limit. I have **not** changed anything. A byte budget for the outbound queue (and for the bytes of calls in flight) is the obvious fix; it is a design change to decide, not a tuning. It is recorded as risk R26. **Addressed at P8.3 (D84, proposed):** see the table after section L.

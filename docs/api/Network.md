@@ -64,12 +64,21 @@ host of a `tcp://` address unless the context names one (a `unix://` address nee
 ### Network::listen()
 
 ```php
-abstract public function listen(string $uri, int $backlog = 128, ?Raphp\Socket\ServerTlsContext $tls = NULL): Raphp\Socket\ServerSocket
+abstract public function listen(
+    string $uri,
+    int $backlog = 128,
+    ?Raphp\Socket\ServerTlsContext $tls = NULL,
+    bool $reusePort = false,
+): Raphp\Socket\ServerSocket
 ```
 
 Listens for stream connections. `tcp://127.0.0.1:0` takes a free port; the listener's address says which.
 With `$tls`, each accepted socket is ready for TLS but not yet in it: call its `setupTls()` (with a timeout of
 your choice) before reading.
+
+With `$reusePort` (TCP only), several listeners (in several processes) may share the address, and the system
+spreads the connections between them (`SO_REUSEPORT`: Linux spreads; macOS takes the option but does not spread,
+so share one inherited listener there, P10.5).
 
 - `@throws` NetworkException when the address is not valid or cannot be listened on (in use, no permission)
 
@@ -168,7 +177,12 @@ public function connect(
 ### SocketNetwork::listen()
 
 ```php
-public function listen(string $uri, int $backlog = 128, ?Raphp\Socket\ServerTlsContext $tls = NULL): Raphp\Socket\ServerSocket
+public function listen(
+    string $uri,
+    int $backlog = 128,
+    ?Raphp\Socket\ServerTlsContext $tls = NULL,
+    bool $reusePort = false,
+): Raphp\Socket\ServerSocket
 ```
 
 ### SocketNetwork::resolve()

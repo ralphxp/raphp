@@ -19,13 +19,14 @@ use Raphp\Http\Server\Server;
 use function Raphp\Http\Server\stackMiddleware;
 
 use Raphp\Network\NetworkException;
+use Raphp\Socket\ServerSocket;
 use Raphp\Socket\ServerTlsContext;
 use Raphp\WebSocket\WebSocketEndpoint;
 use Throwable;
 
 /**
  * An HTTP server for a Raphp application (plan P7.2, `docs/protocol/http.md`), on Raphp's own HTTP/1.1 core since P10.4
- * ({@see Server}; HTTP/2 comes back in P10.6, D95).
+ * and HTTP/2 since P10.6 ({@see Server}: `h2` by ALPN over TLS, prior knowledge in the clear).
  *
  * ```php
  * $server = new HttpServer($logger);
@@ -46,8 +47,11 @@ final class HttpServer
     /** @var list<Middleware> */
     private array $middleware = [];
 
-    /** @var list<array{string, ?ServerTlsContext}> */
+    /** @var list<array{string, ?ServerTlsContext, bool}> address, TLS, reusePort */
     private array $exposed = [];
+
+    /** @var list<array{ServerSocket, bool}> */
+    private array $adopted = [];
 
     /** @var list<WebSocketEndpoint> */
     private array $websockets = [];
@@ -115,10 +119,20 @@ final class HttpServer
      * With `$tls` (see {@see \Raphp\Network\Tls::server()}) it speaks HTTPS there, and WebSocket over TLS (`wss://`).
      * Before `start()`.
      */
-    public function expose(string $address, ?ServerTlsContext $tls = null): void
+    public function expose(string $address, ?ServerTlsContext $tls = null, bool $reusePort = false): void
     {
         $this->notStarted();
-        $this->exposed[] = [$address, $tls];
+        $this->exposed[] = [$address, $tls, $reusePort];
+    }
+
+    /**
+     * Serves on a listener made elsewhere: the one an HTTP process inherited from its master (P10.5). `$tls` says
+     * whether it was made with a TLS context.
+     */
+    public function adopt(ServerSocket $listener, bool $tls = false): void
+    {
+        $this->notStarted();
+        $this->adopted[] = [$listener, $tls];
     }
 
     /** Stops the server when the kernel shuts down (a hook; the kernel's budget bounds the wait for requests in flight). */
@@ -136,16 +150,19 @@ final class HttpServer
     public function start(): void
     {
         $this->notStarted();
-        if ($this->exposed === []) {
+        if ($this->exposed === [] && $this->adopted === []) {
             throw new LogicException('expose an address before starting the server');
         }
         foreach ($this->websockets as $endpoint) {
             $endpoint->bind($this);
         }
         $server = new Server($this->logger, $this->limits);
-        foreach ($this->exposed as [$address, $tls]) {
+        foreach ($this->exposed as [$address, $tls, $reusePort]) {
             // an address without a scheme is TCP, as Amp's server took it
-            $server->expose(str_contains($address, '://') ? $address : "tcp://{$address}", $tls);
+            $server->expose(str_contains($address, '://') ? $address : "tcp://{$address}", $tls, $reusePort);
+        }
+        foreach ($this->adopted as [$listener, $tls]) {
+            $server->adopt($listener, $tls);
         }
         try {
             $server->start(stackMiddleware($this->router, ...[...$this->middleware, new ErrorBoundary($this->logger)]));

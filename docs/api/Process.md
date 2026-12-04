@@ -463,12 +463,14 @@ public function __construct(
     public bool $armDeathSignal = true,
     public ?int $parentPid = NULL,
     public array $extraArguments = [],
+    public array $inherit = [],
 )
 ```
 
 - `@param` list<string> $command the executable first, then its fixed arguments; never a single string for a shell
 - `@param` array<string, string> $environment added to this process's environment for the worker
 - `@param` list<string> $extraArguments appended after the standard ones (the worker's own flags)
+- `@param` array<int, resource> $inherit more descriptors the worker gets, by number (4 and up: 0 to 3 are taken), such as a listening socket shared by HTTP processes (P10.5)
 - `@param` bool $armDeathSignal false adds `--no-pdeathsig`, so the worker does not ask the kernel to signal it when the master dies: for tests that must show the other safeguard
 - `@param` int|null $parentPid the pid told to the worker as its parent; this process unless a test says otherwise
 - `@throws` InvalidArgumentException when the name is not usable or the command is empty

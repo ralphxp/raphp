@@ -39,9 +39,13 @@ interface Network
      * With `$tls`, each accepted socket is ready for TLS but not yet in it: call its `setupTls()` (with a timeout of
      * your choice) before reading.
      *
+     * With `$reusePort` (TCP only), several listeners (in several processes) may share the address, and the system
+     * spreads the connections between them (`SO_REUSEPORT`: Linux spreads; macOS takes the option but does not spread,
+     * so share one inherited listener there, P10.5).
+     *
      * @throws NetworkException when the address is not valid or cannot be listened on (in use, no permission)
      */
-    public function listen(string $uri, int $backlog = 128, ?ServerTlsContext $tls = null): ServerSocket;
+    public function listen(string $uri, int $backlog = 128, ?ServerTlsContext $tls = null, bool $reusePort = false): ServerSocket;
 
     /**
      * Resolves a host name to its addresses, IPv4 and IPv6, without blocking the loop ({@see Dns}): the hosts file

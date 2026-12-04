@@ -31,8 +31,11 @@ use Revolt\EventLoop\Suspension;
  */
 final class Server
 {
-    /** @var list<array{string, ?ServerTlsContext}> */
+    /** @var list<array{string, ?ServerTlsContext, bool}> address, TLS, reusePort */
     private array $exposed = [];
+
+    /** @var list<array{ServerSocket, bool}> listeners given ready-made, and whether they speak TLS */
+    private array $adopted = [];
 
     /** @var list<ServerSocket> */
     private array $listeners = [];
@@ -65,13 +68,32 @@ final class Server
         $this->waiting = new \SplQueue();
     }
 
-    /** Adds an address to listen on (`tcp://host:port`, `unix:///path`), with TLS if a context is given. */
-    public function expose(string $address, ?ServerTlsContext $tls = null): void
+    /**
+     * Adds an address to listen on (`tcp://host:port`, `unix:///path`), with TLS if a context is given. With
+     * `$reusePort`, other processes may listen on the same address and the system spreads connections (P10.5).
+     */
+    public function expose(string $address, ?ServerTlsContext $tls = null, bool $reusePort = false): void
     {
         if ($this->started) {
             throw new LogicException('the server has started already');
         }
-        $this->exposed[] = [$address, $tls];
+        // HTTP/2 is offered by ALPN, before HTTP/1.1, unless the protocols were chosen (P10.6)
+        if ($tls !== null && $tls->getApplicationLayerProtocols() === []) {
+            $tls = $tls->withApplicationLayerProtocols(['h2', 'http/1.1']);
+        }
+        $this->exposed[] = [$address, $tls, $reusePort];
+    }
+
+    /**
+     * Adds a listener made elsewhere (one inherited from the master, {@see \Raphp\Socket\InheritedListener}); `$tls`
+     * says whether it was made with a TLS context, so its connections get their handshake.
+     */
+    public function adopt(ServerSocket $listener, bool $tls = false): void
+    {
+        if ($this->started) {
+            throw new LogicException('the server has started already');
+        }
+        $this->adopted[] = [$listener, $tls];
     }
 
     /**
@@ -86,14 +108,14 @@ final class Server
         if ($this->started) {
             throw new LogicException('the server has started already');
         }
-        if ($this->exposed === []) {
+        if ($this->exposed === [] && $this->adopted === []) {
             throw new LogicException('expose an address before starting the server');
         }
         $errorPage ??= self::errorPage(...);
         $listeners = [];
         try {
-            foreach ($this->exposed as [$address, $tls]) {
-                $listeners[] = [$this->network->listen($address, 1024, $tls), $tls !== null];
+            foreach ($this->exposed as [$address, $tls, $reusePort]) {
+                $listeners[] = [$this->network->listen($address, 1024, $tls, $reusePort), $tls !== null];
             }
         } catch (\Throwable $error) {
             foreach ($listeners as [$listener]) {
@@ -103,7 +125,7 @@ final class Server
             throw $error;
         }
         $this->started = true;
-        foreach ($listeners as [$listener, $tls]) {
+        foreach ([...$listeners, ...$this->adopted] as [$listener, $tls]) {
             $this->listeners[] = $listener;
             async(fn() => $this->accept($listener, $tls, $handler, $errorPage));
         }

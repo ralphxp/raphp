@@ -1,6 +1,6 @@
 # HTTP: the server (plan P7.2) and the client (plan P7.3)
 
-`Raphp\Http\HttpServer` on Raphp's own HTTP/1.1 core (plan P10.4; HTTP/2 returns in P10.6).
+`Raphp\Http\HttpServer` on Raphp's own HTTP/1.1 core (plan P10.4) and HTTP/2 (plan P10.6: `h2` by ALPN over TLS, prior knowledge in the clear).
 
 ```php
 $server = new HttpServer($logger, new ServerLimits(bodyBytes: 4 * 1024 * 1024));

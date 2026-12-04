@@ -93,9 +93,14 @@ public function __construct(
 ### WorkerRuntime::run()
 
 ```php
-public function run(Raphp\Worker\WorkerArguments $arguments, Raphp\Rpc\RpcHandler $handler): int
+public function run(
+    Raphp\Worker\WorkerArguments $arguments,
+    Raphp\Rpc\RpcHandler $handler,
+    ?Closure $onConnected = NULL,
+): int
 ```
 
 Runs the worker until its master ends the connection, and returns the exit code.
 
 - `@param` RpcHandler $handler answers the calls of the master, usually a `\Raphp\Rpc\HandlerRegistry`
+- `@param` ?\Closure(RpcPeer): void $onConnected called once the handshake is done, with the connection to the master (for calls to it: an HTTP process relays through it, P10.5)

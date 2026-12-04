@@ -19,6 +19,7 @@ use Raphp\Http\Server\Http1\ParseError;
 use Raphp\Http\Server\Http1\Parser;
 use Raphp\Http\Server\Http1\RequestHead;
 use Raphp\Http\Server\Http1\Writer;
+use Raphp\Http\Server\Http2\Http2Connection;
 use Raphp\Http\Server\HttpErrorException;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\RequestBody;
@@ -65,6 +66,12 @@ final class Http1Connection
 
     private ?string $timer = null;
 
+    /** Whether no request has come yet: only the first bytes may be the HTTP/2 preface. */
+    private bool $first = true;
+
+    /** The HTTP/2 connection this one became (P10.6). */
+    private ?Http2Connection $http2 = null;
+
     /** hrtime (ns) at which the timer fires. */
     private int $timerDue = 0;
 
@@ -98,9 +105,19 @@ final class Http1Connection
                 $this->socket->setupTls(new TimeoutCancellation($this->streamTimeout));
             }
             $this->client = new Client($this->id, $this->socket->getRemoteAddress(), $this->socket->getLocalAddress(), $this->socket->getTlsInfo());
+            if ($this->socket->getTlsInfo()?->getApplicationLayerProtocol() === 'h2') {
+                $this->http2('');
+
+                return;
+            }
             while (!$this->stopping) {
                 $head = $this->nextHead();
                 if ($head === null) {
+                    return;
+                }
+                if (is_string($head)) {
+                    $this->http2($head); // prior knowledge: a client in the clear that starts with the HTTP/2 preface
+
                     return;
                 }
                 if ($head instanceof ParseError) {
@@ -168,6 +185,11 @@ final class Http1Connection
     /** Closes the connection when it waits for a request; one in progress is answered first. */
     public function stop(): void
     {
+        if ($this->http2 !== null) {
+            $this->http2->stop();
+
+            return;
+        }
         $this->stopping = true;
         if (!$this->busy && !$this->handedOver) {
             $this->socket->close();
@@ -176,11 +198,23 @@ final class Http1Connection
 
     public function isBusy(): bool
     {
-        return $this->busy;
+        return $this->http2?->isBusy() ?? $this->busy;
     }
 
-    /** The next request's head, or a refusal; null when the client closed or stayed idle too long. */
-    private function nextHead(): RequestHead|ParseError|null
+    /** Serves the rest of the connection as HTTP/2; `$read` holds the bytes already read. */
+    private function http2(string $read): void
+    {
+        assert($this->client !== null);
+        $this->deadline = null;
+        $this->http2 = new Http2Connection($this->socket, $this->client, $this->tls, $this->handler, $this->errorPage, $this->logger, $this->headerBytes, $this->bodyBytes, $this->streamTimeout, $this->connectionTimeout, $this->acquire, $this->release);
+        $this->http2->run($read);
+    }
+
+    /**
+     * The next request's head, or a refusal; null when the client closed or stayed idle too long; the bytes read when
+     * a connection in the clear starts with the HTTP/2 preface.
+     */
+    private function nextHead(): RequestHead|ParseError|string|null
     {
         $started = false;
         if ($this->events === []) {
@@ -195,6 +229,9 @@ final class Http1Connection
             if ($bytes === null) {
                 return null;
             }
+            if ($this->first && !$this->tls && str_starts_with(Http2Connection::PREFACE, substr($bytes, 0, min(strlen($bytes), 24))) && str_starts_with($bytes, 'PRI ')) {
+                return $bytes;
+            }
             if (!$started) {
                 $started = true;
                 $this->until($this->streamTimeout); // then the whole head within the stream timeout
@@ -202,6 +239,7 @@ final class Http1Connection
             $this->events = $this->parser->feed($bytes);
         }
         $this->deadline = null;
+        $this->first = false;
         $event = array_shift($this->events);
         if ($event instanceof RequestHead || $event instanceof ParseError) {
             return $event;

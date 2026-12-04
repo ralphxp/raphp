@@ -140,6 +140,7 @@ parameters:
         - php/src/Http/Server/RequestBody.php   # the same
         - php/src/Http/Server/Internal/BodyQueue.php   # the same
         - php/src/Http/Server/Internal/UpgradedSocket.php   # the same
+        - php/src/Http/Server/Http2/Internal/Body.php   # the same
         - php/src/Dns/Internal/AmpResolver.php   # implements Amp\Dns\DnsResolver
         - php/src/Http/Internal/BoundedConnectionFactory.php   # implements Amp\Http\Client\Connection\ConnectionFactory
         - php/src/Http/Internal/DropBodyOnRedirect.php   # implements Amp\Http\Client\ApplicationInterceptor

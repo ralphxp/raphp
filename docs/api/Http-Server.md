@@ -585,10 +585,20 @@ public function __construct(
 ### Server::expose()
 
 ```php
-public function expose(string $address, ?Raphp\Socket\ServerTlsContext $tls = NULL): void
+public function expose(string $address, ?Raphp\Socket\ServerTlsContext $tls = NULL, bool $reusePort = false): void
 ```
 
-Adds an address to listen on (`tcp://host:port`, `unix:///path`), with TLS if a context is given.
+Adds an address to listen on (`tcp://host:port`, `unix:///path`), with TLS if a context is given. With
+`$reusePort`, other processes may listen on the same address and the system spreads connections (P10.5).
+
+### Server::adopt()
+
+```php
+public function adopt(Raphp\Socket\ServerSocket $listener, bool $tls = false): void
+```
+
+Adds a listener made elsewhere (one inherited from the master, `\Raphp\Socket\InheritedListener`); `$tls`
+says whether it was made with a TLS context, so its connections get their handshake.
 
 ### Server::start()
 

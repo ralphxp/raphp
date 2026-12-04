@@ -66,8 +66,10 @@ final readonly class WorkerRuntime
      * Runs the worker until its master ends the connection, and returns the exit code.
      *
      * @param RpcHandler $handler answers the calls of the master, usually a {@see \Raphp\Rpc\HandlerRegistry}
+     * @param ?\Closure(RpcPeer): void $onConnected called once the handshake is done, with the connection to the
+     *                                   master (for calls to it: an HTTP process relays through it, P10.5)
      */
-    public function run(WorkerArguments $arguments, RpcHandler $handler): int
+    public function run(WorkerArguments $arguments, RpcHandler $handler, ?\Closure $onConnected = null): int
     {
         try {
             $guarded = (new OrphanGuard($arguments->armDeathSignal ? $this->deathSignal : null))->protect($arguments->parentPid);
@@ -105,6 +107,9 @@ final readonly class WorkerRuntime
             return self::EXIT_FAILURE;
         }
 
+        if ($onConnected !== null) {
+            $onConnected($peer);
+        }
         $peer->awaitClosed();
 
         return $this->exitCodeFor($peer->closedBecause(), $arguments->name);

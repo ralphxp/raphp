@@ -78,7 +78,7 @@ final class SocketNetwork implements Network
         }
     }
 
-    public function listen(string $uri, int $backlog = 128, ?ServerTlsContext $tls = null): ServerSocket
+    public function listen(string $uri, int $backlog = 128, ?ServerTlsContext $tls = null, bool $reusePort = false): ServerSocket
     {
         self::check($uri, ['tcp', 'unix']);
         if ($backlog < 1) {
@@ -87,6 +87,11 @@ final class SocketNetwork implements Network
         $options = ['socket' => ['backlog' => $backlog]];
         if (str_starts_with($uri, 'tcp://')) {
             $options['socket']['tcp_nodelay'] = true;
+            if ($reusePort) {
+                $options['socket']['so_reuseport'] = true;
+            }
+        } elseif ($reusePort) {
+            throw new NetworkException('a Unix socket cannot be shared by reusePort: pass the listener to the processes instead');
         }
         $error = '';
         $resource = @stream_socket_server($uri, $code, $error, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, stream_context_create($options));

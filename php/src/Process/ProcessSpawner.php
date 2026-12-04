@@ -75,7 +75,7 @@ final readonly class ProcessSpawner
         error_clear_last();
         $process = @proc_open(
             $arguments,
-            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w'], 3 => $channel->child],
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w'], 3 => $channel->child] + $spec->inherit,
             $pipes,
             $spec->cwd,
             [...getenv(), ...$spec->environment],
