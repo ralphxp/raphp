@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use Amp\Http\Client\ParseException;
-use Amp\Http\Client\Request as ClientRequest;
-use Amp\Http\Client\TimeoutException;
 use InvalidArgumentException;
 
 use function Raphp\Async\async;
@@ -20,6 +17,9 @@ use function Raphp\Async\delay;
 use Raphp\Async\TimeoutCancellation;
 use Raphp\Core\Logging\Logger;
 use Raphp\Core\Logging\NullHandler;
+use Raphp\Http\Client\ParseException;
+use Raphp\Http\Client\Request as ClientRequest;
+use Raphp\Http\Client\TimeoutException;
 use Raphp\Http\ClientLimits;
 use Raphp\Http\HttpClient;
 use Raphp\Http\HttpClientException;
@@ -200,9 +200,9 @@ final class HttpClientTest extends AsyncTestCase
         $url = 'http://' . $raw->getAddress()->toString() . '/';
         $client = new HttpClient();
 
-        // Closed at once: Amp's pool reconnects, bounded at 3 connections per request (F79); the request never reached
-        // the server, so it is sent once more: 6. Closed after the request arrived: not sent again, 1.
-        foreach (['close-at-once' => [false, 6], 'close-after-request' => [true, 1]] as $mode => [$readFirst, $expected]) {
+        // One connection per attempt, so no reconnecting without end (F79): a new connection that ends without an
+        // answer is not tried again, whether or not the request reached the server (Amp's pool made 6 here).
+        foreach (['close-at-once' => [false, 1], 'close-after-request' => [true, 1]] as $mode => [$readFirst, $expected]) {
             $this->readFirst = $readFirst;
             $accepted = 0;
             try {
@@ -211,6 +211,42 @@ final class HttpClientTest extends AsyncTestCase
             } catch (HttpClientException) {
             }
             self::assertSame($expected, $accepted, $mode);
+        }
+    }
+
+    public function testAKeptConnectionTheServerClosedMeanwhileIsReplacedForARepeatableRequest(): void
+    {
+        $this->raw = (new SocketNetwork())->listen('tcp://127.0.0.1:0');
+        $raw = $this->raw;
+        $requests = [];
+        async(static function () use ($raw, &$requests): void {
+            while ($socket = $raw->accept()) {
+                async(static function () use ($socket, &$requests): void {
+                    $head = '';
+                    while (!str_contains($head, "\r\n\r\n") && ($chunk = $socket->read()) !== null) {
+                        $head .= $chunk;
+                    }
+                    $requests[] = strtok($head, "\r");
+                    $socket->write("HTTP/1.1 200 OK\r\ncontent-length: 2\r\n\r\nok");
+                    delay(0.05);
+                    $socket->close(); // kept alive by the client, closed by the server while idle
+                });
+            }
+        });
+        $url = 'http://' . $raw->getAddress()->toString() . '/';
+        $client = new HttpClient();
+
+        self::assertSame('ok', $client->request(new ClientRequest($url))->getBody()->buffer());
+        delay(0.1);
+        self::assertSame('ok', $client->request(new ClientRequest($url))->getBody()->buffer(), 'a GET is sent again on a new connection');
+        self::assertSame(['GET / HTTP/1.1', 'GET / HTTP/1.1'], $requests);
+
+        delay(0.1);
+        try {
+            $client->request(new ClientRequest($url, 'POST', 'x'));
+            self::fail('a POST on a closed connection answered');
+        } catch (HttpClientException $error) {
+            self::assertStringContainsString('closed the connection', $error->getMessage(), 'a POST is not sent twice');
         }
     }
 

@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use Amp\Http\Client\HttpClient;
-use Amp\Http\Client\HttpClientBuilder;
-use Amp\Http\Client\Request as ClientRequest;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use LogicException;
 use Raphp\Core\Logging\Logger;
 use Raphp\Core\Logging\NullHandler;
 use Raphp\Crypto\Crypto;
+use Raphp\Http\Client\Request as ClientRequest;
+use Raphp\Http\HttpClient;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Router;
 use Raphp\Http\Server\ClosureRequestHandler;
@@ -47,7 +46,7 @@ final class UrlGeneratorTest extends AsyncTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->client = HttpClientBuilder::buildDefault();
+        $this->client = (new HttpClient());
         $this->clock = new MovableClock(new DateTimeImmutable('2026-12-02 12:00:00'));
         $this->key = Crypto::newKey();
         $this->signer = new UrlSigner([$this->key], $this->clock);

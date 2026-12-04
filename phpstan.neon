@@ -139,6 +139,7 @@ parameters:
         - php/src/Socket/ResourceSocket.php   # the same
         - php/src/Http/Server/RequestBody.php   # the same
         - php/src/Http/Server/Internal/BodyQueue.php   # the same
+        - php/src/Http/Client/ResponseBody.php   # the same
         - php/src/Http/Server/Internal/UpgradedSocket.php   # the same
         - php/src/Http/Server/Http2/Internal/Body.php   # the same
         - php/src/Dns/Internal/AmpResolver.php   # implements Amp\Dns\DnsResolver
@@ -183,6 +184,9 @@ parameters:
       message: 'use Raphp\Http\Server instead (plan P10.4): the same names and methods; sessions: Raphp\Http\Sessions and SessionStorage (P10.8)'
       allowIn:
         - tools/bench/http-target.php   # the amp mode of the benchmark measures Amp's server
+    -
+      namespace: 'Amp\Http\Client\*'
+      message: 'use Raphp\Http\HttpClient and Raphp\Http\Client\Request (plan P10.9)'
     -
       namespace: 'Amp\Websocket\*'
       message: 'use Raphp\WebSocket instead (plan P10.4 for the server, P10.7 for the client)'

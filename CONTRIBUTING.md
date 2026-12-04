@@ -2,6 +2,9 @@
 
 The project is in early development and the design is still moving. Read `docs/FRAMEWORK.md` (design) and `docs/IMPLEMENTATION_PLAN.md` (order of work) before proposing changes.
 
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). A security flaw is reported privately, as
+[`SECURITY.md`](SECURITY.md) says, never in a public issue or pull request.
+
 ## Ground rules
 
 - **The design docs are the source of truth.** A change that contradicts them updates the docs in the same change.

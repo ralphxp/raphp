@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Network;
 
-use Amp\Http\Client\Request as ClientRequest;
 use InvalidArgumentException;
 use Psr\Log\NullLogger;
 
@@ -15,6 +14,7 @@ use Raphp\Async\DeferredCancellation;
 
 use function Raphp\Async\delay;
 
+use Raphp\Http\Client\Request as ClientRequest;
 use Raphp\Http\HttpClient;
 use Raphp\Http\HttpClientException;
 use Raphp\Http\HttpServer;

@@ -32,6 +32,11 @@ An async PHP runtime with an optional native GUI.
 - Composer
 - Rust (for the native window library only); the full list is in [`docs/guide/installation.md`](docs/guide/installation.md)
 
+## Contributing
+
+Read [`CONTRIBUTING.md`](CONTRIBUTING.md). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+Report a security flaw privately, as [`SECURITY.md`](SECURITY.md) says, not in a public issue.
+
 ## License
 
 [MIT](LICENSE), Copyright (c) 2026 Codizium.

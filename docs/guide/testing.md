@@ -260,7 +260,7 @@ declare(strict_types=1);
 
 namespace App\Tests;
 
-use Amp\Http\Client\Request as ClientRequest;
+use Raphp\Http\Client\Request as ClientRequest;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 use PHPUnit\Framework\TestCase;

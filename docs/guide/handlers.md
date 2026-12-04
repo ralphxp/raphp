@@ -108,7 +108,7 @@ slow one after 1,003 ms.
 To run several things at once inside one handler, start them with `async()` and wait for all of them:
 
 ```php
-use Amp\Http\Client\Request as ClientRequest;
+use Raphp\Http\Client\Request as ClientRequest;
 use Raphp\Http\HttpClient;
 
 use function Raphp\Async\async;

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Tracing;
 
-use Amp\Http\Client\HttpClientBuilder;
-use Amp\Http\Client\Request as ClientRequest;
 use PHPUnit\Framework\Attributes\Group;
 use Raphp\Async\TimeoutCancellation;
 use Raphp\Core\Logging\Logger;
 use Raphp\Core\Logging\LogRecord;
 use Raphp\Core\Logging\MemoryHandler;
+use Raphp\Http\Client\Request as ClientRequest;
+use Raphp\Http\HttpClient;
 use Raphp\Http\HttpServer;
 use Raphp\Http\RequestTracing;
 use Raphp\Http\Server\ClosureRequestHandler;
@@ -95,7 +95,7 @@ final class RequestTracingTest extends AsyncTestCase
             $supervisor->start();
             $supervisor->awaitReady('tracer', new TimeoutCancellation(15.0));
             $server->start();
-            $response = HttpClientBuilder::buildDefault()->request(new ClientRequest('http://' . $server->addresses()[0] . '/report'));
+            $response = (new HttpClient())->request(new ClientRequest('http://' . $server->addresses()[0] . '/report'));
             $body = $response->getBody()->buffer();
             $id = $response->getHeader('x-request-id');
             // the worker's stderr line reaches the master's log a moment later

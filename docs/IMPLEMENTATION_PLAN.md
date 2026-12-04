@@ -907,6 +907,8 @@ Our own session storage and locking (replacing amphp/http-server-session and amp
 On the P10.3 sockets and the P10.4 and P10.6 parsers: pooled connections, the limits of `ClientLimits`, redirects as today (F79, F80), HTTP/2 when the server offers it.
 **Done when:** the client tests pass unchanged.
 
+**Result P10.9a (2026-12-05): done.** Raphp's own HTTP/1.1 client: `Raphp\Http\Client\Request`, `Response` and `ResponseBody`, a connection that writes the request (`content-length`, or chunks for a stream) and reads the answer (length, chunked, or to the end; `1xx` skipped, `101` refused), and a pool of kept-alive connections per scheme, host and port. The limits, redirects, errors and cancelling are as documented for P7.3; the three Amp workarounds (F79, F80, Amp's retry) are gone with Amp's client. The client tests pass with their imports changed and one expectation corrected (a server that accepts and closes now costs one connection; Amp's pool made 6). One behaviour added: a request on a kept connection the server had closed while idle is sent again once if it is idempotent (F117). Not done here: HTTP/2 (P10.9b), decoding `gzip` (P10.11 if wanted; the body is given as sent). PHPStan bans `Amp\Http\Client`. 11 new wire tests; mutation (this unit's tests only) 24 of 24. `make check` green: 2,254 PHP tests, 369 Rust.
+
 #### P10.10 Processes and pipelines. Size S
 Reading workers' output and the pipelines without amphp/process and amphp/pipeline.
 **Done when:** the supervisor and process tests pass.

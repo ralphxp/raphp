@@ -1,7 +1,7 @@
 # HTTP Client
 
-`Raphp\Http\HttpClient` sends HTTP requests without blocking the event loop. It uses Amp's `Request` and `Response`
-classes, and adds limits, connection reuse and one clear exception type.
+`Raphp\Http\HttpClient` sends HTTP/1.1 requests without blocking the event loop. It has its own `Request` and
+`Response` classes (in `Raphp\Http\Client`), limits, connection reuse and one clear exception type.
 
 ## Making a request
 
@@ -10,7 +10,7 @@ classes, and adds limits, connection reuse and one clear exception type.
 
 declare(strict_types=1);
 
-use Amp\Http\Client\Request;
+use Raphp\Http\Client\Request;
 use Raphp\Http\HttpClient;
 
 require __DIR__ . '/../../vendor/autoload.php';
@@ -22,8 +22,10 @@ $data = json_decode($response->getBody()->buffer(), true, flags: JSON_THROW_ON_E
 echo $response->getStatus(), ' ', $response->getHeader('content-type'), "\n";   // 200 application/json
 ```
 
-- `Request` here is `Amp\Http\Client\Request`, not the server's request class. In a file that has both, alias one:
-  `use Amp\Http\Client\Request as ClientRequest;`.
+- `Request` here is `Raphp\Http\Client\Request`, not the server's request class. In a file that has both, alias one:
+  `use Raphp\Http\Client\Request as ClientRequest;`.
+- The body is given as it is sent: it is not decoded (`content-encoding: gzip` stays gzip), and no
+  `accept-encoding` is sent unless you set one.
 - `request()` waits (without blocking other fibers) until the response headers arrive, then returns. The body is
   read afterwards.
 - It works inside an HTTP handler, a worker, or the `Kernel::run()` closure. Create one client and reuse it: it keeps
@@ -77,11 +79,13 @@ $client = new HttpClient(new ClientLimits(responseBytes: 1024 * 1024, transferTi
 | `redirects` | 5 | how many redirects are followed (0 to 20) |
 | `connectionsPerHost` | 8 | connections open at once to one host and port; more requests wait for one |
 
-The client's limits replace any set on the `Request` itself. For different limits, make another client.
+For different limits, make another client.
 
-- A body over `responseBytes` fails while you read it, with Amp's `Amp\ByteStream\StreamException`
-  (`Configured body size exceeded: ...`). It is never held whole.
-- A timeout throws `HttpClientException` (`Allowed transfer timeout exceeded, took longer than 1 s`).
+- A body over `responseBytes` fails while you read it, with `Raphp\Stream\StreamException` (`the response body
+  size exceeded the limit of 1000 bytes ...`). It is never held whole.
+- A timeout throws `HttpClientException` (`... no answer within the transfer timeout of 1 s`), whose previous
+  exception is a `Raphp\Http\Client\TimeoutException`. Running past `transferTimeout` or `inactivityTimeout`
+  while reading the body fails the read the same way.
 
 ### Cancelling one request
 
@@ -132,7 +136,7 @@ verify failed`). `Tls::client()` has no option to turn checking off. Making cert
 ## Errors
 
 When there is no response at all, `request()` throws `Raphp\Http\HttpClientException`. Its message starts with the
-method and the URL, and Amp's error is the previous exception:
+method and the URL, and the cause is the previous exception:
 
 ```php
 use Raphp\Http\HttpClientException;
@@ -140,15 +144,17 @@ use Raphp\Http\HttpClientException;
 try {
     $client->request(new Request('http://127.0.0.1:1/'));
 } catch (HttpClientException $error) {
-    echo $error->getMessage(), "\n";   // GET "http://127.0.0.1:1/": Connection to '127.0.0.1:1' failed
+    echo $error->getMessage(), "\n";   // GET "http://127.0.0.1:1/": cannot connect to "tcp://127.0.0.1:1": Connection refused
 }
 ```
 
 This covers a refused or broken connection, a timeout, an unreadable response and too many redirects. A connection
 refusal is reported at once: there is one attempt, not several.
 
-A failed request is not sent again, except once when it never reached the server (a kept-alive connection that the
-server had just closed). So a `POST` is never repeated behind your back.
+A failed request is sent again only once, on a new connection, and only when a kept-alive connection was closed
+by the server before any answer came: then a `GET`, `HEAD`, `OPTIONS`, `PUT` or `DELETE` with a string body is
+repeated, and any other request only if none of it had been written. So a `POST` the server may have seen is
+never repeated behind your back.
 
 ## See also
 

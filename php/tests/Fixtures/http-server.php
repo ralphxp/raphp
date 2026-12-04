@@ -8,9 +8,6 @@
 
 declare(strict_types=1);
 
-use Amp\Http\Client\HttpClientBuilder;
-use Amp\Http\Client\Request as ClientRequest;
-
 use function Raphp\Async\async;
 
 use Raphp\Async\DeferredFuture;
@@ -20,6 +17,8 @@ use function Raphp\Async\delay;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\Logger;
 use Raphp\Core\Logging\NullHandler;
+use Raphp\Http\Client\Request as ClientRequest;
+use Raphp\Http\HttpClient;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Server\Response;
 
@@ -52,7 +51,7 @@ exit($kernel->run(static function (Kernel $kernel) use ($server, $answered): voi
     $server->start();
     $address = $server->addresses()[0];
     async(static function () use ($address, $answered): void {
-        $response = HttpClientBuilder::buildDefault()->request(new ClientRequest("http://{$address}/slow"));
+        $response = (new HttpClient())->request(new ClientRequest("http://{$address}/slow"));
         $body = $response->getBody()->buffer();
         fwrite(STDOUT, "ANSWERED {$response->getStatus()} {$body}\n");
         $answered->complete($address);

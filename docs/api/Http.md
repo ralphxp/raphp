@@ -347,23 +347,24 @@ A request's body can be read once: the form is kept on the request, and a second
 
 `final class Raphp\Http\HttpClient`
 
-An HTTP client over amphp/http-client, Amp-native like the server (O13): it takes Amp's `Request` and gives Amp's
-`Response`, whose body is a stream read as it arrives. What it adds: the limits of `ClientLimits` on every
-request, a pool of kept-alive connections per host, one exception that names the request, and no repeats of a
-failed request except one that never reached the server (see `RetryUnprocessed`), and at most 3 connections
-made for one request (F79).
+An HTTP client on Raphp's own code (plan P10.9; over amphp/http-client before, with the same names): it takes a
+`Request` and gives a `Response` once its headers have arrived, the body read as it comes. What it adds:
+the limits of `ClientLimits` on every request, a pool of kept-alive connections per host, one exception that
+names the request, and no repeats of a request that may have reached the server.
 
 - An error status (4xx, 5xx) is a response like any other.
-- Redirects 301, 302 and 303 are followed with a GET and no body (Amp would keep the body: F80); 307 and 308 only
-  for a GET (any other method gets the redirect back). A redirect to another host does not carry the request's headers. More redirects than the
-  limit: `HttpClientException`.
-- A body over `responseBytes` fails while it is read, with Amp's `StreamException` (its previous a `ParseException`):
-  it is never held whole, and the connection is closed (measured: 72 KiB held and 128 KiB sent of 16 MiB, at 64 KiB).
-- Cancelling a request ends it and gives its connection up; Amp's `CancelledException` is thrown as it is.
-
-- HTTPS verifies the server's certificate and name: against the system's authorities by default (found where the
-  distribution keeps them, F86), or against `$tls` (from `Tls::client()`, a private CA or a self-signed
-  certificate).
+- Redirects 301, 302 and 303 are followed with a GET and no body (HEAD stays HEAD); 307 and 308 only for a GET or
+  HEAD (any other method gets the redirect back). A redirect to another scheme, host or port does not carry the
+  request's headers. More redirects than the limit: `HttpClientException`.
+- A body over `responseBytes` fails while it is read (a `StreamException`, its previous a `ParseException`): it is
+  never held whole, and the connection is closed.
+- Cancelling a request ends it and closes its connection; the `CancelledException` is thrown as it is. A timeout is
+  an `HttpClientException` whose previous is a `TimeoutException`.
+- One connection is made per attempt, one attempt at the address. A request is sent a second time only when a
+  kept-alive connection from the pool ended before any answer (the server had closed it), and then only if it is a
+  GET, HEAD, OPTIONS, PUT or DELETE with a string body, or its sending failed.
+- HTTPS verifies the server's certificate and name: against the system's authorities by default (F86), or against
+  `$tls` (from `Tls::client()`, a private CA or a self-signed certificate). HTTP/1.1 only, for now (P10.9b).
 
 Its connections never reach a worker: the spawner marks every descriptor close-on-exec before starting one (D51).
 
@@ -373,20 +374,20 @@ Its connections never reach a worker: the spawner marks every descriptor close-o
 public function __construct(
     private readonly Raphp\Http\ClientLimits $limits = new \Raphp\Http\ClientLimits(),
     ?Raphp\Socket\ClientTlsContext $tls = NULL,
+    Raphp\Network\Network $network = new \Raphp\Network\SocketNetwork(),
 )
 ```
 
 ### HttpClient::request()
 
 ```php
-public function request(Amp\Http\Client\Request $request, ?Raphp\Async\Cancellation $cancellation = NULL): Amp\Http\Client\Response
+public function request(Raphp\Http\Client\Request $request, ?Raphp\Async\Cancellation $cancellation = NULL): Raphp\Http\Client\Response
 ```
 
-Sends a request and returns once its headers have arrived; the body is read from the response. The client's
-limits replace the request's own.
+Sends a request and returns once its headers have arrived; the body is read from the response.
 
 - `@throws` HttpClientException
-- `@throws` CancelledException
+- `@throws` CancelledException when `$cancellation` comes first
 
 ## HttpClientException
 

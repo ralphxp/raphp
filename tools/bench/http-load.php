@@ -2,18 +2,19 @@
 
 /**
  * A load client for tools/bench/http-soak.php (plan P7.2): `count` requests at `concurrency`, half GET of /hello and
- * half POST of a small body to /echo, with Amp's client. Prints the timings as one line of JSON; exit 1 on any failure.
+ * half POST of a small body to /echo, with Raphp's client. Prints the timings as one line of JSON; exit 1 on any failure.
  *
  *   php tools/bench/http-load.php http://127.0.0.1:8080 10000 100
  */
 
 declare(strict_types=1);
 
-use Amp\Http\Client\HttpClientBuilder;
-use Amp\Http\Client\Request;
-
 use function Raphp\Async\async;
 use function Raphp\Async\await;
+
+use Raphp\Http\Client\Request;
+use Raphp\Http\ClientLimits;
+use Raphp\Http\HttpClient;
 
 require __DIR__ . '/../../vendor/autoload.php';
 
@@ -26,7 +27,7 @@ if ($base === '' || $count < 1 || $concurrency < 1) {
     exit(2);
 }
 
-$client = HttpClientBuilder::buildDefault();
+$client = new HttpClient(new ClientLimits(connectionsPerHost: max(1, $concurrency)));
 $next = 0;
 $failures = 0;
 $latencies = [];

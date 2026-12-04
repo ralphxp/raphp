@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Examples\WebApp;
 
-use Amp\Http\Client\Request;
-use Amp\Http\Client\Response;
 use Closure;
+use Raphp\Http\Client\Request;
+use Raphp\Http\Client\Response;
 use Raphp\Http\ClientLimits;
 use Raphp\Http\HttpClient;
 use Throwable;

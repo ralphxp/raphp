@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use Amp\Http\Client\HttpClient;
-use Amp\Http\Client\HttpClientBuilder;
-use Amp\Http\Client\Request as ClientRequest;
-use Amp\Http\Client\Response as ClientResponse;
 use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\Group;
@@ -22,6 +18,9 @@ use Raphp\Async\TimeoutCancellation;
 use Raphp\Core\Logging\Logger;
 use Raphp\Core\Logging\LogLevel;
 use Raphp\Core\Logging\MemoryHandler;
+use Raphp\Http\Client\Request as ClientRequest;
+use Raphp\Http\Client\Response as ClientResponse;
+use Raphp\Http\HttpClient;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Router;
 use Raphp\Http\Server\HttpErrorException;
@@ -53,7 +52,7 @@ final class HttpServerTest extends AsyncTestCase
     {
         parent::setUp();
         $this->logs = new MemoryHandler();
-        $this->client = HttpClientBuilder::buildDefault();
+        $this->client = (new HttpClient());
     }
 
     protected function tearDown(): void
@@ -186,9 +185,9 @@ final class HttpServerTest extends AsyncTestCase
         self::assertSame(200, $response->getStatus());
         self::assertSame('finished', $response->getBody()->buffer());
         try {
-            HttpClientBuilder::buildDefault()->request(new ClientRequest("{$this->base}/slow"));
+            (new HttpClient())->request(new ClientRequest("{$this->base}/slow"));
             self::fail('expected the stopped server to refuse');
-        } catch (\Amp\Http\Client\HttpException) {
+        } catch (\Raphp\Http\HttpClientException) {
         }
     }
 
