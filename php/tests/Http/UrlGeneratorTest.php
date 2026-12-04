@@ -239,7 +239,7 @@ final class UrlGeneratorTest extends AsyncTestCase
     /** @return array<array-key, mixed> */
     private function route(Router $router, string $path): array
     {
-        $decoded = json_decode(\Amp\ByteStream\buffer($router->handleRequest($this->request($path))->getBody()), true, 8, JSON_THROW_ON_ERROR);
+        $decoded = json_decode(\Raphp\Stream\buffer($router->handleRequest($this->request($path))->getBody()), true, 8, JSON_THROW_ON_ERROR);
         self::assertIsArray($decoded);
 
         return $decoded;

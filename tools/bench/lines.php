@@ -11,11 +11,10 @@
 
 declare(strict_types=1);
 
-use Amp\ByteStream\ReadableIterableStream;
-
-use function Amp\ByteStream\splitLines;
-
 use Raphp\Stream\LineBuffer;
+use Raphp\Stream\ReadableIterableStream;
+
+use function Raphp\Stream\splitLines;
 
 require __DIR__ . '/../../vendor/autoload.php';
 

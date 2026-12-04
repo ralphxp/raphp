@@ -4,15 +4,15 @@ declare(strict_types=1);
 
 namespace Raphp\Ipc\Transport;
 
-use Amp\ByteStream\ClosedException;
-use Amp\ByteStream\ReadableResourceStream;
-use Amp\ByteStream\ReadableStream;
-use Amp\ByteStream\WritableResourceStream;
-use Amp\ByteStream\WritableStream;
 use Closure;
 use InvalidArgumentException;
 use Raphp\Async\Cancellation;
 use Raphp\Async\DeferredFuture;
+use Raphp\Stream\ClosedException;
+use Raphp\Stream\ReadableResourceStream;
+use Raphp\Stream\ReadableStream;
+use Raphp\Stream\WritableResourceStream;
+use Raphp\Stream\WritableStream;
 
 /**
  * A {@see Transport} over Amp byte streams, normally the two directions of one stream socket.

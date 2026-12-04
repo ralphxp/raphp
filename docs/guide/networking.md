@@ -1,6 +1,6 @@
 # Sockets, DNS and TLS
 
-`Raphp\Network\AmpNetwork` opens TCP and Unix socket connections, listens for them, sends UDP datagrams and resolves
+`Raphp\Network\SocketNetwork` opens TCP and Unix socket connections, listens for them, sends UDP datagrams and resolves
 host names, all without blocking the event loop. For HTTP use the [HTTP client](http-client.md) or the
 [HTTP server](routing.md) instead; for WebSocket see [WebSockets](websockets.md).
 
@@ -11,12 +11,12 @@ host names, all without blocking the event loop. For HTTP use the [HTTP client](
 
 declare(strict_types=1);
 
-use Raphp\Network\AmpNetwork;
+use Raphp\Network\SocketNetwork;
 use function Raphp\Async\async;
 
 require __DIR__ . '/../../vendor/autoload.php';
 
-$network = new AmpNetwork();
+$network = new SocketNetwork();
 
 // An echo server that answers in capitals.
 $listener = $network->listen('tcp://127.0.0.1:0');           // port 0: a free one
@@ -41,8 +41,8 @@ $listener->close();
 ```
 
 - Addresses are URIs: `tcp://host:port` and `unix:///path/to.sock`. Any other scheme throws `NetworkException`.
-- The sockets are Amp's (`Amp\Socket\Socket`, `Amp\Socket\ServerSocket`). `read()` and `accept()` suspend the current
-  fiber, not the loop, so handle each connection in its own fiber with `async()`, as above.
+- The sockets are Raphp's (`Raphp\Socket\Socket`, `Raphp\Socket\ServerSocket`). `read()` and `accept()` suspend the
+  current fiber, not the loop, so handle each connection in its own fiber with `async()`, as above.
 - `read()` returns `null` when the other side has closed the connection.
 - TCP connections and listeners have `TCP_NODELAY` set, so small writes leave at once.
 - Sockets you open in the master are never inherited by its workers.
@@ -51,19 +51,12 @@ $listener->close();
 
 ## Connect timeouts
 
-[`AmpNetwork::connect()`](../api/Network.md#ampnetworkconnect) takes a `timeout` (default 10 seconds) and an optional `Cancellation`. Every failure is a
+[`SocketNetwork::connect()`](../api/Network.md#socketnetworkconnect) takes a `timeout` (default 10 seconds) and an optional `Cancellation`. Every failure is a
 `Raphp\Network\NetworkException` that names the address.
 
-> **Warning:** the timeout applies to **each attempt**, and Amp makes up to three attempts with pauses in between. A
-> refused connection is reported after about 6 seconds, even with `timeout: 1.0`:
->
-> ```
-> cannot connect to "tcp://127.0.0.1:1": Connection to tcp://127.0.0.1:1 failed after 3 attempts; ... (6.00s)
-> ```
->
-> A cancellation does not cut this short either: the pauses between attempts (2 then 4 seconds) do not watch it, so
-> with `cancellation: new Raphp\Async\TimeoutCancellation(0.5)` the same connect threw `CancelledException` after 2 seconds.
-> Plan for a refused connection to take 2 to 6 seconds to report.
+The timeout covers the whole connect: resolving the name, trying each of its addresses once in turn, and the TLS
+handshake. A refused connection is reported at once (about 10 ms on this machine), and a cancellation ends the
+connect wherever it is.
 
 With TLS, the handshake gets what is left of the timeout. A server that accepts but never answers the handshake fails
 with `the TLS handshake took longer than 1 s`.
@@ -75,23 +68,35 @@ print_r($network->resolve('localhost', timeout: 2.0));   // ['127.0.0.1', '::1']
 print_r($network->resolve('127.0.0.1'));                 // ['127.0.0.1']: an IP address comes back as it is
 ```
 
-`resolve()` returns IPv4 and IPv6 addresses and never blocks the loop. It reads the hosts file first, then asks the
-nameservers of `/etc/resolv.conf`, and caches answers. A name with no address, or no answer in time, throws
-`NetworkException`.
+`resolve()` returns IPv4 addresses, then IPv6, and never blocks the loop. It reads the hosts file first, then asks the
+system's nameservers (`/etc/resolv.conf` on Linux and macOS, the network adapters' on Windows) over UDP, and over TCP
+when an answer is too long. It applies the `search` domains and the `timeout:`, `attempts:` and `ndots:` options of
+`resolv.conf`. Answers are cached for their TTL, and a name that does not exist for 10 seconds. A name with no
+address, or no answer in time, throws `NetworkException`.
 
-Never call `gethostbyname()` in a Raphp process: it blocks. Amp's own resolver silently falls back to it on a system
-without `/etc/resolv.conf`; Raphp's resolver asks `127.0.0.1:53` instead. `AmpNetwork`, the HTTP client and the
-WebSocket connector install Raphp's resolver for you. If you open Amp sockets directly, call
-`Raphp\Network\Dns::install()` once first.
+The resolver is `Raphp\Dns\Resolver`, one per event loop (`Raphp\Network\Dns::resolver()`). To use other
+nameservers, give `SocketNetwork` a resolver of its own:
+
+```php
+use Raphp\Dns\DnsConfig;
+use Raphp\Dns\Resolver;
+use Raphp\Dns\StaticConfigLoader;
+
+$network = new SocketNetwork(new Resolver(new StaticConfigLoader(new DnsConfig(['192.0.2.53:53']))));
+```
+
+Never call `gethostbyname()` in a Raphp process: it blocks. On a system without `/etc/resolv.conf`, Raphp's resolver
+asks `127.0.0.1:53`, as the C library does. Amp's HTTP and WebSocket clients, which Raphp still uses, resolve through
+Raphp's resolver too: `SocketNetwork`, the HTTP client and the WebSocket connector install it for you.
 
 ## TLS
 
-[`Tls`](../api/Network.md#tls) makes Amp's TLS contexts: `Tls::server()` for `listen()`, `Tls::client()` for `connect()`. For
+[`Tls`](../api/Network.md#tls) makes the TLS contexts (`Raphp\Socket\ClientTlsContext`, `ServerTlsContext`): `Tls::server()` for `listen()`, `Tls::client()` for `connect()`. For
 development and tests, `SelfSignedCertificate::create()` writes a certificate and key into a directory:
 
 ```php
 use Raphp\Async\CancelledException;
-use Amp\Socket\SocketException;
+use Raphp\Socket\SocketException;
 use Raphp\Async\TimeoutCancellation;
 use Raphp\Network\SelfSignedCertificate;
 use Raphp\Network\Tls;
@@ -149,5 +154,5 @@ $server->send($from, 'pong');
 echo $reply, "\n";                           // pong
 ```
 
-`bindUdp()` returns an Amp `UdpSocket`. `receive()` suspends until a datagram arrives and returns the sender's address
+`bindUdp()` returns a `Raphp\Socket\UdpSocket`. `receive()` suspends until a datagram arrives and returns the sender's address
 and the data, or `null` once the socket is closed.

@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Ipc\Transport;
 
-use Amp\ByteStream\ClosedException;
-use Amp\ByteStream\PendingReadError;
-use Amp\ByteStream\StreamException;
 use Closure;
 use Raphp\Async\Cancellation;
 use Raphp\Async\CancelledException;
+use Raphp\Stream\ClosedException;
+use Raphp\Stream\PendingReadError;
+use Raphp\Stream\StreamException;
 
 /**
  * A two-way stream of bytes between two processes (FRAMEWORK 6.1). It knows nothing about

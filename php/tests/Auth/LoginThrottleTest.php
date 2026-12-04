@@ -40,6 +40,18 @@ final class LoginThrottleTest extends TestCase
         self::assertSame(0, $throttle->retryAfter('ada', '10.0.0.1'), 'a new window, counting from one');
     }
 
+    public function testAFailureAsTheWindowEndsStartsANewOne(): void
+    {
+        $throttle = new LoginThrottle(perAccount: 1, perAddress: 100, window: 60, clock: $this->clock);
+        $throttle->failed('ada', '10.0.0.1');
+        $this->clock->advance(60);
+        self::assertSame(0, $throttle->retryAfter('ada', '10.0.0.1'), 'the window has ended');
+
+        $throttle->failed('ada', '10.0.0.1');
+
+        self::assertSame(60, $throttle->retryAfter('ada', '10.0.0.1'), 'a whole new window, not the end of the old one');
+    }
+
     public function testAnAddressWaitsWhateverTheAccount(): void
     {
         $throttle = new LoginThrottle(perAccount: 100, perAddress: 2, window: 60, clock: $this->clock);

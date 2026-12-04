@@ -180,6 +180,60 @@ final class AuthenticatorTest extends AsyncTestCase
         self::assertFalse($this->try($auth, 'f@example.org', 'wrong', '10.0.0.2')->throttled());
     }
 
+    public function testTheLastSecondOfAWaitIsStillRefused(): void
+    {
+        $auth = $this->authenticator(new LoginThrottle(perAccount: 1, perAddress: 100, window: 60, clock: $this->clock));
+        $this->try($auth, 'ada@example.org', 'wrong');
+        $this->clock->advance(59);
+        $this->hasher->calls = [];
+
+        $refused = $this->try($auth, 'ada@example.org', 'correct horse');
+
+        self::assertSame(1, $refused->retryAfter);
+        self::assertFalse($refused->succeeded);
+        self::assertSame([], $this->hasher->calls, 'no password checked');
+    }
+
+    public function testASuccessClearsTheAccountsFailures(): void
+    {
+        $auth = $this->authenticator(new LoginThrottle(perAccount: 3, perAddress: 100, window: 60, clock: $this->clock));
+        $this->try($auth, 'ada@example.org', 'wrong');
+        $this->try($auth, 'ada@example.org', 'wrong');
+        self::assertTrue($this->try($auth, 'ada@example.org', 'correct horse')->succeeded);
+
+        $this->try($auth, 'ada@example.org', 'wrong');
+        $this->try($auth, 'ada@example.org', 'wrong');
+
+        self::assertFalse($this->try($auth, 'ada@example.org', 'wrong')->throttled(), 'counting again from nothing after the success');
+    }
+
+    public function testOnlyAKnownUserWithAPasswordCanLogIn(): void
+    {
+        // A hasher that accepts anything: even then, nobody and a user without a password are refused.
+        $yes = new class implements \Raphp\Auth\PasswordHasher {
+            public function hash(string $password): string
+            {
+                return 'any';
+            }
+
+            public function verify(string $hash, string $password): bool
+            {
+                return true;
+            }
+
+            public function needsRehash(string $hash): bool
+            {
+                return false;
+            }
+        };
+        $auth = new Authenticator($this->users, $yes, null, self::address(...));
+        foreach (['nobody@example.org', 'sso@example.org'] as $login) {
+            [$result] = $this->send(null, static fn(Request $request): mixed => $auth->attempt($request, $login, 'anything'));
+            self::assertInstanceOf(\Raphp\Auth\LoginResult::class, $result);
+            self::assertFalse($result->succeeded, $login);
+        }
+    }
+
     public function testTheDefaultAddressIsTheConnectionsIp(): void
     {
         $auth = new Authenticator($this->users, $this->hasher, new LoginThrottle(perAccount: 100, perAddress: 1, clock: $this->clock));
@@ -204,8 +258,69 @@ final class AuthenticatorTest extends AsyncTestCase
 
         self::assertNull($auth->user($request), 'no session: nobody, without an error');
         $auth->logout($request);
+        try {
+            $auth->attempt($request, 'ada@example.org', 'wrong');
+            self::fail('a login without a session');
+        } catch (LogicException) {
+        }
+        self::assertSame([], $this->hasher->calls, 'refused before the costly part');
+        self::assertSame([], $this->users->lookups);
         $this->expectException(LogicException::class);
         $auth->attempt($request, 'ada@example.org', 'correct horse');
+    }
+
+    public function testALoginIsKnownAtOnceInTheSameRequest(): void
+    {
+        $auth = $this->authenticator();
+        $ada = $this->users->users[0];
+        [$who] = $this->send(null, static function (Request $request) use ($auth, $ada): mixed {
+            $auth->login($request, $ada);
+
+            return $auth->user($request)?->authId();
+        });
+
+        self::assertSame('7', $who);
+        self::assertSame([], $this->users->lookups, 'not looked up again');
+    }
+
+    public function testLogoutEndsTheWholeSession(): void
+    {
+        $auth = $this->authenticator();
+        $id = $this->logIn($auth, $this->users->users[0]);
+        $this->send($id, static function (Request $request): void {
+            Session::of($request)->set('cart', ['tea']);
+        });
+
+        [, $after] = $this->send($id, static function (Request $request) use ($auth): void {
+            $auth->logout($request);
+        });
+
+        self::assertNull($after);
+        self::assertNull($this->send($id, static fn(Request $request): mixed => Session::of($request)->get('cart'))[0], 'nothing of the old session is left');
+    }
+
+    public function testABearerTokenWithoutTokenSupportIsNobodyEvenWithASession(): void
+    {
+        $users = $this->users;
+        $plain = new class ($users) implements UserProvider {
+            public function __construct(private readonly TestUsers $users) {}
+
+            public function findById(string $id): ?Authenticatable
+            {
+                return $this->users->findById($id);
+            }
+
+            public function findByLogin(string $login): ?Authenticatable
+            {
+                return $this->users->findByLogin($login);
+            }
+        };
+        $auth = new Authenticator($plain, $this->hasher, null, self::address(...));
+        $id = $this->logIn($auth, $this->users->users[0]);
+        $who = static fn(Request $request): mixed => $auth->user($request)?->authId();
+
+        self::assertSame('7', $this->send($id, $who)[0]);
+        self::assertNull($this->send($id, $who, headers: ['authorization' => 'Bearer rpt_ada'])[0]);
     }
 
     public function testTheUserIsLookedUpOncePerRequestAndAGoneUserIsNobody(): void
@@ -391,6 +506,6 @@ final class AuthenticatorTest extends AsyncTestCase
 
     private static function body(Response $response): string
     {
-        return \Amp\ByteStream\buffer($response->getBody());
+        return \Raphp\Stream\buffer($response->getBody());
     }
 }

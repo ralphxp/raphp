@@ -113,7 +113,7 @@ public function size(): int
 ### Blob::stream()
 
 ```php
-public function stream(): Amp\ByteStream\ReadableStream
+public function stream(): Raphp\Stream\ReadableStream
 ```
 
 The bytes, as a stream read a chunk (1 MiB) at a time, from the start; each call gives a new stream.

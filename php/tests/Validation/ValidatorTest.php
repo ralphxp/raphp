@@ -215,7 +215,7 @@ final class ValidatorTest extends TestCase
 
         self::assertSame(422, $response->getStatus());
         self::assertSame('application/json; charset=utf-8', $response->getHeader('content-type'));
-        self::assertSame('{"errors":{"email":["is required"],"name":["must be at least 2 characters long"]}}' . "\n", \Amp\ByteStream\buffer($response->getBody()));
+        self::assertSame('{"errors":{"email":["is required"],"name":["must be at least 2 characters long"]}}' . "\n", \Raphp\Stream\buffer($response->getBody()));
     }
 
     public function testRulesThatCannotWorkAreRefusedWhenMade(): void

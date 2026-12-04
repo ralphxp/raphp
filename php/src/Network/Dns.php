@@ -4,38 +4,36 @@ declare(strict_types=1);
 
 namespace Raphp\Network;
 
-use Amp\Dns\DnsResolver;
-
 use function Amp\Dns\dnsResolver;
 
-use Amp\Dns\Rfc1035StubDnsResolver;
-use Raphp\Network\Internal\FallbackDnsConfigLoader;
+use Raphp\Dns\Internal\AmpResolver;
+use Raphp\Dns\Resolver;
 use Revolt\EventLoop;
 use Revolt\EventLoop\Driver;
 use WeakMap;
 
 /**
- * Name resolution that never blocks the loop (plan P8.1), through amphp/dns: queries over UDP (TCP for long answers)
- * to the nameservers of `/etc/resolv.conf`, the hosts file first, answers cached by their TTL.
+ * Name resolution that never blocks the loop (plan P8.1; Raphp's own resolver since P10.3c, {@see Resolver}): the hosts
+ * file first, then the nameservers of the system (`resolv.conf`, or Windows' adapters) over UDP and TCP, answers
+ * cached by their TTL. With no usable configuration it asks 127.0.0.1:53, as the C library does, never a blocking
+ * lookup (F87).
  *
- * Amp's resolver already does this, except on a system with no usable `resolv.conf` (a container without a network,
- * a minimal image): there it falls back, silently and for good, to PHP's blocking `gethostbynamel()` (F87). The
- * resolver of {@see self::resolver()} does what glibc does instead: it asks `127.0.0.1:53` and still reads the hosts
- * file. {@see self::install()} makes it the one every Amp connection uses (`Amp\Dns\dnsResolver()`): the HTTP
- * client, the WebSocket connector, {@see Network::connect()}; each of those installs it when it is made, so a
- * resolver of your own goes in after them (`Amp\Dns\dnsResolver($yours)`), and stays.
+ * {@see self::resolver()} is the one resolver of the current event loop, shared so its cache is. {@see self::install()}
+ * also makes it the one Amp's connections use (`Amp\Dns\dnsResolver()`): the HTTP client and the WebSocket connector,
+ * until they are replaced (P10.7, P10.9). Each of those installs it when it is made, so an Amp resolver of your own
+ * goes in after them, and stays.
  */
 final class Dns
 {
-    /** @var ?WeakMap<Driver, true> the loops it has been installed on */
+    /** @var ?WeakMap<Driver, Resolver> the resolver of each loop */
+    private static ?WeakMap $resolvers = null;
+
+    /** @var ?WeakMap<Driver, true> the loops whose Amp resolver it has been made */
     private static ?WeakMap $installed = null;
 
     private function __construct() {}
 
-    /**
-     * Makes {@see self::resolver()} Amp's resolver for the current event loop, once: a resolver set afterwards with
-     * `Amp\Dns\dnsResolver($yours)` stays.
-     */
+    /** Makes Raphp's resolver Amp's too, once per event loop. */
     public static function install(): void
     {
         $driver = EventLoop::getDriver();
@@ -44,12 +42,15 @@ final class Dns
             return;
         }
         self::$installed[$driver] = true;
-        dnsResolver(self::resolver());
+        dnsResolver(new AmpResolver(self::resolver()));
     }
 
-    /** A new resolver over the system's configuration, never falling back to a blocking lookup. */
-    public static function resolver(): DnsResolver
+    /** The resolver of the current event loop, with the system's configuration. */
+    public static function resolver(): Resolver
     {
-        return new Rfc1035StubDnsResolver(null, new FallbackDnsConfigLoader());
+        $driver = EventLoop::getDriver();
+        self::$resolvers ??= new WeakMap();
+
+        return self::$resolvers[$driver] ??= new Resolver();
     }
 }

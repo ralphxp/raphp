@@ -269,6 +269,26 @@ final class FutureTest extends AsyncTestCase
         self::assertInstanceOf(CancelledException::class, $error);
     }
 
+    public function testACancellationThatArrivesBetweenTwoItemsIsKept(): void
+    {
+        $cancel = new DeferredCancellation();
+        $cancel->cancel();
+        /** @var DeferredFuture<int> $later */
+        $later = new DeferredFuture();
+        // A fallback: if the cancellation were lost, the second future completes and the loop ends without an error.
+        EventLoop::delay(0.5, static fn() => $later->complete(2));
+        /** @var \ArrayObject<int, string> $seen */
+        $seen = new \ArrayObject();
+        $error = $this->thrownBy(static function () use ($cancel, $later, $seen): void {
+            foreach (Future::iterate(['done' => Future::complete(1), 'later' => $later->getFuture()], $cancel->getCancellation()) as $key => $future) {
+                $seen[] = $key;
+                delay(0); // busy between items: the cancellation's callback runs while nobody waits
+            }
+        });
+        self::assertSame(['done'], $seen->getArrayCopy());
+        self::assertInstanceOf(CancelledException::class, $error);
+    }
+
     public function testIterateOfNothingEndsAtOnce(): void
     {
         /** @var list<Future<int>> $none */

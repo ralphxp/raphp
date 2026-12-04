@@ -16,13 +16,14 @@ use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
 use Amp\Http\Server\Response;
 use Amp\Http\Server\SocketHttpServer;
 use Amp\Socket\BindContext;
-use Amp\Socket\ServerTlsContext;
 use Closure;
 use LogicException;
 use Psr\Log\LoggerInterface;
 use Raphp\Core\Kernel;
 use Raphp\Http\Internal\ErrorBoundary;
 use Raphp\Network\NetworkException;
+use Raphp\Socket\Internal\AmpTls;
+use Raphp\Socket\ServerTlsContext;
 use Raphp\WebSocket\WebSocketEndpoint;
 use Throwable;
 
@@ -164,7 +165,7 @@ final class HttpServer
                 // TCP_NODELAY: without it Nagle's algorithm holds a response back until the client's delayed ACK, about
                 // 40 ms per request on Linux (measured, F77). A Unix socket has no Nagle, and takes no such option.
                 $context = str_starts_with($address, 'unix://') ? new BindContext() : (new BindContext())->withTcpNoDelay();
-                $server->expose($address, $tls === null ? $context : $context->withTlsContext($tls));
+                $server->expose($address, $tls === null ? $context : $context->withTlsContext(AmpTls::server($tls)));
             }
             $server->start(stackMiddleware($this->router, ...[...$this->middleware, new ErrorBoundary($this->logger)]), new DefaultErrorHandler());
         } catch (Throwable $error) {

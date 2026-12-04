@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Raphp\Stream\Internal;
+
+use Raphp\Async\DeferredFuture;
+use Raphp\Stream\ClosedException;
+use Raphp\Stream\StreamException;
+use Revolt\EventLoop;
+use Revolt\EventLoop\Suspension;
+
+/**
+ * What a writable resource stream shares with its event-loop watcher: the bytes still to write, each with the writer
+ * waiting for them (null for the first parts of a large write). The watcher holds this, not the stream.
+ *
+ * @internal
+ */
+final class WriteState
+{
+    /** @var resource|null */
+    public $resource;
+
+    public bool $writable = true;
+
+    /** @var \SplQueue<array{string, ?Suspension<null>}> */
+    public readonly \SplQueue $queue;
+
+    /** @var DeferredFuture<null> */
+    public readonly DeferredFuture $closed;
+
+    /** @param resource $resource */
+    public function __construct($resource)
+    {
+        $this->resource = $resource;
+        $this->queue = new \SplQueue();
+        $this->closed = new DeferredFuture();
+    }
+
+    /**
+     * Writes what the resource takes now; returns the bytes written, or a failure when the resource is gone or
+     * refused even one byte with an error.
+     */
+    public function writeNow(string $bytes): int|StreamException
+    {
+        if (!is_resource($this->resource)) {
+            return new ClosedException('the stream was closed by the other side');
+        }
+        $error = null;
+        set_error_handler(static function (int $code, string $message) use (&$error): bool {
+            $error = $message;
+
+            return true;
+        });
+        try {
+            $written = fwrite($this->resource, $bytes);
+        } finally {
+            restore_error_handler();
+        }
+        $written = (int) $written;
+        if ($written === 0 && ($error !== null || feof($this->resource))) {
+            return new StreamException($error === null ? 'the other side closed the stream' : "writing failed: {$error}");
+        }
+
+        return $written;
+    }
+
+    /** Writes queued bytes until the resource takes no more; called by the watcher. */
+    public function flush(string $watcher): void
+    {
+        while (!$this->queue->isEmpty()) {
+            [$bytes, $writer] = $this->queue->dequeue();
+            $written = $this->writeNow($bytes);
+            if ($written instanceof StreamException) {
+                $this->fail($written, $writer);
+
+                return;
+            }
+            if ($written < strlen($bytes)) {
+                $this->queue->unshift([substr($bytes, $written), $writer]);
+
+                return;
+            }
+            $writer?->resume(null);
+        }
+        if ($this->writable) {
+            EventLoop::disable($watcher);
+        } else {
+            $this->finish($watcher); // end() was called: everything is written now
+        }
+    }
+
+    /** A write failed: it and every write after it fail, and nothing more can be written. */
+    /** @param ?Suspension<null> $writer */
+    public function fail(StreamException $exception, ?Suspension $writer = null): void
+    {
+        $this->writable = false;
+        $writer?->throw($exception);
+        while (!$this->queue->isEmpty()) {
+            $this->queue->dequeue()[1]?->throw($exception);
+        }
+        $this->shutdown();
+        if (!$this->closed->isComplete()) {
+            $this->closed->complete();
+        }
+    }
+
+    /** No more writing: a socket's writing side is shut, another stream closed; the close callbacks run. */
+    public function finish(?string $watcher = null): void
+    {
+        if ($watcher !== null) {
+            EventLoop::cancel($watcher);
+        }
+        $this->writable = false;
+        $this->shutdown();
+        if (!$this->closed->isComplete()) {
+            $this->closed->complete();
+        }
+    }
+
+    private function shutdown(): void
+    {
+        $resource = $this->resource;
+        $this->resource = null;
+        if (!is_resource($resource)) {
+            return;
+        }
+        set_error_handler(static fn(): bool => true);
+        try {
+            if (str_contains(stream_get_meta_data($resource)['mode'], '+')) {
+                stream_socket_shutdown($resource, STREAM_SHUT_WR);
+            } else {
+                fclose($resource);
+            }
+        } finally {
+            restore_error_handler();
+        }
+    }
+}

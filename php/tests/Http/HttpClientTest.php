@@ -4,14 +4,11 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use Amp\ByteStream\ReadableIterableStream;
-use Amp\ByteStream\StreamException;
 use Amp\Http\Client\ParseException;
 use Amp\Http\Client\Request as ClientRequest;
 use Amp\Http\Client\TimeoutException;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\Response;
-use Amp\Socket\ServerSocket;
 use InvalidArgumentException;
 use Monolog\Handler\NullHandler;
 use Monolog\Logger;
@@ -29,7 +26,9 @@ use Raphp\Http\ClientLimits;
 use Raphp\Http\HttpClient;
 use Raphp\Http\HttpClientException;
 use Raphp\Http\HttpServer;
-use Raphp\Network\AmpNetwork;
+use Raphp\Network\SocketNetwork;
+use Raphp\Socket\ServerSocket;
+use Raphp\Stream\ReadableIterableStream;
 use Raphp\Tests\Support\AsyncTestCase;
 
 /**
@@ -87,7 +86,7 @@ final class HttpClientTest extends AsyncTestCase
         try {
             $response->getBody()->buffer();
             self::fail('a body over the limit was read');
-        } catch (StreamException $error) {
+        } catch (\Amp\ByteStream\StreamException $error) { // Amp's HTTP client, until P10.9
             self::assertInstanceOf(ParseException::class, $error->getPrevious());
             self::assertStringContainsString('body size exceeded', $error->getMessage());
         }
@@ -187,7 +186,7 @@ final class HttpClientTest extends AsyncTestCase
     public function testOnlyARequestThatNeverReachedTheServerIsSentAgain(): void
     {
         $accepted = 0;
-        $this->raw = (new AmpNetwork())->listen('tcp://127.0.0.1:0');
+        $this->raw = (new SocketNetwork())->listen('tcp://127.0.0.1:0');
         $raw = $this->raw;
         async(function () use ($raw, &$accepted): void {
             while ($socket = $raw->accept()) {
@@ -297,7 +296,7 @@ final class HttpClientTest extends AsyncTestCase
 
     private function freePort(): int
     {
-        $socket = (new AmpNetwork())->listen('tcp://127.0.0.1:0');
+        $socket = (new SocketNetwork())->listen('tcp://127.0.0.1:0');
         $address = $socket->getAddress()->toString();
         $socket->close();
 

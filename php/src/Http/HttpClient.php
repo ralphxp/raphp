@@ -11,7 +11,6 @@ use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\HttpException;
 use Amp\Http\Client\Request;
 use Amp\Http\Client\Response;
-use Amp\Socket\ClientTlsContext;
 use Amp\Socket\ConnectContext;
 use Amp\Socket\DnsSocketConnector;
 use Raphp\Async\Cancellation;
@@ -23,6 +22,8 @@ use Raphp\Http\Internal\DropBodyOnRedirect;
 use Raphp\Http\Internal\RetryUnprocessed;
 use Raphp\Network\Dns;
 use Raphp\Network\Tls;
+use Raphp\Socket\ClientTlsContext;
+use Raphp\Socket\Internal\AmpTls;
 
 /**
  * An HTTP client over amphp/http-client, Amp-native like the server (O13): it takes Amp's `Request` and gives Amp's
@@ -56,7 +57,7 @@ final class HttpClient
         // be reported after about 6 s (F78). TCP_NODELAY for the reason of F77.
         // At most 3 connections per request: Amp's pool would otherwise reconnect without end to a server that closes
         // each connection at once (F79).
-        $factory = new BoundedConnectionFactory(new DefaultConnectionFactory(new DnsSocketConnector(), (new ConnectContext())->withTcpNoDelay()->withTlsContext($tls ?? Tls::client())));
+        $factory = new BoundedConnectionFactory(new DefaultConnectionFactory(new DnsSocketConnector(), (new ConnectContext())->withTcpNoDelay()->withTlsContext(AmpTls::client($tls ?? Tls::client()))));
         $this->client = (new HttpClientBuilder())
             ->usingPool(ConnectionLimitingPool::byAuthority($limits->connectionsPerHost, $factory))
             ->retry(0)

@@ -52,7 +52,7 @@ public function write(
 ### CooperativeFilesystem::openRead()
 
 ```php
-public function openRead(string $path): Amp\ByteStream\ReadableStream
+public function openRead(string $path): Raphp\Stream\ReadableStream
 ```
 
 ### CooperativeFilesystem::stat()
@@ -69,7 +69,7 @@ public function list(string $path, ?Raphp\Async\Cancellation $cancellation = NUL
 
 ## CooperativeReadStream
 
-`final class Raphp\Filesystem\CooperativeReadStream` implements `Amp\ByteStream\ReadableStream`, `IteratorAggregate`, `Traversable`, `Amp\Closable`
+`final class Raphp\Filesystem\CooperativeReadStream` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`
 
 A file read in chunks, the way `CooperativeFilesystem` works: after each slice of work the
 event loop gets a turn. Unlike `Filesystem::read()` it never holds more than one chunk, so it is
@@ -130,10 +130,10 @@ public function __destruct()
 ### CooperativeReadStream::getIterator()
 
 ```php
-public function getIterator(): Traversable
+public function getIterator(): Generator
 ```
 
-- `@return` \Traversable<int, string>
+- `@return` \Generator<int, string, void, void>
 
 ## FileNotFoundException
 
@@ -204,7 +204,7 @@ stalls the loop for 50 to 90 ms at the end, takes three to six times as long as 
 ### Filesystem::openRead()
 
 ```php
-abstract public function openRead(string $path): Amp\ByteStream\ReadableStream
+abstract public function openRead(string $path): Raphp\Stream\ReadableStream
 ```
 
 Opens a file for reading in chunks, holding no more than one chunk at a time. The event loop

@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Filesystem;
 
-use Amp\ByteStream\ReadableStream;
-use Amp\ByteStream\ReadableStreamIteratorAggregate;
 use Amp\Cancellation;
 use Closure;
 use IteratorAggregate;
 use Raphp\Async\Internal\AmpBridge;
 use Raphp\Filesystem\Internal\TimeSlice;
+use Raphp\Stream\ReadableStream;
+use Raphp\Stream\ReadsInChunks;
 
 /**
  * A file read in chunks, the way {@see CooperativeFilesystem} works: after each slice of work the
@@ -21,7 +21,7 @@ use Raphp\Filesystem\Internal\TimeSlice;
  */
 final class CooperativeReadStream implements ReadableStream, IteratorAggregate
 {
-    use ReadableStreamIteratorAggregate;
+    use ReadsInChunks;
 
     /** @var resource|null */
     private mixed $handle;

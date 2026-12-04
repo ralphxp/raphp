@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc;
 
-use Amp\ByteStream\ReadableStream;
-use Amp\ByteStream\StreamException;
 use InvalidArgumentException;
 use JsonSerializable;
 use LogicException;
@@ -13,6 +11,8 @@ use Raphp\Async\Cancellation;
 use Raphp\Error\InvalidParamsException;
 use Raphp\Runtime\Libc\LibcException;
 use Raphp\Runtime\Libc\MemoryFile;
+use Raphp\Stream\ReadableStream;
+use Raphp\Stream\StreamException;
 
 /**
  * A payload too large for a message, passed to a worker beside it (plan P8.3): the master writes it into a memory
@@ -67,7 +67,7 @@ final class Blob implements JsonSerializable
      * @throws LibcException when memory files cannot be made here
      * @throws StreamException when the stream fails
      */
-    public static function fromStream(ReadableStream $source, int $maxBytes, ?Cancellation $cancellation = null): self
+    public static function fromStream(\Amp\ByteStream\ReadableStream $source, int $maxBytes, ?Cancellation $cancellation = null): self
     {
         $name = self::newName();
         $file = MemoryFile::createEmpty($name);

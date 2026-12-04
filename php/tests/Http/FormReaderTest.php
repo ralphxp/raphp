@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use Amp\ByteStream\ReadableIterableStream;
 use Amp\Http\Server\Driver\Client;
 use Amp\Http\Server\HttpErrorException;
 use Amp\Http\Server\Request;
@@ -13,6 +12,7 @@ use League\Uri\Http;
 use PHPUnit\Framework\Attributes\Group;
 use Raphp\Http\Form;
 use Raphp\Http\FormReader;
+use Raphp\Stream\ReadableIterableStream;
 use Raphp\Tests\Support\AsyncTestCase;
 
 /**

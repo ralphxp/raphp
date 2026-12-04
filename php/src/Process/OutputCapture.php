@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Process;
 
-use Amp\ByteStream\ReadableStream;
 use Psr\Log\LoggerInterface;
 
 use function Raphp\Async\async;
 
 use Raphp\Async\Cancellation;
 use Raphp\Async\Future;
+use Raphp\Stream\ReadableStream;
 use Throwable;
 
 /**

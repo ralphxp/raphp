@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Stream;
 
-use Amp\ByteStream\ReadableStream;
-use Amp\ByteStream\ReadableStreamIteratorAggregate;
 use Amp\Cancellation;
 use Closure;
 use DeflateContext;
@@ -27,7 +25,7 @@ use IteratorAggregate;
  */
 final class CompressingStream implements ReadableStream, IteratorAggregate
 {
-    use ReadableStreamIteratorAggregate;
+    use ReadsInChunks;
 
     private ?DeflateContext $context;
 
@@ -37,7 +35,7 @@ final class CompressingStream implements ReadableStream, IteratorAggregate
      * @throws InvalidArgumentException when the level is out of range
      */
     public function __construct(
-        private readonly ReadableStream $source,
+        private readonly \Amp\ByteStream\ReadableStream $source,
         CompressionFormat $format = CompressionFormat::Gzip,
         int $level = -1,
         private readonly bool $flushEachChunk = false,

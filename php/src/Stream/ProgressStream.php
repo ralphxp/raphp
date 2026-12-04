@@ -4,15 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Stream;
 
-use Amp\ByteStream\ReadableStream;
-use Amp\ByteStream\ReadableStreamIteratorAggregate;
 use Amp\Cancellation;
 use Closure;
 use InvalidArgumentException;
 use IteratorAggregate;
 
 /**
- * A stream that tells how far it has been read: wrap a source, pass it to `Amp\ByteStream\pipe()` or
+ * A stream that tells how far it has been read: wrap a source, pass it to `Raphp\Stream\pipe()` or
  * read it yourself, and report to a progress callback, for example a worker's
  * {@see \Raphp\Rpc\ProgressReporter} (FRAMEWORK 6.4).
  *
@@ -24,7 +22,7 @@ use IteratorAggregate;
  */
 final class ProgressStream implements ReadableStream, IteratorAggregate
 {
-    use ReadableStreamIteratorAggregate;
+    use ReadsInChunks;
 
     private int $bytes = 0;
 
@@ -40,7 +38,7 @@ final class ProgressStream implements ReadableStream, IteratorAggregate
      * @throws InvalidArgumentException when the interval is negative or the total is negative
      */
     public function __construct(
-        private readonly ReadableStream $source,
+        private readonly \Amp\ByteStream\ReadableStream $source,
         private readonly Closure $onProgress,
         private readonly ?int $total = null,
         private readonly float $minInterval = 0.1,

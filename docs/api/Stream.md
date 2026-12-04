@@ -2,9 +2,35 @@
 
 Generated from the code; do not edit by hand ([index](README.md)).
 
+## BufferException
+
+`final class Raphp\Stream\BufferException` extends `Raphp\Stream\StreamException`
+
+`buffer()` read more than its limit; what it had read is kept.
+
+### BufferException::__construct()
+
+```php
+public function __construct(private readonly string $buffer, string $message)
+```
+
+### BufferException::getBuffer()
+
+```php
+public function getBuffer(): string
+```
+
+What was read before the limit was passed.
+
+## ClosedException
+
+`class Raphp\Stream\ClosedException` extends `Raphp\Stream\StreamException`
+
+A write to a stream that is closed, by this side or the other.
+
 ## CompressingStream
 
-`final class Raphp\Stream\CompressingStream` implements `Amp\ByteStream\ReadableStream`, `IteratorAggregate`, `Traversable`, `Amp\Closable`
+`final class Raphp\Stream\CompressingStream` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`
 
 Compresses a stream as it is read (plan P8.1), over ext-zlib: memory stays at about one source chunk and zlib's own
 state (about 256 KiB), whatever the length of the stream.
@@ -67,14 +93,14 @@ public function onClose(Closure $onClose): void
 ### CompressingStream::getIterator()
 
 ```php
-public function getIterator(): Traversable
+public function getIterator(): Generator
 ```
 
-- `@return` \Traversable<int, string>
+- `@return` \Generator<int, string, void, void>
 
 ## CompressionException
 
-`final class Raphp\Stream\CompressionException` extends `Amp\ByteStream\StreamException`
+`final class Raphp\Stream\CompressionException` extends `Raphp\Stream\StreamException`
 
 Compressed data that cannot be taken: corrupt, cut short, followed by more data, or larger once decompressed than
 the limit allows. A `StreamException`, like any other failed read, so code that handles those handles this too.
@@ -101,7 +127,7 @@ The zlib extension's encoding constant.
 
 ## DecompressingStream
 
-`final class Raphp\Stream\DecompressingStream` implements `Amp\ByteStream\ReadableStream`, `IteratorAggregate`, `Traversable`, `Amp\Closable`
+`final class Raphp\Stream\DecompressingStream` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`
 
 Decompresses a stream as it is read (plan P8.1), over ext-zlib, safe for data from anyone:
 
@@ -166,10 +192,10 @@ public function onClose(Closure $onClose): void
 ### DecompressingStream::getIterator()
 
 ```php
-public function getIterator(): Traversable
+public function getIterator(): Generator
 ```
 
-- `@return` \Traversable<int, string>
+- `@return` \Generator<int, string, void, void>
 
 ## LineBuffer
 
@@ -182,7 +208,7 @@ Cuts incoming chunks of bytes into lines, for callers that are handed chunks (th
 A line ends at "\n"; one "\r" just before it is dropped too, so "\r\n" works. Other "\r" stay.
 Empty lines are lines. The bytes are not interpreted: nothing here assumes UTF-8.
 
-Unlike `Amp\ByteStream\splitLines()` it has a limit: a source that never sends a newline cannot make
+Unlike `Raphp\Stream\splitLines()` it has a limit: a source that never sends a newline cannot make
 it grow without bound (finding F54). A line longer than `$maxLineBytes` (not counting the line
 ending) raises `LineTooLongException` and the buffer is emptied. Each chunk is scanned once,
 so a very long line arriving in small chunks costs time in proportion to its length, not its square.
@@ -279,11 +305,23 @@ rest of what a pipeline offers.
 A line is longer than the limit. The line is not delivered, and the reader or buffer that raised
 this is finished.
 
+## PendingReadError
+
+`final class Raphp\Stream\PendingReadError` extends `Error`
+
+A second `read()` while the first is still waiting: a stream has one reader at a time. A programming error.
+
+### PendingReadError::__construct()
+
+```php
+public function __construct()
+```
+
 ## ProgressStream
 
-`final class Raphp\Stream\ProgressStream` implements `Amp\ByteStream\ReadableStream`, `IteratorAggregate`, `Traversable`, `Amp\Closable`
+`final class Raphp\Stream\ProgressStream` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`
 
-A stream that tells how far it has been read: wrap a source, pass it to `Amp\ByteStream\pipe()` or
+A stream that tells how far it has been read: wrap a source, pass it to `Raphp\Stream\pipe()` or
 read it yourself, and report to a progress callback, for example a worker's
 `\Raphp\Rpc\ProgressReporter` (FRAMEWORK 6.4).
 
@@ -350,7 +388,380 @@ public function onClose(Closure $onClose): void
 ### ProgressStream::getIterator()
 
 ```php
-public function getIterator(): Traversable
+public function getIterator(): Generator
 ```
 
-- `@return` \Traversable<int, string>
+- `@return` \Generator<int, string, void, void>
+
+## ReadableBuffer
+
+`final class Raphp\Stream\ReadableBuffer` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`
+
+A string as a readable stream: one chunk, then the end (none if the string is empty).
+
+- `@implements` \IteratorAggregate<int, string>
+
+### ReadableBuffer::__construct()
+
+```php
+public function __construct(string $contents = '')
+```
+
+### ReadableBuffer::read()
+
+```php
+public function read(?Amp\Cancellation $cancellation = NULL): ?string
+```
+
+### ReadableBuffer::isReadable()
+
+```php
+public function isReadable(): bool
+```
+
+### ReadableBuffer::close()
+
+```php
+public function close(): void
+```
+
+### ReadableBuffer::isClosed()
+
+```php
+public function isClosed(): bool
+```
+
+### ReadableBuffer::onClose()
+
+```php
+public function onClose(Closure $onClose): void
+```
+
+### ReadableBuffer::getIterator()
+
+```php
+public function getIterator(): Generator
+```
+
+- `@return` \Generator<int, string, void, void>
+
+## ReadableIterableStream
+
+`final class Raphp\Stream\ReadableIterableStream` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`
+
+Chunks from an array or a generator as a readable stream. A generator may wait (for a timer, another stream) between
+its chunks; it runs in its own fiber, so a cancelled `read()` returns at once and the next `read()` gets the chunk it
+was waiting for. A value that is not a string fails the stream.
+
+- `@implements` \IteratorAggregate<int, string>
+
+### ReadableIterableStream::__construct()
+
+```php
+public function __construct(iterable $chunks)
+```
+
+- `@param` iterable<mixed, mixed> $chunks strings
+
+### ReadableIterableStream::read()
+
+```php
+public function read(?Amp\Cancellation $cancellation = NULL): ?string
+```
+
+- `@throws` PendingReadError when another read is waiting
+- `@throws` StreamException when a chunk is not a string
+- `@throws` CancelledException when the cancellation is requested while it waits
+
+### ReadableIterableStream::isReadable()
+
+```php
+public function isReadable(): bool
+```
+
+### ReadableIterableStream::close()
+
+```php
+public function close(): void
+```
+
+### ReadableIterableStream::isClosed()
+
+```php
+public function isClosed(): bool
+```
+
+### ReadableIterableStream::onClose()
+
+```php
+public function onClose(Closure $onClose): void
+```
+
+### ReadableIterableStream::getIterator()
+
+```php
+public function getIterator(): Generator
+```
+
+- `@return` \Generator<int, string, void, void>
+
+## ReadableResourceStream
+
+`final class Raphp\Stream\ReadableResourceStream` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`
+
+A readable PHP stream resource (a socket, a pipe, a file) read without blocking: `read()` gives what has arrived,
+or waits on the event loop for it. A reader that gets chunks without ever waiting lets other work run every few
+reads, so a fast source cannot starve the loop.
+
+- `@implements` \IteratorAggregate<int, string>
+
+Constants:
+
+- `DEFAULT_CHUNK_SIZE = 8192`
+
+### ReadableResourceStream::__construct()
+
+```php
+public function __construct(mixed $resource, int $chunkSize = self::DEFAULT_CHUNK_SIZE)
+```
+
+### ReadableResourceStream::read()
+
+```php
+public function read(?Amp\Cancellation $cancellation = NULL, ?int $limit = NULL): ?string
+```
+
+The next chunk, at most `$limit` bytes (the chunk size by default); null at the end.
+
+- `@throws` PendingReadError when another read is waiting
+- `@throws` CancelledException when the cancellation is requested while it waits
+
+### ReadableResourceStream::isReadable()
+
+```php
+public function isReadable(): bool
+```
+
+### ReadableResourceStream::close()
+
+```php
+public function close(): void
+```
+
+Stops reading: a socket stops receiving (its writing side stays), another stream is closed.
+
+### ReadableResourceStream::isClosed()
+
+```php
+public function isClosed(): bool
+```
+
+### ReadableResourceStream::onClose()
+
+```php
+public function onClose(Closure $onClose): void
+```
+
+### ReadableResourceStream::unreference()
+
+```php
+public function unreference(): void
+```
+
+Lets the event loop end while this stream still waits (a stream that should not keep the process alive).
+
+### ReadableResourceStream::reference()
+
+```php
+public function reference(): void
+```
+
+### ReadableResourceStream::__destruct()
+
+```php
+public function __destruct()
+```
+
+### ReadableResourceStream::getIterator()
+
+```php
+public function getIterator(): Generator
+```
+
+- `@return` \Generator<int, string, void, void>
+
+## ReadableStream
+
+`interface Raphp\Stream\ReadableStream` extends `Amp\ByteStream\ReadableStream`, `Traversable`, `Amp\Closable`
+
+Bytes that arrive in chunks: `read()` waits for the next chunk and returns null at the end. Iterating a stream
+gives its chunks.
+
+While Raphp still uses Amp packages, this extends Amp's interface, so a Raphp stream can be given to them
+(plan P10.3; the bridge goes in P10.12). Its `read()` takes any cancellation, Raphp's or Amp's.
+
+## ReadsInChunks
+
+`trait Raphp\Stream\ReadsInChunks`
+
+Iterating a readable stream gives its chunks, until its end. For classes that implement `ReadableStream` and
+`\IteratorAggregate`.
+
+### ReadsInChunks::getIterator()
+
+```php
+public function getIterator(): Generator
+```
+
+- `@return` \Generator<int, string, void, void>
+
+## StreamException
+
+`class Raphp\Stream\StreamException` extends `Amp\ByteStream\StreamException`
+
+A stream failed: the other side went away, or the bytes could not be read or written. Extends Amp's, so code that
+catches Amp's catches it too, while Raphp still uses Amp packages (plan P10.3).
+
+## WritableBuffer
+
+`final class Raphp\Stream\WritableBuffer` implements `Raphp\Stream\WritableStream`, `Amp\Closable`, `Amp\ByteStream\WritableStream`
+
+A writable stream that keeps what is written in memory; `buffer()` gives all of it once the stream is ended.
+
+### WritableBuffer::__construct()
+
+```php
+public function __construct()
+```
+
+### WritableBuffer::write()
+
+```php
+public function write(string $bytes): void
+```
+
+- `@throws` ClosedException when the stream is ended
+
+### WritableBuffer::end()
+
+```php
+public function end(): void
+```
+
+### WritableBuffer::isWritable()
+
+```php
+public function isWritable(): bool
+```
+
+### WritableBuffer::buffer()
+
+```php
+public function buffer(?Raphp\Async\Cancellation $cancellation = NULL): string
+```
+
+Everything written, once the stream is ended or closed (it waits until then).
+
+### WritableBuffer::close()
+
+```php
+public function close(): void
+```
+
+### WritableBuffer::isClosed()
+
+```php
+public function isClosed(): bool
+```
+
+### WritableBuffer::onClose()
+
+```php
+public function onClose(Closure $onClose): void
+```
+
+## WritableResourceStream
+
+`final class Raphp\Stream\WritableResourceStream` implements `Raphp\Stream\WritableStream`, `Amp\Closable`, `Amp\ByteStream\WritableStream`
+
+A writable PHP stream resource (a socket, a pipe, a file) written without blocking: `write()` writes what the
+resource takes at once and waits on the event loop for the rest. Writes are made in the order they were called.
+
+### WritableResourceStream::__construct()
+
+```php
+public function __construct(mixed $resource)
+```
+
+- `@param` resource $resource a stream open for writing; it is made non-blocking
+- `@throws` \InvalidArgumentException when it is not a writable stream
+
+### WritableResourceStream::write()
+
+```php
+public function write(string $bytes): void
+```
+
+Writes the bytes; returns once they are all handed to the resource.
+
+- `@throws` ClosedException when the stream is closed or ended
+- `@throws` StreamException when writing fails (the other side went away)
+
+### WritableResourceStream::end()
+
+```php
+public function end(): void
+```
+
+Writes nothing more: the stream closes once what is queued is written.
+
+### WritableResourceStream::isWritable()
+
+```php
+public function isWritable(): bool
+```
+
+### WritableResourceStream::close()
+
+```php
+public function close(): void
+```
+
+Closes at once: writes still queued fail with a ClosedException.
+
+### WritableResourceStream::isClosed()
+
+```php
+public function isClosed(): bool
+```
+
+### WritableResourceStream::onClose()
+
+```php
+public function onClose(Closure $onClose): void
+```
+
+### WritableResourceStream::unreference()
+
+```php
+public function unreference(): void
+```
+
+### WritableResourceStream::reference()
+
+```php
+public function reference(): void
+```
+
+### WritableResourceStream::__destruct()
+
+```php
+public function __destruct()
+```
+
+## WritableStream
+
+`interface Raphp\Stream\WritableStream` extends `Amp\ByteStream\WritableStream`, `Amp\Closable`
+
+Where bytes are written: `write()` returns once the bytes are handed on (it waits while the other side is slow),
+`end()` writes nothing more and closes. Extends Amp's interface while Raphp still uses Amp packages (plan P10.3).

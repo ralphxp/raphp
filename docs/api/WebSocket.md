@@ -85,7 +85,7 @@ is held up, not this process's memory.
 public function __construct(
     private Raphp\WebSocket\WebSocketLimits $limits = new \Raphp\WebSocket\WebSocketLimits(),
     private float $connectTimeout = 10.0,
-    ?Amp\Socket\ClientTlsContext $tls = NULL,
+    ?Raphp\Socket\ClientTlsContext $tls = NULL,
 )
 ```
 

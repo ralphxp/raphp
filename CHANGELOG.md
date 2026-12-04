@@ -6,17 +6,26 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- `Raphp\Dns` (plan P10.3c): Raphp's own DNS resolver: the hosts file, then the system's nameservers (`resolv.conf` on Linux and macOS, the network adapters' on Windows) over UDP and TCP, with `search` domains, a TTL cache, and lookups shared between callers. `SocketNetwork` takes a resolver of its own.
+- `Raphp\Socket` (plan P10.3b): Raphp's own sockets: TCP and Unix connections and listeners, UDP, addresses, and TLS (`ClientTlsContext`, `ServerTlsContext` with certificates chosen by SNI, ALPN, a minimum version of TLS 1.2 by default, `TlsInfo`).
+- `Raphp\Stream` (plan P10.3a): Raphp's own byte streams: resource streams read and written without blocking, `ReadableBuffer`, `ReadableIterableStream`, `WritableBuffer`, `buffer()`, `pipe()` and `splitLines()`.
 - `Raphp\Async` (plan P10.2): Raphp's own futures (`Future`, `DeferredFuture`, `async()`, `delay()`, `await()`, `awaitAll()`, `awaitFirst()`, `awaitAny()`, `awaitAnyN()`) and cancellations (`Cancellation`, `CancelledException`, `TimeoutCancellation`, `DeferredCancellation`, `CompositeCancellation`, `NullCancellation`, `SignalCancellation`), in place of Amp's core, with the same names and methods.
 - The HTTP benchmark (plan P10.1): `tools/bench/http-compare.php` measures a bare socket server, Amp's server, Raphp's server and nginx + PHP-FPM under the same load (oha): requests per second over several runs (median and spread), latency, CPU per request, memory and memory per idle connection. `tools/bench/http-target.php` is the server it measures, in three layers. Written to run on Linux, macOS and Windows; measured on Linux so far.
 - Design notes (plan P8.7): `docs/ACCESSIBILITY.md` (screen readers through AccessKit) and `docs/PLATFORMS.md` (what Windows and macOS would need).
 
 ### Changed
 
+- `docs/BLOCKING_CALLS.md` points to Raphp's own streams, sockets and resolver, with their measured loop stalls (plan P10.3d).
+- Names are resolved by `Raphp\Dns` instead of amphp/dns (plan P10.3c), for Amp's HTTP and WebSocket clients too. `Raphp\Network\Dns::resolver()` now returns a `Raphp\Dns\Resolver`, and the internal `FallbackDnsConfigLoader` is gone.
+- **Breaking:** `Network` returns Raphp's sockets (`Raphp\Socket\Socket`, `ServerSocket`, `UdpSocket`), and `AmpNetwork` is renamed `SocketNetwork` (plan P10.3b). `Tls::server()`, `Tls::client()` and `SelfSignedCertificate::create()` return `Raphp\Socket` contexts and certificates, and `HttpServer::expose()`, `HttpClient` and `WebSocketConnector` take them. The methods keep Amp's names (`accept()`, `setupTls()`, `getTlsInfo()`, `withPeerName()`, `getCertFile()`): change the imports from `Amp\Socket\X` to `Raphp\Socket\X`.
+- Raphp's streams and the IPC transport now run on `Raphp\Stream` (plan P10.3a) instead of amphp/byte-stream. The interfaces extend Amp's, so Amp's functions still take Raphp's streams, and Raphp's stream parameters still take Amp's. Code that imported `Amp\ByteStream\ReadableIterableStream`, `ReadableBuffer`, `WritableBuffer`, `buffer()`, `pipe()` or `splitLines()` can import the same names from `Raphp\Stream`.
 - **Breaking:** Raphp's methods now take `Raphp\Async\Cancellation`, and return and await `Raphp\Async\Future`, instead of Amp's (plan P10.2). To update, change the imports: `Amp\X` becomes `Raphp\Async\X`, and `Amp\Future\await()` becomes `Raphp\Async\await()` (the guide's event-loop page has the table). Raphp's cancellations and exceptions are still Amp's too while Raphp uses Amp packages, so they work with Amp's own functions; an RPC method declaring an `Amp\Cancellation` parameter keeps working.
 
 ### Fixed
 
-- The mutation-testing tool counted a mutant as killed when PHPUnit refused its arguments and ran no test (an empty `--filter`). It now reports such a run as invalid, and an empty filter means the default one. Earlier mutation results that used an empty filter were run again (F111).
+- `Network::connect()` reports a refused connection at once (about 10 ms) instead of after about 6 seconds: Amp tried three times with pauses between, and its pauses ignored the cancellation.
+- The session middleware's own idle-timeout check, its lock release after a failed handler, and the authentication checks found untested by F111 now have tests (no behaviour changed).
+- The mutation-testing tool counted a mutant as killed when PHPUnit refused its arguments and ran no test (an empty `--filter`). It now reports such a run as invalid, and an empty filter means the default one. Earlier mutation results that used an empty filter were run again (F111). A test that a watchdog stops as deadlocked now counts as a killed mutant.
 
 ## [0.1.0] - 2026-12-03
 

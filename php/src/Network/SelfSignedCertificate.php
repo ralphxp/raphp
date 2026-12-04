@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Network;
 
-use Amp\Socket\Certificate;
 use InvalidArgumentException;
 use Raphp\Error\Text;
+use Raphp\Socket\Certificate;
 
 /**
  * Makes a self-signed certificate for local use (plan P8.1): development, tests, a service on a private network. No

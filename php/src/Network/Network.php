@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace Raphp\Network;
 
-use Amp\Socket\ClientTlsContext;
-use Amp\Socket\ServerSocket;
-use Amp\Socket\ServerTlsContext;
-use Amp\Socket\Socket;
-use Amp\Socket\UdpSocket;
 use Raphp\Async\Cancellation;
 use Raphp\Async\CancelledException;
+use Raphp\Socket\ClientTlsContext;
+use Raphp\Socket\ServerSocket;
+use Raphp\Socket\ServerTlsContext;
+use Raphp\Socket\Socket;
+use Raphp\Socket\UdpSocket;
 
 /**
  * Network services (plan P7.1, FRAMEWORK 4.2 tier 2): stream connections and listeners over TCP and Unix sockets,
- * and UDP. The sockets are Amp's (`Amp\Socket`): readable and writable streams that suspend the calling Fiber, never
- * the loop.
+ * and UDP. The sockets are Raphp's (`Raphp\Socket`, plan P10.3b): readable and writable streams that suspend the calling
+ * Fiber, never the loop.
  *
  * Addresses are URIs: `tcp://host:port`, `unix:///path/to.sock` and, for datagrams, `udp://host:port`. Host names are
  * resolved without blocking ({@see Dns}). TLS (P8.1): see {@see Tls} for the contexts.
@@ -37,7 +37,7 @@ interface Network
     /**
      * Listens for stream connections. `tcp://127.0.0.1:0` takes a free port; the listener's address says which.
      * With `$tls`, each accepted socket is ready for TLS but not yet in it: call its `setupTls()` (with a timeout of
-     * your choice) before reading, as Amp has it.
+     * your choice) before reading.
      *
      * @throws NetworkException when the address is not valid or cannot be listened on (in use, no permission)
      */

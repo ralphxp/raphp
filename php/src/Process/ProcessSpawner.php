@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Process;
 
-use Amp\ByteStream\ReadableResourceStream;
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
 use Raphp\Ipc\Transport\StreamTransport;
 use Raphp\Runtime\Libc\DescriptorGuard;
 use Raphp\Runtime\Libc\LibcException;
+use Raphp\Stream\ReadableResourceStream;
 
 /**
  * Starts worker processes (FRAMEWORK 5.1). This is the only code allowed to call `proc_open`.

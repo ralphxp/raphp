@@ -54,6 +54,9 @@ final class TraceContextTest extends TestCase
         self::assertSame(['abc.0123456789ABCDEF', null], [$upper?->traceId, $upper?->parentSpanId]);
         self::assertNull(TraceContext::continueWire(''));
         self::assertNull(TraceContext::continueWire('has space'));
+        // A span id after a part that is no trace id: not taken as a parent, and nothing thrown.
+        self::assertNull(TraceContext::continueWire('has space.0123456789abcdef'));
+        self::assertSame('.0123456789abcdef', TraceContext::continueWire('.0123456789abcdef')?->traceId);
         self::assertNull(TraceContext::continueWire(str_repeat('a', 65)));
 
         $long = TraceContext::start(str_repeat('x', 48));

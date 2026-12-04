@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Ipc\Transport;
 
-use Amp\ByteStream\PendingReadError;
-use Amp\ByteStream\StreamException;
 use InvalidArgumentException;
 
 use function Raphp\Async\async;
@@ -17,6 +15,8 @@ use function Raphp\Async\delay;
 
 use Raphp\Ipc\Transport\StreamTransport;
 use Raphp\Ipc\Transport\Transport;
+use Raphp\Stream\PendingReadError;
+use Raphp\Stream\StreamException;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\Recorder;
 use Revolt\EventLoop;

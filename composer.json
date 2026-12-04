@@ -45,7 +45,8 @@
       "Raphp\\": "php/src/"
     },
     "files": [
-      "php/src/Async/functions.php"
+      "php/src/Async/functions.php",
+      "php/src/Stream/functions.php"
     ]
   },
   "autoload-dev": {

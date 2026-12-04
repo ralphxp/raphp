@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Stream;
 
-use Amp\ByteStream\ReadableStream;
 use Amp\Pipeline\Pipeline;
 use Generator;
 use InvalidArgumentException;
@@ -40,7 +39,7 @@ final readonly class LineReader
      * @throws LineTooLongException when a line is longer than the limit
      * @throws CancelledException
      */
-    public function lines(ReadableStream $stream, ?Cancellation $cancellation = null): Generator
+    public function lines(\Amp\ByteStream\ReadableStream $stream, ?Cancellation $cancellation = null): Generator
     {
         $buffer = new LineBuffer($this->maxLineBytes);
 
@@ -62,7 +61,7 @@ final readonly class LineReader
      *
      * @return Pipeline<string>
      */
-    public function pipeline(ReadableStream $stream, ?Cancellation $cancellation = null): Pipeline
+    public function pipeline(\Amp\ByteStream\ReadableStream $stream, ?Cancellation $cancellation = null): Pipeline
     {
         return Pipeline::fromIterable(fn(): Generator => $this->lines($stream, $cancellation));
     }

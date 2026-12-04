@@ -101,6 +101,10 @@ final class ReleaseScriptTest extends TestCase
         $this->commit();
         $this->expectRefusal('keep an "## [Unreleased]" section above', '--version=0.1.0');
 
+        $this->changelog("## [0.1.0] - 2026-12-03\n\n## [Unreleased]\n");
+        $this->commit();
+        $this->expectRefusal('keep an "## [Unreleased]" section above', '--version=0.1.0');
+
         $this->changelog("## [Unreleased]\n\n## [0.1.0] - 2026-13-03\n");
         $this->commit();
         $this->expectRefusal('2026-13-03 is not a date', '--version=0.1.0');

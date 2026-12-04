@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Process;
 
-use Amp\ByteStream\ReadableStream;
-use Amp\ByteStream\StreamException;
 use Amp\Process\Process;
 use Amp\Process\ProcessException;
 use Closure;
@@ -147,7 +145,7 @@ final class ProcessRunner
         $limitHit = null;
         $callbackError = null;
 
-        $drain = function (ReadableStream $stream, OutputStream $which) use (&$stdout, &$stderr, &$limitHit, &$callbackError, $captureOutput, $onOutput, $stop): void {
+        $drain = function (\Amp\ByteStream\ReadableStream $stream, OutputStream $which) use (&$stdout, &$stderr, &$limitHit, &$callbackError, $captureOutput, $onOutput, $stop): void {
             try {
                 while (($chunk = $stream->read()) !== null) {
                     if ($onOutput !== null) {
@@ -173,7 +171,7 @@ final class ProcessRunner
                         return;
                     }
                 }
-            } catch (StreamException) {
+            } catch (\Amp\ByteStream\StreamException) { // amphp/process's pipes (until P10.10)
                 // the pipe was closed under us (after the output grace ran out)
             } catch (Throwable $exception) {
                 $callbackError ??= $exception;
@@ -191,7 +189,7 @@ final class ProcessRunner
                     }
 
                     $process->getStdin()->end();
-                } catch (StreamException) {
+                } catch (\Amp\ByteStream\StreamException) { // amphp/process's pipes (until P10.10)
                     // the command did not read its input, or ended first
                 }
             }),

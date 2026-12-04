@@ -42,7 +42,7 @@ $answered = new DeferredFuture();
 // It also reports whether the server's hook closed the listener: a new connection must be refused.
 $kernel->onShutdown(static function () use ($answered): void {
     $address = $answered->getFuture()->await();
-    // One plain attempt: AmpNetwork's connect retries a refusal for about 6 s (F78), past the shutdown budget.
+    // One plain attempt: SocketNetwork's connect retries a refusal for about 6 s (F78), past the shutdown budget.
     $probe = @stream_socket_client("tcp://{$address}", $code, $message, 1.0);
     fwrite(STDOUT, $probe === false ? "LISTENER CLOSED\n" : "LISTENER OPEN\n");
 }, 'fixture client');

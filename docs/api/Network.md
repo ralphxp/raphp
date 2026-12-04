@@ -2,65 +2,19 @@
 
 Generated from the code; do not edit by hand ([index](README.md)).
 
-## AmpNetwork
-
-`final readonly class Raphp\Network\AmpNetwork` implements `Raphp\Network\Network`
-
-`Network` over amphp/socket. What it adds: addresses checked before anything is tried, one exception type that
-names the address, a connect timeout by default (the TLS handshake included), and TCP_NODELAY on TCP connections and listeners (without it a small
-write can wait about 40 ms for the peer's delayed ACK: F77).
-
-Every socket it makes stays out of the workers the master starts: the spawner marks every descriptor close-on-exec
-just before it starts one (D51), and a test checks it for an open listener and connection.
-
-### AmpNetwork::__construct()
-
-```php
-public function __construct()
-```
-
-### AmpNetwork::connect()
-
-```php
-public function connect(
-    string $uri,
-    float $timeout = 10.0,
-    ?Raphp\Async\Cancellation $cancellation = NULL,
-    ?Amp\Socket\ClientTlsContext $tls = NULL,
-): Amp\Socket\Socket
-```
-
-### AmpNetwork::listen()
-
-```php
-public function listen(string $uri, int $backlog = 128, ?Amp\Socket\ServerTlsContext $tls = NULL): Amp\Socket\ServerSocket
-```
-
-### AmpNetwork::resolve()
-
-```php
-public function resolve(string $name, float $timeout = 10.0, ?Raphp\Async\Cancellation $cancellation = NULL): array
-```
-
-### AmpNetwork::bindUdp()
-
-```php
-public function bindUdp(string $uri): Amp\Socket\UdpSocket
-```
-
 ## Dns
 
 `final class Raphp\Network\Dns`
 
-Name resolution that never blocks the loop (plan P8.1), through amphp/dns: queries over UDP (TCP for long answers)
-to the nameservers of `/etc/resolv.conf`, the hosts file first, answers cached by their TTL.
+Name resolution that never blocks the loop (plan P8.1; Raphp's own resolver since P10.3c, `Resolver`): the hosts
+file first, then the nameservers of the system (`resolv.conf`, or Windows' adapters) over UDP and TCP, answers
+cached by their TTL. With no usable configuration it asks 127.0.0.1:53, as the C library does, never a blocking
+lookup (F87).
 
-Amp's resolver already does this, except on a system with no usable `resolv.conf` (a container without a network,
-a minimal image): there it falls back, silently and for good, to PHP's blocking `gethostbynamel()` (F87). The
-resolver of `self::resolver()` does what glibc does instead: it asks `127.0.0.1:53` and still reads the hosts
-file. `self::install()` makes it the one every Amp connection uses (`Amp\Dns\dnsResolver()`): the HTTP
-client, the WebSocket connector, `Network::connect()`; each of those installs it when it is made, so a
-resolver of your own goes in after them (`Amp\Dns\dnsResolver($yours)`), and stays.
+`self::resolver()` is the one resolver of the current event loop, shared so its cache is. `self::install()`
+also makes it the one Amp's connections use (`Amp\Dns\dnsResolver()`): the HTTP client and the WebSocket connector,
+until they are replaced (P10.7, P10.9). Each of those installs it when it is made, so an Amp resolver of your own
+goes in after them, and stays.
 
 ### Dns::install()
 
@@ -68,24 +22,23 @@ resolver of your own goes in after them (`Amp\Dns\dnsResolver($yours)`), and sta
 public static function install(): void
 ```
 
-Makes `self::resolver()` Amp's resolver for the current event loop, once: a resolver set afterwards with
-`Amp\Dns\dnsResolver($yours)` stays.
+Makes Raphp's resolver Amp's too, once per event loop.
 
 ### Dns::resolver()
 
 ```php
-public static function resolver(): Amp\Dns\DnsResolver
+public static function resolver(): Raphp\Dns\Resolver
 ```
 
-A new resolver over the system's configuration, never falling back to a blocking lookup.
+The resolver of the current event loop, with the system's configuration.
 
 ## Network
 
 `interface Raphp\Network\Network`
 
 Network services (plan P7.1, FRAMEWORK 4.2 tier 2): stream connections and listeners over TCP and Unix sockets,
-and UDP. The sockets are Amp's (`Amp\Socket`): readable and writable streams that suspend the calling Fiber, never
-the loop.
+and UDP. The sockets are Raphp's (`Raphp\Socket`, plan P10.3b): readable and writable streams that suspend the calling
+Fiber, never the loop.
 
 Addresses are URIs: `tcp://host:port`, `unix:///path/to.sock` and, for datagrams, `udp://host:port`. Host names are
 resolved without blocking (`Dns`). TLS (P8.1): see `Tls` for the contexts.
@@ -97,8 +50,8 @@ abstract public function connect(
     string $uri,
     float $timeout = 10.0,
     ?Raphp\Async\Cancellation $cancellation = NULL,
-    ?Amp\Socket\ClientTlsContext $tls = NULL,
-): Amp\Socket\Socket
+    ?Raphp\Socket\ClientTlsContext $tls = NULL,
+): Raphp\Socket\Socket
 ```
 
 Opens a stream connection; with `$tls`, a TLS one, handshake done, the peer verified. The name verified is the
@@ -111,12 +64,12 @@ host of a `tcp://` address unless the context names one (a `unix://` address nee
 ### Network::listen()
 
 ```php
-abstract public function listen(string $uri, int $backlog = 128, ?Amp\Socket\ServerTlsContext $tls = NULL): Amp\Socket\ServerSocket
+abstract public function listen(string $uri, int $backlog = 128, ?Raphp\Socket\ServerTlsContext $tls = NULL): Raphp\Socket\ServerSocket
 ```
 
 Listens for stream connections. `tcp://127.0.0.1:0` takes a free port; the listener's address says which.
 With `$tls`, each accepted socket is ready for TLS but not yet in it: call its `setupTls()` (with a timeout of
-your choice) before reading, as Amp has it.
+your choice) before reading.
 
 - `@throws` NetworkException when the address is not valid or cannot be listened on (in use, no permission)
 
@@ -137,7 +90,7 @@ first, then the nameservers. An IP address is returned as it is.
 ### Network::bindUdp()
 
 ```php
-abstract public function bindUdp(string $uri): Amp\Socket\UdpSocket
+abstract public function bindUdp(string $uri): Raphp\Socket\UdpSocket
 ```
 
 Binds a datagram socket. `udp://127.0.0.1:0` takes a free port.
@@ -172,7 +125,7 @@ should; a Raphp client trusts it only when given it as its CA file.
 ### SelfSignedCertificate::create()
 
 ```php
-public static function create(string $directory, array $names = ['localhost', '127.0.0.1', '::1'], int $days = 30): Amp\Socket\Certificate
+public static function create(string $directory, array $names = ['localhost', '127.0.0.1', '::1'], int $days = 30): Raphp\Socket\Certificate
 ```
 
 Writes `certificate.pem` and `key.pem` (mode 0600) into `$directory`, which must exist, replacing any there.
@@ -181,6 +134,54 @@ Writes `certificate.pem` and `key.pem` (mode 0600) into `$directory`, which must
 - `@param` int $days 1 to 825
 - `@throws` InvalidArgumentException when a name is not a host name or an IP address, or `$days` is out of range
 - `@throws` NetworkException when the directory cannot be written, or OpenSSL fails
+
+## SocketNetwork
+
+`final class Raphp\Network\SocketNetwork` implements `Raphp\Network\Network`
+
+`Network` over PHP's stream sockets (plan P10.3b; until then over amphp/socket). What it adds: addresses checked before anything is tried, one exception type that
+names the address, a connect timeout by default (the TLS handshake included), and TCP_NODELAY on TCP connections and listeners (without it a small
+write can wait about 40 ms for the peer's delayed ACK: F77).
+
+Every socket it makes stays out of the workers the master starts: the spawner marks every descriptor close-on-exec
+just before it starts one (D51), and a test checks it for an open listener and connection.
+
+### SocketNetwork::__construct()
+
+```php
+public function __construct(?Raphp\Dns\Resolver $resolver = NULL)
+```
+
+- `@param` ?Resolver $resolver the one to resolve names with; the event loop's shared one by default (`Dns`)
+
+### SocketNetwork::connect()
+
+```php
+public function connect(
+    string $uri,
+    float $timeout = 10.0,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
+    ?Raphp\Socket\ClientTlsContext $tls = NULL,
+): Raphp\Socket\Socket
+```
+
+### SocketNetwork::listen()
+
+```php
+public function listen(string $uri, int $backlog = 128, ?Raphp\Socket\ServerTlsContext $tls = NULL): Raphp\Socket\ServerSocket
+```
+
+### SocketNetwork::resolve()
+
+```php
+public function resolve(string $name, float $timeout = 10.0, ?Raphp\Async\Cancellation $cancellation = NULL): array
+```
+
+### SocketNetwork::bindUdp()
+
+```php
+public function bindUdp(string $uri): Raphp\Socket\UdpSocket
+```
 
 ## Tls
 
@@ -206,7 +207,7 @@ Constants:
 ### Tls::server()
 
 ```php
-public static function server(string $certificateFile, ?string $keyFile = NULL, ?string $passphrase = NULL): Amp\Socket\ServerTlsContext
+public static function server(string $certificateFile, ?string $keyFile = NULL, ?string $passphrase = NULL): Raphp\Socket\ServerTlsContext
 ```
 
 A server's TLS: one certificate (with its chain, if any, after it in the same file) and its private key.
@@ -217,7 +218,7 @@ A server's TLS: one certificate (with its chain, if any, after it in the same fi
 ### Tls::client()
 
 ```php
-public static function client(?string $caFile = NULL): Amp\Socket\ClientTlsContext
+public static function client(?string $caFile = NULL): Raphp\Socket\ClientTlsContext
 ```
 
 A client's TLS: the peer's certificate and name are verified against `$caFile` when given (a private authority,

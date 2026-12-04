@@ -7,8 +7,6 @@ namespace Raphp\Tests\Network;
 use Amp\Http\Client\Request as ClientRequest;
 use Amp\Http\Server\Request;
 use Amp\Http\Server\Response;
-use Amp\Socket\Certificate;
-use Amp\Socket\ServerSocket;
 use Amp\Websocket\WebsocketClient;
 use InvalidArgumentException;
 use Psr\Log\NullLogger;
@@ -23,10 +21,12 @@ use function Raphp\Async\delay;
 use Raphp\Http\HttpClient;
 use Raphp\Http\HttpClientException;
 use Raphp\Http\HttpServer;
-use Raphp\Network\AmpNetwork;
 use Raphp\Network\NetworkException;
 use Raphp\Network\SelfSignedCertificate;
+use Raphp\Network\SocketNetwork;
 use Raphp\Network\Tls;
+use Raphp\Socket\Certificate;
+use Raphp\Socket\ServerSocket;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\WebSocket\WebSocketConnector;
 use Raphp\WebSocket\WebSocketEndpoint;
@@ -121,7 +121,7 @@ final class TlsTest extends AsyncTestCase
     public function testARawTlsStreamThroughNetwork(): void
     {
         $certificate = SelfSignedCertificate::create($this->directory);
-        $network = new AmpNetwork();
+        $network = new SocketNetwork();
         $this->listener = $network->listen('tcp://127.0.0.1:0', tls: Tls::server($certificate->getCertFile(), $certificate->getKeyFile()));
         $address = (string) $this->listener->getAddress();
         $listener = $this->listener;
@@ -156,7 +156,7 @@ final class TlsTest extends AsyncTestCase
         // Only the name: Amp resolves localhost and connects to 127.0.0.1, so without the name taken from the address
         // OpenSSL would check 127.0.0.1, which this certificate does not have.
         $certificate = SelfSignedCertificate::create($this->directory, ['localhost']);
-        $network = new AmpNetwork();
+        $network = new SocketNetwork();
         $this->listener = $network->listen('tcp://127.0.0.1:0', tls: Tls::server($certificate->getCertFile(), $certificate->getKeyFile()));
         $listener = $this->listener;
         async(static function () use ($listener): void {
@@ -187,7 +187,7 @@ final class TlsTest extends AsyncTestCase
     public function testAnIpv6AddressIsVerifiedWithoutItsBrackets(): void
     {
         $certificate = SelfSignedCertificate::create($this->directory);   // localhost, 127.0.0.1 and ::1
-        $network = new AmpNetwork();
+        $network = new SocketNetwork();
         try {
             $this->listener = $network->listen('tcp://[::1]:0', tls: Tls::server($certificate->getCertFile(), $certificate->getKeyFile()));
         } catch (NetworkException) {
@@ -209,7 +209,7 @@ final class TlsTest extends AsyncTestCase
     public function testATlsHandshakeThatNeverEndsIsBoundByTheConnectTimeout(): void
     {
         $certificate = SelfSignedCertificate::create($this->directory);
-        $network = new AmpNetwork();
+        $network = new SocketNetwork();
         $this->listener = $network->listen('tcp://127.0.0.1:0');   // accepts, never speaks TLS
         $listener = $this->listener;
         $held = [];

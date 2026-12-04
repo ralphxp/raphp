@@ -8,7 +8,6 @@ use Amp\Http\Client\Connection\DefaultConnectionFactory;
 use Amp\Http\Client\Connection\UnlimitedConnectionPool;
 use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\HttpException;
-use Amp\Socket\ClientTlsContext;
 use Amp\Socket\ConnectContext;
 use Amp\Socket\DnsSocketConnector;
 use Amp\Websocket\Client\Rfc6455ConnectionFactory;
@@ -23,6 +22,8 @@ use Raphp\Http\Internal\BoundedConnectionFactory;
 use Raphp\Network\Dns;
 use Raphp\Network\NetworkException;
 use Raphp\Network\Tls;
+use Raphp\Socket\ClientTlsContext;
+use Raphp\Socket\Internal\AmpTls;
 use Raphp\WebSocket\Internal\Parts;
 
 /**
@@ -46,7 +47,7 @@ final readonly class WebSocketConnector
         }
         Dns::install();   // names resolved without ever blocking (F87)
         $http = (new HttpClientBuilder())
-            ->usingPool(new UnlimitedConnectionPool(new BoundedConnectionFactory(new DefaultConnectionFactory(new DnsSocketConnector(), (new ConnectContext())->withTcpNoDelay()->withTlsContext($tls ?? Tls::client())))))
+            ->usingPool(new UnlimitedConnectionPool(new BoundedConnectionFactory(new DefaultConnectionFactory(new DnsSocketConnector(), (new ConnectContext())->withTcpNoDelay()->withTlsContext(AmpTls::client($tls ?? Tls::client()))))))
             ->retry(0)
             ->followRedirects(0)
             ->build();

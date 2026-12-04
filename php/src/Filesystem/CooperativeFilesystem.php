@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Filesystem;
 
-use Amp\ByteStream\ReadableStream;
 use InvalidArgumentException;
 use Raphp\Async\Cancellation;
 use Raphp\Filesystem\Internal\TimeSlice;
+use Raphp\Stream\ReadableStream;
 
 /**
  * The default {@see Filesystem}: ordinary PHP file functions, used in small pieces, with the event loop

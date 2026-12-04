@@ -4,17 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Network;
 
-use Amp\Dns\DnsConfig;
-use Amp\Dns\DnsException;
 use Amp\Dns\DnsResolver;
 
 use function Amp\Dns\dnsResolver;
 
-use Amp\Dns\HostLoader;
-use Amp\Dns\Rfc1035StubDnsResolver;
-use Amp\Dns\StaticDnsConfigLoader;
-use Amp\Dns\UnixDnsConfigLoader;
-use Amp\Socket\UdpSocket;
 use PHPUnit\Framework\Attributes\Group;
 
 use function Raphp\Async\async;
@@ -24,19 +17,26 @@ use Raphp\Async\DeferredCancellation;
 
 use function Raphp\Async\delay;
 
+use Raphp\Dns\DnsConfig;
+use Raphp\Dns\DnsException;
+use Raphp\Dns\Internal\AmpResolver;
+use Raphp\Dns\ResolvConfLoader;
+use Raphp\Dns\Resolver;
+use Raphp\Dns\StaticConfigLoader;
 use Raphp\Http\HttpClient;
-use Raphp\Network\AmpNetwork;
 use Raphp\Network\Dns;
-use Raphp\Network\Internal\FallbackDnsConfigLoader;
 use Raphp\Network\NetworkException;
+use Raphp\Network\SocketNetwork;
+use Raphp\Socket\UdpSocket;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\WebSocket\WebSocketConnector;
 use Revolt\EventLoop;
 
 /**
- * Name resolution (plan P8.1) against a small nameserver of the test's own on UDP loopback: the loop keeps ticking
- * while an answer takes 300 ms; with no `resolv.conf` the resolver asks the glibc default instead of falling back to
- * a blocking lookup (F87); errors, timeouts and cancelling.
+ * Name resolution through `Network` (plan P8.1; Raphp's resolver since P10.3c) against a small nameserver of the
+ * test's own on UDP loopback: the loop keeps ticking while an answer takes 300 ms; with no `resolv.conf` the resolver
+ * asks the C library's default instead of a blocking lookup (F87); errors, timeouts and cancelling. The resolver's own
+ * details are in `Tests\Dns`.
  */
 #[Group('slow')]
 final class DnsTest extends AsyncTestCase
@@ -55,11 +55,11 @@ final class DnsTest extends AsyncTestCase
     protected function setUp(): void
     {
         parent::setUp();
-        new AmpNetwork();   // installs Raphp's resolver, if nothing has yet, before the one to restore is noted
+        new SocketNetwork();   // installs Raphp's resolver, if nothing has yet, before the one to restore is noted
         $this->previous = dnsResolver();
         $this->hosts = sys_get_temp_dir() . '/raphp-hosts-' . bin2hex(random_bytes(6));
         file_put_contents($this->hosts, "127.0.0.1 from-hosts.raphp.test\n::1 from-hosts.raphp.test\n");
-        $socket = (new AmpNetwork())->bindUdp('udp://127.0.0.1:0');
+        $socket = (new SocketNetwork())->bindUdp('udp://127.0.0.1:0');
         $this->nameserver = $socket;
         async(function () use ($socket): void {
             while (($datagram = $socket->receive()) !== null) {
@@ -85,13 +85,12 @@ final class DnsTest extends AsyncTestCase
 
     public function testTheLoopKeepsTickingWhileANameIsResolved(): void
     {
-        dnsResolver(new Rfc1035StubDnsResolver(null, new StaticDnsConfigLoader(new DnsConfig([$this->nameserverAddress()]))));
-        $network = new AmpNetwork();
+        $network = $this->network();
         $listener = $network->listen('tcp://127.0.0.1:0');
         $address = $listener->getAddress();
-        self::assertInstanceOf(\Amp\Socket\InternetAddress::class, $address);
+        self::assertInstanceOf(\Raphp\Socket\InternetAddress::class, $address);
         $port = $address->getPort();
-        $network->resolve('fast.raphp.test');   // the first lookup loads the DNS library's classes, about 50 ms here
+        $network->resolve('fast.raphp.test');   // the first lookup loads the resolver's classes
         $this->asked = [];
 
         $started = hrtime(true);
@@ -108,44 +107,21 @@ final class DnsTest extends AsyncTestCase
         $listener->close();
     }
 
-    public function testWithoutResolvConfTheGlibcDefaultIsAskedInsteadOfABlockingLookup(): void
+    public function testWithoutResolvConfTheCLibraryDefaultIsAskedInsteadOfABlockingLookup(): void
     {
-        $hosts = new HostLoader($this->hosts);
-        $missing = new UnixDnsConfigLoader('/nonexistent/resolv.conf', $hosts);
+        $config = (new ResolvConfLoader('/nonexistent/resolv.conf', $this->hosts))->load();
+        self::assertSame(['127.0.0.1:53'], $config->nameservers, 'what glibc asks when resolv.conf is missing');
 
-        // Amp alone: its configuration fails, and every name goes to the blocking gethostbynamel(); our nameserver,
-        // which stands for 127.0.0.1:53 here, is never asked.
-        $amp = new Rfc1035StubDnsResolver(null, $missing);
-        $warnings = [];
-        set_error_handler(static function (int $level, string $message) use (&$warnings): bool {
-            $warnings[] = $message;
-
-            return true;
-        }, E_USER_WARNING);
-        try {
-            $amp->resolve('control.raphp.invalid');
-        } catch (DnsException) {
-        } finally {
-            restore_error_handler();
-        }
-        self::assertSame([], $this->asked, 'Amp did not ask over the network');
-        self::assertCount(1, $warnings);
-        self::assertStringContainsString('falling back to synchronous, blocking resolver', $warnings[0]);
-
-        $resolver = new Rfc1035StubDnsResolver(null, new FallbackDnsConfigLoader($missing, $hosts, $this->nameserverAddress()));
-        self::assertSame(['127.0.0.1', '::1'], array_map(static fn($record): string => $record->getValue(), $resolver->resolve('from-hosts.raphp.test')), 'the hosts file still answers');
+        $resolver = new Resolver(new StaticConfigLoader(new DnsConfig([$this->nameserverAddress()], $config->hosts)));
+        self::assertSame(['127.0.0.1', '::1'], array_map(static fn($record): string => $record->value, $resolver->resolve('from-hosts.raphp.test')), 'the hosts file still answers');
         self::assertSame([], $this->asked);
-        self::assertSame('127.0.0.1', $resolver->resolve('fast.raphp.test')[0]->getValue());
-        self::assertSame(['fast.raphp.test', 'fast.raphp.test'], $this->asked, 'the fallback nameserver was asked');
-
-        $loaded = new FallbackDnsConfigLoader(new StaticDnsConfigLoader(new DnsConfig(['192.0.2.1:53'])), $hosts, $this->nameserverAddress());
-        self::assertSame(['192.0.2.1:53'], $loaded->loadConfig()->getNameservers(), 'a usable configuration is taken as it is');
+        self::assertSame('127.0.0.1', $resolver->resolve('fast.raphp.test')[0]->value);
+        self::assertSame(['fast.raphp.test', 'fast.raphp.test'], $this->asked, 'the nameserver was asked, over the network');
     }
 
     public function testErrorsTimeoutsAndCancelling(): void
     {
-        dnsResolver(new Rfc1035StubDnsResolver(null, new StaticDnsConfigLoader(new DnsConfig([$this->nameserverAddress()]))));
-        $network = new AmpNetwork();
+        $network = $this->network();
 
         self::assertSame(['192.0.2.7'], $network->resolve('192.0.2.7'), 'an address is its own answer');
         self::assertSame(['::1'], $network->resolve('::1'));
@@ -192,19 +168,22 @@ final class DnsTest extends AsyncTestCase
 
     public function testTheResolverIsInstalledOncePerLoopAndAResolverOfYourOwnStays(): void
     {
-        new AmpNetwork();
-        $installed = dnsResolver();
-        self::assertInstanceOf(Rfc1035StubDnsResolver::class, $installed);
-        $loader = new \ReflectionProperty(Rfc1035StubDnsResolver::class, 'configLoader');
-        self::assertInstanceOf(FallbackDnsConfigLoader::class, $loader->getValue($installed));
+        new SocketNetwork();
+        self::assertInstanceOf(AmpResolver::class, dnsResolver(), 'Amp\'s clients resolve through Raphp\'s resolver');
+        self::assertSame(Dns::resolver(), Dns::resolver(), 'one resolver per loop, so one cache');
 
-        $mine = new Rfc1035StubDnsResolver();
+        $mine = new AmpResolver(new Resolver());
         dnsResolver($mine);
-        new AmpNetwork();
+        new SocketNetwork();
         new HttpClient();
         new WebSocketConnector();
         Dns::install();
         self::assertSame($mine, dnsResolver());
+    }
+
+    private function network(): SocketNetwork
+    {
+        return new SocketNetwork(new Resolver(new StaticConfigLoader(new DnsConfig([$this->nameserverAddress()], timeout: 1.0))));
     }
 
     private function nameserverAddress(): string

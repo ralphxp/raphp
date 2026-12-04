@@ -21,8 +21,8 @@ Constants:
 
 ```php
 public function __construct(
-    private readonly Amp\ByteStream\ReadableStream $input,
-    private readonly Amp\ByteStream\WritableStream $output,
+    private readonly Raphp\Stream\ReadableStream $input,
+    private readonly Raphp\Stream\WritableStream $output,
     private readonly mixed $resource = NULL,
 )
 ```

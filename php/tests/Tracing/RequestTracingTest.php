@@ -57,7 +57,7 @@ final class RequestTracingTest extends AsyncTestCase
         $id = $response->getHeader('x-request-id');
         self::assertIsString($id);
         self::assertMatchesRegularExpression('/\A[0-9a-f]{32}\z/', $id, 'an untrusted header is not taken');
-        self::assertSame($id, \Amp\ByteStream\buffer($response->getBody()));
+        self::assertSame($id, \Raphp\Stream\buffer($response->getBody()));
         [$handling, $span] = $this->logs->getRecords();
         self::assertSame($id, $handling->context['trace']);
         self::assertSame('span http.request', $span->message);

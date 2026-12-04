@@ -102,7 +102,7 @@ final class CsrfProtectionTest extends AsyncTestCase
         ] as $i => [$request, $why]) {
             $response = $this->send($csrf, $request);
             self::assertSame(403, $response->getStatus(), "#{$i}");
-            self::assertSame("CSRF check failed: {$why}\n", \Amp\ByteStream\buffer($response->getBody()), "#{$i}");
+            self::assertSame("CSRF check failed: {$why}\n", \Raphp\Stream\buffer($response->getBody()), "#{$i}");
         }
     }
 
@@ -132,7 +132,7 @@ final class CsrfProtectionTest extends AsyncTestCase
         ] as $i => [$headers, $why]) {
             $response = $post($headers);
             self::assertSame(403, $response->getStatus(), "#{$i}");
-            self::assertSame("CSRF check failed: {$why}\n", \Amp\ByteStream\buffer($response->getBody()), "#{$i}");
+            self::assertSame("CSRF check failed: {$why}\n", \Raphp\Stream\buffer($response->getBody()), "#{$i}");
         }
 
         foreach ([
@@ -164,7 +164,7 @@ final class CsrfProtectionTest extends AsyncTestCase
 
         self::assertSame(413, $response->getStatus());
         self::assertSame('text/plain; charset=utf-8', $response->getHeader('content-type'));
-        self::assertSame("the form is over 10 bytes\n", \Amp\ByteStream\buffer($response->getBody()));
+        self::assertSame("the form is over 10 bytes\n", \Raphp\Stream\buffer($response->getBody()));
     }
 
     public function testATrustedOriginMustBeJustAnOrigin(): void

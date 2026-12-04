@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Network;
 
-use Amp\Socket\Socket;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\NullLogger;
@@ -21,13 +20,14 @@ use Raphp\Ipc\Codec\JsonLineCodec;
 use Raphp\Ipc\Message\EnvelopeReader;
 use Raphp\Ipc\Message\Hello;
 use Raphp\Ipc\Protocol;
-use Raphp\Network\AmpNetwork;
 use Raphp\Network\NetworkException;
+use Raphp\Network\SocketNetwork;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;
 use Raphp\Rpc\HandlerRegistry;
 use Raphp\Rpc\RpcPeer;
 use Raphp\Rpc\RpcPeerOptions;
+use Raphp\Socket\Socket;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\WorkerFixture;
 use Revolt\EventLoop;
@@ -38,14 +38,14 @@ use Revolt\EventLoop;
  */
 final class NetworkTest extends AsyncTestCase
 {
-    private AmpNetwork $network;
+    private SocketNetwork $network;
 
     private string $folder = '';
 
     protected function setUp(): void
     {
         parent::setUp();
-        $this->network = new AmpNetwork();
+        $this->network = new SocketNetwork();
         $this->folder = sys_get_temp_dir() . '/raphp-net-' . bin2hex(random_bytes(4));
         mkdir($this->folder);
     }
@@ -204,27 +204,27 @@ final class NetworkTest extends AsyncTestCase
     }
 
     /**
-     * @return iterable<string, array{\Closure(AmpNetwork): mixed, string}>
+     * @return iterable<string, array{\Closure(SocketNetwork): mixed, string}>
      */
     public static function refused(): iterable
     {
-        yield 'no scheme' => [static fn(AmpNetwork $n) => $n->connect('127.0.0.1:80'), 'is not an address here: it starts with tcp://, unix://'];
-        yield 'http is not a socket' => [static fn(AmpNetwork $n) => $n->connect('http://example.com:80'), 'is not an address here'];
-        yield 'tls comes later' => [static fn(AmpNetwork $n) => $n->connect('tls://example.com:443'), 'is not an address here'];
-        yield 'udp for a stream' => [static fn(AmpNetwork $n) => $n->listen('udp://127.0.0.1:0'), 'is not an address here'];
-        yield 'tcp for datagrams' => [static fn(AmpNetwork $n) => $n->bindUdp('tcp://127.0.0.1:0'), 'is not an address here: it starts with udp://'];
-        yield 'no port' => [static fn(AmpNetwork $n) => $n->connect('tcp://localhost'), 'needs a host and a port'];
-        yield 'port too big' => [static fn(AmpNetwork $n) => $n->listen('tcp://127.0.0.1:70000'), 'needs a host and a port'];
-        yield 'a path in a tcp address' => [static fn(AmpNetwork $n) => $n->connect('tcp://host:80/x'), 'needs a host and a port'];
-        yield 'a relative unix path' => [static fn(AmpNetwork $n) => $n->connect('unix://relative.sock'), 'needs an absolute path'];
-        yield 'a unix path too long' => [static fn(AmpNetwork $n) => $n->listen('unix:///' . str_repeat('a', 120)), 'needs an absolute path of at most 107 bytes'];
-        yield 'a zero timeout' => [static fn(AmpNetwork $n) => $n->connect('tcp://127.0.0.1:9', 0.0), 'a connect timeout must be a positive number'];
-        yield 'a zero backlog' => [static fn(AmpNetwork $n) => $n->listen('tcp://127.0.0.1:0', 0), 'a backlog is at least 1'];
-        yield 'a control character is shown escaped' => [static fn(AmpNetwork $n) => $n->connect("tcp://a\nb:1"), '"tcp://a\nb:1" needs a host and a port'];
+        yield 'no scheme' => [static fn(SocketNetwork $n) => $n->connect('127.0.0.1:80'), 'is not an address here: it starts with tcp://, unix://'];
+        yield 'http is not a socket' => [static fn(SocketNetwork $n) => $n->connect('http://example.com:80'), 'is not an address here'];
+        yield 'tls comes later' => [static fn(SocketNetwork $n) => $n->connect('tls://example.com:443'), 'is not an address here'];
+        yield 'udp for a stream' => [static fn(SocketNetwork $n) => $n->listen('udp://127.0.0.1:0'), 'is not an address here'];
+        yield 'tcp for datagrams' => [static fn(SocketNetwork $n) => $n->bindUdp('tcp://127.0.0.1:0'), 'is not an address here: it starts with udp://'];
+        yield 'no port' => [static fn(SocketNetwork $n) => $n->connect('tcp://localhost'), 'needs a host and a port'];
+        yield 'port too big' => [static fn(SocketNetwork $n) => $n->listen('tcp://127.0.0.1:70000'), 'needs a host and a port'];
+        yield 'a path in a tcp address' => [static fn(SocketNetwork $n) => $n->connect('tcp://host:80/x'), 'needs a host and a port'];
+        yield 'a relative unix path' => [static fn(SocketNetwork $n) => $n->connect('unix://relative.sock'), 'needs an absolute path'];
+        yield 'a unix path too long' => [static fn(SocketNetwork $n) => $n->listen('unix:///' . str_repeat('a', 120)), 'needs an absolute path of at most 107 bytes'];
+        yield 'a zero timeout' => [static fn(SocketNetwork $n) => $n->connect('tcp://127.0.0.1:9', 0.0), 'a connect timeout must be a positive number'];
+        yield 'a zero backlog' => [static fn(SocketNetwork $n) => $n->listen('tcp://127.0.0.1:0', 0), 'a backlog is at least 1'];
+        yield 'a control character is shown escaped' => [static fn(SocketNetwork $n) => $n->connect("tcp://a\nb:1"), '"tcp://a\nb:1" needs a host and a port'];
     }
 
     /**
-     * @param \Closure(AmpNetwork): mixed $call
+     * @param \Closure(SocketNetwork): mixed $call
      */
     #[DataProvider('refused')]
     public function testAddressesThatAreNotForThisCallAreRefusedBeforeAnythingIsTried(\Closure $call, string $message): void

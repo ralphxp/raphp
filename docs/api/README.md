@@ -12,6 +12,7 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Core\Container`](Core-Container.md) | `ContainerFactory` |
 | [`Raphp\Core\Logging`](Core-Logging.md) | `LineLogFormatter`, `LogLevel`, `LoggerFactory` |
 | [`Raphp\Crypto`](Crypto.md) | `Crypto`, `CryptoException` |
+| [`Raphp\Dns`](Dns.md) | `ConfigLoader`, `DnsConfig`, `DnsException`, `DnsTimeoutException`, `HostsFile`, `Record`, `RecordType`, `ResolvConfLoader`, `Resolver`, `StaticConfigLoader`, `SystemConfigLoader`, `WindowsConfigLoader` |
 | [`Raphp\Error`](Error.md) | `ApplicationException`, `ErrorCode`, `InternalErrorException`, `InvalidParamsException`, `MethodNotFoundException`, `PayloadTooLargeException`, `ProtocolException`, `RaphpException`, `RequestCancelledException`, `RequestTimeoutException`, `RpcException`, `Text`, `WorkerCrashedException`, `WorkerUnavailableException` |
 | [`Raphp\Filesystem`](Filesystem.md) | `CooperativeFilesystem`, `CooperativeReadStream`, `FileNotFoundException`, `FileStat`, `FileType`, `Filesystem`, `FilesystemException`, `Path` |
 | [`Raphp\Http`](Http.md) | `ClientLimits`, `Cookies`, `CsrfProtection`, `Form`, `FormReader`, `HttpClient`, `HttpClientException`, `HttpServer`, `MemorySessionStorage`, `RequestTracing`, `Router`, `ServerLimits`, `Session`, `SessionException`, `Sessions`, `UploadedFile`, `Url`, `UrlGenerator`, `UrlSigner` |
@@ -19,14 +20,15 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Ipc\Codec`](Ipc-Codec.md) | `Codec`, `Decoder`, `JsonLineCodec` |
 | [`Raphp\Ipc\Message`](Ipc-Message.md) | `Bye`, `Cancel`, `Envelope`, `EnvelopeReader`, `Event`, `Hello`, `Kind`, `Ping`, `Pong`, `Request`, `Response` |
 | [`Raphp\Ipc\Transport`](Ipc-Transport.md) | `StreamTransport`, `Transport` |
-| [`Raphp\Network`](Network.md) | `AmpNetwork`, `Dns`, `Network`, `NetworkException`, `SelfSignedCertificate`, `Tls` |
+| [`Raphp\Network`](Network.md) | `Dns`, `Network`, `NetworkException`, `SelfSignedCertificate`, `SocketNetwork`, `Tls` |
 | [`Raphp\Process`](Process.md) | `Channel`, `ChannelFactory`, `CommandException`, `CommandOutputLimitException`, `CommandTimeoutException`, `ExitStatus`, `InheritedChannel`, `OrphanGuard`, `OutputStream`, `ProcessResult`, `ProcessRunner`, `ProcessSpawner`, `SelfCommand`, `SpawnException`, `WorkerHandle`, `WorkerSpec` |
 | [`Raphp\Rpc`](Rpc.md) | `AttributeHandlers`, `Blob`, `HandlerRegistry`, `MethodCatalog`, `MethodDescriptor`, `MiddlewareStack`, `NullProgressReporter`, `ProgressReporter`, `RpcHandler`, `RpcMiddleware`, `RpcPeer`, `RpcPeerOptions`, `RpcRequest`, `RpcResponse` |
 | [`Raphp\Rpc\Attribute`](Rpc-Attribute.md) | `Idempotent`, `RpcMethod` |
 | [`Raphp\Rpc\Middleware`](Rpc-Middleware.md) | `ErrorMappingMiddleware`, `RetryMiddleware`, `TimingMiddleware`, `TraceIdMiddleware` |
 | [`Raphp\Runtime`](Runtime.md) | `Accelerator`, `Accelerators` |
 | [`Raphp\Runtime\Libc`](Runtime-Libc.md) | `DescriptorGuard`, `LibcException`, `MemoryFile`, `ParentDeathSignal` |
-| [`Raphp\Stream`](Stream.md) | `CompressingStream`, `CompressionException`, `CompressionFormat`, `DecompressingStream`, `LineBuffer`, `LineReader`, `LineTooLongException`, `ProgressStream` |
+| [`Raphp\Socket`](Socket.md) | `Certificate`, `ClientTlsContext`, `InternetAddress`, `PendingAcceptError`, `ResourceServerSocket`, `ResourceSocket`, `ResourceUdpSocket`, `ServerSocket`, `ServerTlsContext`, `Socket`, `SocketAddress`, `SocketException`, `TlsException`, `TlsInfo`, `TlsVersion`, `UdpSocket`, `UnixAddress` |
+| [`Raphp\Stream`](Stream.md) | `BufferException`, `ClosedException`, `CompressingStream`, `CompressionException`, `CompressionFormat`, `DecompressingStream`, `LineBuffer`, `LineReader`, `LineTooLongException`, `PendingReadError`, `ProgressStream`, `ReadableBuffer`, `ReadableIterableStream`, `ReadableResourceStream`, `ReadableStream`, `ReadsInChunks`, `StreamException`, `WritableBuffer`, `WritableResourceStream`, `WritableStream` |
 | [`Raphp\Supervisor`](Supervisor.md) | `RecyclePolicy`, `RestartPolicy`, `Routing`, `Supervisor`, `WorkerDefinition`, `WorkerEvent`, `WorkerEventType`, `WorkerState` |
 | [`Raphp\Tracing`](Tracing.md) | `Span`, `Trace`, `TraceContext`, `TraceProcessor`, `Tracer` |
 | [`Raphp\Ui`](Ui.md) | `Application`, `Window`, `WorkerClient` |

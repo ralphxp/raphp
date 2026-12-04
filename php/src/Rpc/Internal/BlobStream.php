@@ -4,9 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc\Internal;
 
-use Amp\ByteStream\ReadableStream;
-use Amp\ByteStream\ReadableStreamIteratorAggregate;
-use Amp\ByteStream\StreamException;
 use Amp\Cancellation;
 use Closure;
 use IteratorAggregate;
@@ -14,6 +11,9 @@ use IteratorAggregate;
 use function Raphp\Async\delay;
 
 use Raphp\Async\Internal\AmpBridge;
+use Raphp\Stream\ReadableStream;
+use Raphp\Stream\ReadsInChunks;
+use Raphp\Stream\StreamException;
 use Revolt\EventLoop;
 
 /**
@@ -27,7 +27,7 @@ use Revolt\EventLoop;
  */
 final class BlobStream implements ReadableStream, IteratorAggregate
 {
-    use ReadableStreamIteratorAggregate;
+    use ReadsInChunks;
 
     private const int CHUNK = 1 << 20;
 

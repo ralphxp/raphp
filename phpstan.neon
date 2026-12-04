@@ -79,6 +79,7 @@ parameters:
       message: 'Application commands run through ProcessRunner (FRAMEWORK 5.1): it gives each command its own process group, bounds its output and stops it cleanly. Workers go through ProcessSpawner (D18).'
       allowIn:
         - php/src/Process/ProcessRunner.php
+        - php/src/Dns/WindowsConfigLoader.php   # ProcessRunner needs setsid, not on Windows until P10.13
   disallowedFunctionCalls:
     -
       function:
@@ -131,7 +132,46 @@ parameters:
         - php/src/Stream/DecompressingStream.php   # implements Amp\ByteStream\ReadableStream
         - php/src/Filesystem/CooperativeReadStream.php   # implements Amp\ByteStream\ReadableStream
         - php/src/Rpc/Internal/BlobStream.php   # implements Amp\ByteStream\ReadableStream
+        - php/src/Stream/ReadableResourceStream.php   # implements Amp\ByteStream\ReadableStream
+        - php/src/Stream/ReadableBuffer.php   # implements Amp\ByteStream\ReadableStream
+        - php/src/Stream/ReadableIterableStream.php   # implements Amp\ByteStream\ReadableStream
+        - php/src/Socket/Socket.php   # a ReadableStream: read() takes Amp's cancellation too
+        - php/src/Socket/ResourceSocket.php   # the same
+        - php/src/Dns/Internal/AmpResolver.php   # implements Amp\Dns\DnsResolver
         - php/src/Http/Internal/BoundedConnectionFactory.php   # implements Amp\Http\Client\Connection\ConnectionFactory
         - php/src/Http/Internal/DropBodyOnRedirect.php   # implements Amp\Http\Client\ApplicationInterceptor
         - php/src/Http/Internal/RetryUnprocessed.php   # implements Amp\Http\Client\ApplicationInterceptor
         - php/tests/Async/*   # tests of the bridge
+        - php/tests/Stream/*   # test streams implement Amp's interface
+    -
+      namespace: 'Amp\ByteStream\*'
+      exclude:
+        - 'Amp\ByteStream\ReadableStream'   # the parameter type for streams from Amp packages, until P10.12
+        - 'Amp\ByteStream\WritableStream'
+      message: 'use Raphp\Stream instead (plan P10.3): the same names and methods'
+      allowIn:
+        - php/src/Stream/ReadableStream.php   # the bridge: Raphp's types extend Amp's until P10.12
+        - php/src/Stream/WritableStream.php
+        - php/src/Stream/StreamException.php
+        - php/src/Process/ProcessRunner.php   # catches the failures of amphp/process's pipes, until P10.10
+        - php/tests/Http/HttpClientTest.php   # catches the failures of Amp's HTTP client, until P10.9
+    -
+      namespace: 'Amp\Socket\*'
+      message: 'use Raphp\Socket instead (plan P10.3b): the same names and methods'
+      allowIn:
+        - php/src/Socket/Internal/AmpTls.php   # Raphp's TLS contexts as Amp's, for the Amp packages below
+        - php/src/Http/HttpServer.php   # Amp's HTTP server binds its own sockets, until P10.4
+        - php/src/Auth/Authenticator.php   # the client address of Amp's server requests, until P10.4
+        - php/src/Http/HttpClient.php   # Amp's HTTP client connects its own sockets, until P10.9
+        - php/src/WebSocket/WebSocketConnector.php   # Amp's WebSocket client, until P10.7
+        - tools/bench/http-target.php   # the amp mode of the benchmark measures Amp's server
+        - php/tests/Auth/AuthenticatorTest.php   # builds Amp server requests, until P10.4
+    -
+      namespace: 'Amp\Dns\*'
+      message: 'use Raphp\Dns instead (plan P10.3c)'
+      allowIn:
+        - php/src/Dns/DnsException.php   # extends Amp's, so Amp's clients handle it, until P10.12
+        - php/src/Dns/Internal/AmpResolver.php   # Raphp's resolver as Amp's, for Amp's clients
+        - php/src/Network/Dns.php   # installs it as Amp's global resolver
+        - php/tests/Network/DnsTest.php   # checks that it is installed
+        - php/tests/Dns/ResolverTest.php   # checks the Amp bridge

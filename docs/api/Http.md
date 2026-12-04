@@ -372,7 +372,7 @@ Its connections never reach a worker: the spawner marks every descriptor close-o
 ```php
 public function __construct(
     private readonly Raphp\Http\ClientLimits $limits = new \Raphp\Http\ClientLimits(),
-    ?Amp\Socket\ClientTlsContext $tls = NULL,
+    ?Raphp\Socket\ClientTlsContext $tls = NULL,
 )
 ```
 
@@ -473,7 +473,7 @@ Adds a middleware around every route; the first added is the outermost. Before `
 ### HttpServer::expose()
 
 ```php
-public function expose(string $address, ?Amp\Socket\ServerTlsContext $tls = NULL): void
+public function expose(string $address, ?Raphp\Socket\ServerTlsContext $tls = NULL): void
 ```
 
 Listens on an address: `127.0.0.1:8080`, `[::1]:8080`, `0.0.0.0:0` (a free port), or `unix:///path.sock`.

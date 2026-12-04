@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Network;
 
-use Amp\Socket\Certificate;
-use Amp\Socket\ClientTlsContext;
-use Amp\Socket\ServerTlsContext;
 use Raphp\Error\Text;
+use Raphp\Socket\Certificate;
+use Raphp\Socket\ClientTlsContext;
+use Raphp\Socket\ServerTlsContext;
 
 /**
  * TLS settings for Raphp's servers and clients (plan P8.1), as Amp's own contexts (O13): `ServerTlsContext` for

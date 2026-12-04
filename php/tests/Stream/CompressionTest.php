@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Stream;
 
-use function Amp\ByteStream\buffer;
-
-use Amp\ByteStream\ReadableBuffer;
-use Amp\ByteStream\ReadableIterableStream;
 use Amp\ByteStream\ReadableStream;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Group;
+
+use function Raphp\Stream\buffer;
+
 use Raphp\Stream\CompressingStream;
 use Raphp\Stream\CompressionException;
 use Raphp\Stream\CompressionFormat;
 use Raphp\Stream\DecompressingStream;
+use Raphp\Stream\ReadableBuffer;
+use Raphp\Stream\ReadableIterableStream;
 use Raphp\Tests\Support\AsyncTestCase;
 
 /**

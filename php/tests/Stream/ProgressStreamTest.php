@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Stream;
 
-use function Amp\ByteStream\pipe;
-
-use Amp\ByteStream\ReadableIterableStream;
-use Amp\ByteStream\WritableBuffer;
 use InvalidArgumentException;
 use Raphp\Async\CancelledException;
 use Raphp\Async\DeferredCancellation;
@@ -15,7 +11,12 @@ use Raphp\Async\DeferredCancellation;
 use function Raphp\Async\delay;
 
 use Raphp\Filesystem\CooperativeFilesystem;
+
+use function Raphp\Stream\pipe;
+
 use Raphp\Stream\ProgressStream;
+use Raphp\Stream\ReadableIterableStream;
+use Raphp\Stream\WritableBuffer;
 use Raphp\Tests\Support\AsyncTestCase;
 use RuntimeException;
 

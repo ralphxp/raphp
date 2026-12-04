@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc;
 
-use Amp\ByteStream\StreamException;
 use Closure;
 use LogicException;
 use Psr\Log\LoggerInterface;
@@ -51,6 +50,7 @@ use Raphp\Rpc\Internal\ClosureProgressReporter;
 use Raphp\Rpc\Internal\OutboundQueue;
 use Raphp\Rpc\Internal\PendingCall;
 use Raphp\Rpc\Internal\Slots;
+use Raphp\Stream\StreamException;
 use Raphp\Tracing\Trace;
 use Raphp\Tracing\TraceContext;
 use Revolt\EventLoop;

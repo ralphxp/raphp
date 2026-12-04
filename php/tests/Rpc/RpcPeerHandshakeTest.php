@@ -234,6 +234,24 @@ final class RpcPeerHandshakeTest extends AsyncTestCase
         self::assertSame('app', $connection->peer->remote()?->name);
     }
 
+    public function testAHelloThatArrivesInTimeRemovesTheTimeoutsTimer(): void
+    {
+        // A timer left behind would hold the event loop (and so the process) for the whole timeout.
+        $before = \Revolt\EventLoop::getIdentifiers();
+        $connection = $this->connect(new RpcPeerOptions(pingInterval: null, handshakeTimeout: 60.0));
+        $this->receiveHello($connection);
+        $timers = static fn(): int => count(array_filter(
+            array_diff(\Revolt\EventLoop::getIdentifiers(), $before),
+            static fn(string $id): bool => \Revolt\EventLoop::getType($id) === \Revolt\EventLoop\CallbackType::Delay && \Revolt\EventLoop::isEnabled($id),
+        ));
+        self::assertSame(1, $timers(), 'waiting for the hello, its timeout runs');
+
+        $connection->raw->send(['kind' => 'hello', 'proto' => 1, 'role' => 'master', 'name' => 'app', 'pid' => 9, 'caps' => []]);
+        $connection->peer->awaitHandshake();
+
+        self::assertSame(0, $timers(), 'once the hello is there, its timeout is gone');
+    }
+
     // ------------------------------------------------------------ saying bye
 
     /**

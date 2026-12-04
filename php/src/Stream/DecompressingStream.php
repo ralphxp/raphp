@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Stream;
 
-use Amp\ByteStream\ReadableStream;
-use Amp\ByteStream\ReadableStreamIteratorAggregate;
 use Amp\Cancellation;
 use Closure;
 use InflateContext;
@@ -30,7 +28,7 @@ use IteratorAggregate;
  */
 final class DecompressingStream implements ReadableStream, IteratorAggregate
 {
-    use ReadableStreamIteratorAggregate;
+    use ReadsInChunks;
 
     /** Input given to zlib at once: deflate's best ratio is about 1,032 to 1, so about 1 MiB out per slice at most. */
     private const int SLICE = 1024;
@@ -52,7 +50,7 @@ final class DecompressingStream implements ReadableStream, IteratorAggregate
      * @throws InvalidArgumentException when the limit is below 1
      */
     public function __construct(
-        private readonly ReadableStream $source,
+        private readonly \Amp\ByteStream\ReadableStream $source,
         private readonly int $maxBytes,
         CompressionFormat $format = CompressionFormat::Gzip,
     ) {

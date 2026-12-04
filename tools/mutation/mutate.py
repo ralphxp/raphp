@@ -72,7 +72,7 @@ FOCUS = {
     'Ui/Theme/Spacing.php': 'ThemeTest',
     'Ui/Theme/CurrentTheme.php': 'ApplicationThemeTest',
     'Ui/Ffi/ShimLocator.php': 'ShimLocatorTest',
-    'Network/AmpNetwork.php': 'NetworkTest',
+    'Network/SocketNetwork.php': 'NetworkTest',
     'Runtime/Libc/MemoryFile.php': 'MemoryFileTest|ShimLocatorTest',
     'Ui/Window.php': 'WindowTest|ApplicationTest',
     'Ui/Widget/Button.php': 'WidgetTest|WidgetShimAgreement',
@@ -197,7 +197,8 @@ def main() -> int:
 
             took = time.time() - began
             slowest.append((took, label))
-            if code != 0 and code != 124 and not ran_tests(output):  # 124: the tests hung, which detects the mutant
+            # 124: the tests hung; a watchdog's 'probably deadlocked': a test hung and was stopped. Both detect the mutant.
+            if code != 0 and code != 124 and 'probably deadlocked' not in output and not ran_tests(output):  # 124: the tests hung, which detects the mutant
                 # PHPUnit stopped before running a test (a usage or configuration error): the mutant proves nothing.
                 print(f'  INVALID   {label}  (no test ran: {output.strip().splitlines()[-1] if output.strip() else "no output"})', flush=True)
                 invalid += 1

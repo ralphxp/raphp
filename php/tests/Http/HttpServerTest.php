@@ -30,7 +30,7 @@ use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Router;
 use Raphp\Http\ServerLimits;
-use Raphp\Network\AmpNetwork;
+use Raphp\Network\SocketNetwork;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\ChildProcess;
 use RuntimeException;
@@ -133,7 +133,7 @@ final class HttpServerTest extends AsyncTestCase
 
         // A client announces 4 MiB and sends one byte past the limit: the server answers then, having read 64 KiB of
         // the 4 MiB. (It also closes the connection, so a client still sending would see a broken pipe.)
-        $socket = (new AmpNetwork())->connect('tcp://' . ($this->server?->addresses()[0] ?? ''));
+        $socket = (new SocketNetwork())->connect('tcp://' . ($this->server?->addresses()[0] ?? ''));
         $socket->write("POST /upload HTTP/1.1\r\nHost: test\r\nContent-Length: " . (4 * 1024 * 1024) . "\r\n\r\n" . str_repeat('b', 64 * 1024 + 1));
         $answer = (string) $socket->read(new TimeoutCancellation(5.0));
         $socket->close();

@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc\Internal;
 
-use Amp\ByteStream\StreamException;
 use Raphp\Rpc\Blob;
 use Raphp\Rpc\Internal\BlobStream;
+use Raphp\Stream\StreamException;
 use Raphp\Tests\Support\AsyncTestCase;
 
 final class BlobStreamTest extends AsyncTestCase

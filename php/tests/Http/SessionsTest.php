@@ -186,6 +186,21 @@ final class SessionsTest extends AsyncTestCase
         self::assertNull($this->call($sessions, $id, static fn(Session $session): mixed => $session->get('user'))[0]);
     }
 
+    public function testAnIdleSessionEndsEvenWhenTheStoreStillKeepsIt(): void
+    {
+        // Another store (files, a database) may keep sessions longer than the idle timeout: the session checks itself.
+        $sessions = $this->sessions(idleTimeout: 60, maxAge: 3600, storage: new MemorySessionStorage(lifetime: 3600, clock: $this->clock));
+        [, $id] = $this->call($sessions, null, static function (Session $session): void {
+            $session->set('user', 'ada');
+        });
+        $this->clock->advance(59);
+        self::assertSame('ada', $this->call($sessions, $id, static fn(Session $session): mixed => $session->get('user'))[0]);
+
+        $this->clock->advance(60);
+
+        self::assertNull($this->call($sessions, $id, static fn(Session $session): mixed => $session->get('user'))[0], 'idle for exactly the timeout: ended');
+    }
+
     public function testASessionInUseStillEndsAtItsMaximumAge(): void
     {
         $sessions = $this->sessions(idleTimeout: 60, maxAge: 150);
@@ -240,6 +255,19 @@ final class SessionsTest extends AsyncTestCase
         self::assertSame('', $response->getCookie('session')?->getValue());
         self::assertSame([], $this->call($sessions, $id, static fn(Session $session): mixed => $session->all())[0]);
 
+        $storage = new MemorySessionStorage(clock: $this->clock);
+        $sessions = $this->sessions(storage: $storage);
+        [, $id] = $this->call($sessions, null, static function (Session $session): void {
+            $session->set('user', 'ada');
+            $session->set('cart', ['tea']);
+        });
+        self::assertSame(1, $storage->count());
+        $this->respond($sessions, $id, static function (Session $session): void {
+            $session->clear();
+        });
+        self::assertSame([], $this->call($sessions, $id, static fn(Session $session): mixed => $session->all())[0], 'every value, not only some');
+        self::assertSame(0, $storage->count(), 'and nothing is left in the store');
+
         [$after, $fresh] = $this->call($sessions, $id, static function (Session $session): mixed {
             $session->clear();
             $session->set('user', 'bob');
@@ -271,6 +299,43 @@ final class SessionsTest extends AsyncTestCase
         }
 
         self::assertSame(1, $this->call($sessions, $id, static fn(Session $session): mixed => $session->get('n'))[0]);
+    }
+
+    public function testAFailedHandlerThatKeepsTheSessionDoesNotHoldItsLock(): void
+    {
+        $sessions = $this->sessions();
+        [, $id] = $this->call($sessions, null, static function (Session $session): void {
+            $session->set('n', 1);
+        });
+        /** @var \ArrayObject<int, Session> $kept */
+        $kept = new \ArrayObject();
+        try {
+            $this->call($sessions, $id, static function (Session $session) use ($kept): never {
+                $session->set('n', 2);
+                $kept[] = $session; // a task started by the handler still holds it
+
+                throw new LogicException('the handler failed');
+            });
+        } catch (LogicException) {
+        }
+
+        $next = async(fn(): mixed => $this->call($sessions, $id, static fn(Session $session): mixed => $session->get('n'))[0]);
+
+        self::assertSame(1, $next->await(new \Raphp\Async\TimeoutCancellation(2.0)), 'the next request of this browser goes on');
+        self::assertCount(1, $kept);
+    }
+
+    public function testARequestThatDoesNotUseTheSessionSendsNoCookie(): void
+    {
+        $sessions = $this->sessions();
+        [, $id] = $this->call($sessions, null, static function (Session $session): void {
+            $session->set('user', 'ada');
+        });
+
+        $response = $this->respond($sessions, $id, static function (Session $session): void {});
+
+        self::assertSame([], $response->getCookies(), 'the browser keeps its cookie; nothing to send');
+        self::assertNull($response->getHeader('cache-control'), 'and the page may be cached as usual');
     }
 
     public function testASessionOverItsSizeLimitFailsClearlyAndKeepsWhatItHad(): void

@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace Raphp\Tests\WebSocket;
 
 use Amp\Http\Server\Request;
-use Amp\Socket\Socket;
 use Amp\Websocket\Client\WebsocketConnection;
 use Amp\Websocket\WebsocketClient;
 use Amp\Websocket\WebsocketCloseCode;
@@ -23,8 +22,9 @@ use function Raphp\Async\delay;
 
 use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\HttpServer;
-use Raphp\Network\AmpNetwork;
 use Raphp\Network\NetworkException;
+use Raphp\Network\SocketNetwork;
+use Raphp\Socket\Socket;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\WebSocket\Broadcaster;
 use Raphp\WebSocket\WebSocketConnector;
@@ -295,7 +295,7 @@ final class WebSocketTest extends AsyncTestCase
             }
         }
 
-        $listener = (new AmpNetwork())->listen('tcp://127.0.0.1:0');
+        $listener = (new SocketNetwork())->listen('tcp://127.0.0.1:0');
         $address = $listener->getAddress()->toString();
         $listener->close();
         $started = microtime(true);
@@ -408,7 +408,7 @@ final class WebSocketTest extends AsyncTestCase
     /** A handshake over a plain socket, which then answers nothing, not even pings. */
     private function rawHandshake(): Socket
     {
-        $socket = (new AmpNetwork())->connect('tcp://' . substr($this->url, 5, (int) strpos($this->url, '/ws') - 5));
+        $socket = (new SocketNetwork())->connect('tcp://' . substr($this->url, 5, (int) strpos($this->url, '/ws') - 5));
         $key = base64_encode(random_bytes(16));
         $socket->write("GET /ws HTTP/1.1\r\nHost: test\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: {$key}\r\nSec-WebSocket-Version: 13\r\n\r\n");
         $answer = '';

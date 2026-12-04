@@ -14,7 +14,7 @@ use InvalidArgumentException;
  * A line ends at "\n"; one "\r" just before it is dropped too, so "\r\n" works. Other "\r" stay.
  * Empty lines are lines. The bytes are not interpreted: nothing here assumes UTF-8.
  *
- * Unlike `Amp\ByteStream\splitLines()` it has a limit: a source that never sends a newline cannot make
+ * Unlike `Raphp\Stream\splitLines()` it has a limit: a source that never sends a newline cannot make
  * it grow without bound (finding F54). A line longer than `$maxLineBytes` (not counting the line
  * ending) raises {@see LineTooLongException} and the buffer is emptied. Each chunk is scanned once,
  * so a very long line arriving in small chunks costs time in proportion to its length, not its square.

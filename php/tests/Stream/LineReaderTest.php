@@ -4,11 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Stream;
 
-use Amp\ByteStream\ReadableIterableStream;
 use Amp\ByteStream\ReadableStream;
-
-use function Amp\ByteStream\splitLines;
-
 use InvalidArgumentException;
 use Raphp\Async\CancelledException;
 use Raphp\Async\DeferredCancellation;
@@ -18,6 +14,10 @@ use function Raphp\Async\delay;
 use Raphp\Filesystem\CooperativeFilesystem;
 use Raphp\Stream\LineReader;
 use Raphp\Stream\LineTooLongException;
+use Raphp\Stream\ReadableIterableStream;
+
+use function Raphp\Stream\splitLines;
+
 use Raphp\Tests\Support\AsyncTestCase;
 use Revolt\EventLoop;
 

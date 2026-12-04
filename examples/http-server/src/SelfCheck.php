@@ -6,7 +6,6 @@ namespace Raphp\Examples\HttpServer;
 
 use Amp\Http\Client\Request;
 use Amp\Http\Client\Response;
-use Amp\Socket\ClientTlsContext;
 use Amp\Websocket\Client\WebsocketConnection;
 use Closure;
 
@@ -16,6 +15,7 @@ use function Raphp\Async\delay;
 use Raphp\Async\Future;
 use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\HttpClient;
+use Raphp\Socket\ClientTlsContext;
 use Raphp\WebSocket\WebSocketConnector;
 use Throwable;
 
