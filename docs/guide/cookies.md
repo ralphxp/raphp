@@ -12,8 +12,8 @@ This server counts a visitor's visits in a signed cookie. Save it as `apps/visit
 
 declare(strict_types=1);
 
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;

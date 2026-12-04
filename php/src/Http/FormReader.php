@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Raphp\Http;
 
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\HttpErrorException;
-use Amp\Http\Server\Request;
 use InvalidArgumentException;
 use Raphp\Async\Cancellation;
 use Raphp\Http\Internal\MultipartReader;
+use Raphp\Http\Server\HttpErrorException;
+use Raphp\Http\Server\Request;
 
 /**
  * Reads a form from a request (plan P9.3): `application/x-www-form-urlencoded` and `multipart/form-data`, with files.

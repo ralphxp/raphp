@@ -261,8 +261,8 @@ declare(strict_types=1);
 namespace App\Tests;
 
 use Amp\Http\Client\Request as ClientRequest;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
 use Raphp\Http\HttpClient;

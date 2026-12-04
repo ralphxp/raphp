@@ -4,31 +4,28 @@ declare(strict_types=1);
 
 namespace Raphp\Http;
 
-use Amp\Http\Server\DefaultErrorHandler;
-use Amp\Http\Server\Driver\DefaultHttpDriverFactory;
-use Amp\Http\Server\Middleware;
-
-use function Amp\Http\Server\Middleware\stackMiddleware;
-
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler;
-use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
-use Amp\Http\Server\Response;
-use Amp\Http\Server\SocketHttpServer;
-use Amp\Socket\BindContext;
 use Closure;
 use LogicException;
 use Psr\Log\LoggerInterface;
 use Raphp\Core\Kernel;
 use Raphp\Http\Internal\ErrorBoundary;
+use Raphp\Http\Server\ClosureRequestHandler;
+use Raphp\Http\Server\Middleware;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\RequestHandler;
+use Raphp\Http\Server\Response;
+use Raphp\Http\Server\Server;
+
+use function Raphp\Http\Server\stackMiddleware;
+
 use Raphp\Network\NetworkException;
-use Raphp\Socket\Internal\AmpTls;
 use Raphp\Socket\ServerTlsContext;
 use Raphp\WebSocket\WebSocketEndpoint;
 use Throwable;
 
 /**
- * An HTTP server for a Raphp application (plan P7.2, `docs/protocol/http.md`), over amphp/http-server.
+ * An HTTP server for a Raphp application (plan P7.2, `docs/protocol/http.md`), on Raphp's own HTTP/1.1 core since P10.4
+ * ({@see Server}; HTTP/2 comes back in P10.6, D95).
  *
  * ```php
  * $server = new HttpServer($logger);
@@ -38,7 +35,7 @@ use Throwable;
  * $server->start();
  * ```
  *
- * Middleware is Amp's own (`Amp\Http\Server\Middleware`, O13), run in the order added, the first outermost. Every
+ * Middleware (`Raphp\Http\Server\Middleware`, the interface Amp's had, O13) runs in the order added, the first outermost. Every
  * handler sits inside an error boundary: one that throws is logged and answered 500, and the server carries on.
  * Stopping stops accepting, then lets the requests in flight finish; the kernel's shutdown budget bounds that wait.
  */
@@ -55,7 +52,7 @@ final class HttpServer
     /** @var list<WebSocketEndpoint> */
     private array $websockets = [];
 
-    private ?SocketHttpServer $server = null;
+    private ?Server $server = null;
 
     public function __construct(
         private readonly LoggerInterface $logger,
@@ -142,68 +139,37 @@ final class HttpServer
         if ($this->exposed === []) {
             throw new LogicException('expose an address before starting the server');
         }
-
-        $server = SocketHttpServer::createForDirectAccess(
-            $this->logger,
-            enableCompression: $this->limits->compression,
-            connectionLimit: self::positive($this->limits->connections),
-            connectionLimitPerIp: self::positive($this->limits->connectionsPerIp),
-            concurrencyLimit: self::positive($this->limits->concurrentRequests),
-            httpDriverFactory: new DefaultHttpDriverFactory(
-                $this->logger,
-                streamTimeout: $this->limits->streamTimeout,
-                connectionTimeout: $this->limits->connectionTimeout,
-                headerSizeLimit: self::positive($this->limits->headerBytes),
-                bodySizeLimit: $this->limits->bodyBytes,
-            ),
-        );
         foreach ($this->websockets as $endpoint) {
-            $endpoint->bind($server);
+            $endpoint->bind($this);
+        }
+        $server = new Server($this->logger, $this->limits);
+        foreach ($this->exposed as [$address, $tls]) {
+            // an address without a scheme is TCP, as Amp's server took it
+            $server->expose(str_contains($address, '://') ? $address : "tcp://{$address}", $tls);
         }
         try {
-            foreach ($this->exposed as [$address, $tls]) {
-                // TCP_NODELAY: without it Nagle's algorithm holds a response back until the client's delayed ACK, about
-                // 40 ms per request on Linux (measured, F77). A Unix socket has no Nagle, and takes no such option.
-                $context = str_starts_with($address, 'unix://') ? new BindContext() : (new BindContext())->withTcpNoDelay();
-                $server->expose($address, $tls === null ? $context : $context->withTlsContext(AmpTls::server($tls)));
-            }
-            $server->start(stackMiddleware($this->router, ...[...$this->middleware, new ErrorBoundary($this->logger)]), new DefaultErrorHandler());
+            $server->start(stackMiddleware($this->router, ...[...$this->middleware, new ErrorBoundary($this->logger)]));
         } catch (Throwable $error) {
             throw new NetworkException('the HTTP server cannot listen on ' . implode(', ', array_column($this->exposed, 0)) . ': ' . $error->getMessage(), 0, $error);
         }
         $this->server = $server;
     }
 
-    /** Stops accepting, then waits for the requests in flight to be answered. Safe to call twice or before start. */
+    /** Stops accepting, closes WebSocket connections (1001), and lets the requests in flight finish. */
     public function stop(): void
     {
         $server = $this->server;
         $this->server = null;
+        foreach ($this->websockets as $endpoint) {
+            $endpoint->stop();
+        }
         $server?->stop();
     }
 
-    /**
-     * The addresses it listens on, as bound (a port of 0 shows the one it got). Empty when not started.
-     *
-     * @return list<string>
-     */
+    /** @return list<string> the addresses listened on (`127.0.0.1:43211`) */
     public function addresses(): array
     {
-        return array_map(static fn($server): string => (string) $server->getAddress(), $this->server?->getServers() ?? []);
-    }
-
-    /**
-     * A limit as Amp's types want it; `ServerLimits` has already refused anything below 1.
-     *
-     * @return positive-int
-     */
-    private static function positive(int $value): int
-    {
-        if ($value < 1) {
-            throw new LogicException("a server limit of {$value} reached the server");
-        }
-
-        return $value;
+        return array_map(static fn($address): string => (string) $address, $this->server?->getAddresses() ?? []);
     }
 
     private function notStarted(): void

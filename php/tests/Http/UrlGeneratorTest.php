@@ -7,10 +7,6 @@ namespace Raphp\Tests\Http;
 use Amp\Http\Client\HttpClient;
 use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\Request as ClientRequest;
-use Amp\Http\Server\Driver\Client;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
-use Amp\Http\Server\Response;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use League\Uri\Http;
@@ -20,10 +16,14 @@ use Monolog\Logger;
 use Raphp\Crypto\Crypto;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Router;
+use Raphp\Http\Server\ClosureRequestHandler;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Http\UrlGenerator;
 use Raphp\Http\UrlSigner;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\MovableClock;
+use Raphp\Tests\Support\TestClient;
 
 /**
  * Named routes and URLs (plan P9.5): every route of a test app round-trips through a real server with awkward
@@ -252,7 +252,7 @@ final class UrlGeneratorTest extends AsyncTestCase
 
     private function request(string $url): Request
     {
-        return new Request(self::createStub(Client::class), 'GET', Http::new(str_starts_with($url, 'http') ? $url : "http://example.org{$url}"));
+        return new Request(TestClient::make(), 'GET', Http::new(str_starts_with($url, 'http') ? $url : "http://example.org{$url}"));
     }
 
     private function get(string $url): string

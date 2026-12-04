@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\WebSocket;
 
-use Amp\Websocket\WebsocketClient;
-use Amp\Websocket\WebsocketCloseCode;
 use InvalidArgumentException;
 
 use function Raphp\Async\async;
@@ -20,12 +18,11 @@ use Throwable;
  * written included) would pass `queueBytes` is closed with 1008 ("the client did not keep up") and dropped, and its
  * queue with it. A closed connection is dropped by itself.
  *
- * Amp's own WebsocketClientGateway queues without a limit: a client that stops reading makes it hold every message
- * sent to it (F81).
+ * (Amp's WebsocketClientGateway, used before P10.4, queued without a limit: F81.)
  */
 final class Broadcaster
 {
-    /** @var array<int, array{client: WebsocketClient, queue: SplQueue<array{string, bool}>, bytes: int, sending: bool}> */
+    /** @var array<int, array{client: WebSocketClient, queue: SplQueue<array{string, bool}>, bytes: int, sending: bool}> */
     private array $clients = [];
 
     public function __construct(public readonly int $queueBytes = 4 * 1024 * 1024)
@@ -35,7 +32,7 @@ final class Broadcaster
         }
     }
 
-    public function add(WebsocketClient $client): void
+    public function add(WebSocketClient $client): void
     {
         $id = $client->getId();
         if (isset($this->clients[$id]) || $client->isClosed()) {
@@ -116,7 +113,7 @@ final class Broadcaster
             try {
                 $binary ? $entry['client']->sendBinary($data) : $entry['client']->sendText($data);
             } catch (Throwable) {
-                unset($this->clients[$id]); // closed while writing; Amp has closed it
+                unset($this->clients[$id]); // closed while writing: the connection has closed itself
 
                 return;
             }
@@ -140,6 +137,6 @@ final class Broadcaster
         $client = $this->clients[$id]['client'];
         unset($this->clients[$id]);
         // close() waits for the peer's close frame (closeSeconds); nobody here waits for it.
-        async(static fn() => $client->close(WebsocketCloseCode::POLICY_VIOLATION, 'the client did not keep up'))->ignore();
+        async(static fn() => $client->close(WebSocketCloseCode::POLICY_VIOLATION, 'the client did not keep up'))->ignore();
     }
 }

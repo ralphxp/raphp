@@ -1,13 +1,13 @@
 # Requests
 
-A handler receives Amp's `Amp\Http\Server\Request`. This page shows how to read what the client sent, and what the
+A handler receives a `Raphp\Http\Server\Request`. This page shows how to read what the client sent, and what the
 server refuses before your handler runs.
 
 ## Method, path and query
 
 ```php
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 
 $server->route('GET', '/search', static function (Request $request): Response {
     $method = $request->getMethod();               // "GET"

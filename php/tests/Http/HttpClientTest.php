@@ -7,8 +7,6 @@ namespace Raphp\Tests\Http;
 use Amp\Http\Client\ParseException;
 use Amp\Http\Client\Request as ClientRequest;
 use Amp\Http\Client\TimeoutException;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
 use InvalidArgumentException;
 use Monolog\Handler\NullHandler;
 use Monolog\Logger;
@@ -26,6 +24,8 @@ use Raphp\Http\ClientLimits;
 use Raphp\Http\HttpClient;
 use Raphp\Http\HttpClientException;
 use Raphp\Http\HttpServer;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Network\SocketNetwork;
 use Raphp\Socket\ServerSocket;
 use Raphp\Stream\ReadableIterableStream;
@@ -241,10 +241,10 @@ final class HttpClientTest extends AsyncTestCase
     private function start(): void
     {
         $server = new HttpServer(new Logger('test', [new NullHandler()]));
-        $server->addMiddleware(new readonly class ($this) implements \Amp\Http\Server\Middleware {
+        $server->addMiddleware(new readonly class ($this) implements \Raphp\Http\Server\Middleware {
             public function __construct(private HttpClientTest $test) {}
 
-            public function handleRequest(Request $request, \Amp\Http\Server\RequestHandler $requestHandler): Response
+            public function handleRequest(Request $request, \Raphp\Http\Server\RequestHandler $requestHandler): Response
             {
                 $this->test->counted($request->getClient()->getId());
 

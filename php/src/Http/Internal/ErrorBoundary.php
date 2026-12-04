@@ -5,13 +5,13 @@ declare(strict_types=1);
 namespace Raphp\Http\Internal;
 
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\ClientException;
-use Amp\Http\Server\HttpErrorException;
-use Amp\Http\Server\Middleware;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler;
-use Amp\Http\Server\Response;
 use Psr\Log\LoggerInterface;
+use Raphp\Http\Server\ClientException;
+use Raphp\Http\Server\HttpErrorException;
+use Raphp\Http\Server\Middleware;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\RequestHandler;
+use Raphp\Http\Server\Response;
 use Throwable;
 
 /**

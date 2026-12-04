@@ -1,0 +1,129 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Raphp\WebSocket\Internal;
+
+use Raphp\WebSocket\WebSocketCloseCode;
+
+/**
+ * RFC 6455 frames, read push-based (bytes in, frames out) on the server side: every frame from a client must be
+ * masked; no extension is agreed, so the reserved bits must be clear; control frames are final and at most 125 bytes;
+ * a frame longer than the message limit stops the connection (1009) before its payload is read.
+ *
+ * @internal
+ */
+final class Frames
+{
+    public const int CONTINUATION = 0;
+
+    public const int TEXT = 1;
+
+    public const int BINARY = 2;
+
+    public const int CLOSE = 8;
+
+    public const int PING = 9;
+
+    public const int PONG = 10;
+
+    private string $buffer = '';
+
+    private bool $failed = false;
+
+    public function __construct(private readonly int $maxPayload) {}
+
+    /**
+     * @return list<array{bool, int, string}|array{int, string}> frames [final, opcode, payload], then possibly one
+     *                                                                 refusal [close code, reason] after which nothing
+     */
+    public function feed(string $bytes): array
+    {
+        if ($this->failed) {
+            return [];
+        }
+        $this->buffer .= $bytes;
+        $out = [];
+        while (strlen($this->buffer) >= 2) {
+            $first = ord($this->buffer[0]);
+            $second = ord($this->buffer[1]);
+            $final = ($first & 0x80) !== 0;
+            $opcode = $first & 0x0F;
+            if (($first & 0x70) !== 0) {
+                return $this->fail($out, WebSocketCloseCode::PROTOCOL_ERROR, 'a reserved bit is set, and no extension was agreed');
+            }
+            if (!in_array($opcode, [self::CONTINUATION, self::TEXT, self::BINARY, self::CLOSE, self::PING, self::PONG], true)) {
+                return $this->fail($out, WebSocketCloseCode::PROTOCOL_ERROR, "an unknown opcode {$opcode}");
+            }
+            if (($second & 0x80) === 0) {
+                return $this->fail($out, WebSocketCloseCode::PROTOCOL_ERROR, 'a client frame without a mask');
+            }
+            $length = $second & 0x7F;
+            $offset = 2;
+            if ($length === 126) {
+                if (strlen($this->buffer) < 4) {
+                    break;
+                }
+                $length = (ord($this->buffer[2]) << 8) | ord($this->buffer[3]);
+                $offset = 4;
+            } elseif ($length === 127) {
+                if (strlen($this->buffer) < 10) {
+                    break;
+                }
+                if ((ord($this->buffer[2]) & 0x80) !== 0) {
+                    return $this->fail($out, WebSocketCloseCode::PROTOCOL_ERROR, 'a frame length with its top bit set');
+                }
+                $length = 0;
+                for ($i = 2; $i < 10; $i++) {
+                    $length = ($length << 8) | ord($this->buffer[$i]);
+                }
+                $offset = 10;
+            }
+            if ($opcode >= self::CLOSE && (!$final || $length > 125)) {
+                return $this->fail($out, WebSocketCloseCode::PROTOCOL_ERROR, 'a control frame must be final and at most 125 bytes');
+            }
+            if ($length > $this->maxPayload) {
+                return $this->fail($out, WebSocketCloseCode::MESSAGE_TOO_LARGE, "a frame over the message limit of {$this->maxPayload} bytes");
+            }
+            if (strlen($this->buffer) < $offset + 4 + $length) {
+                break;
+            }
+            $mask = substr($this->buffer, $offset, 4);
+            $payload = substr($this->buffer, $offset + 4, $length);
+            $this->buffer = substr($this->buffer, $offset + 4 + $length);
+            $out[] = [$final, $opcode, $payload ^ str_repeat($mask, intdiv($length, 4) + 1)];
+        }
+
+        return $out;
+    }
+
+    /** A frame from the server (never masked), the whole payload in one frame. */
+    public static function encode(int $opcode, string $payload): string
+    {
+        $length = strlen($payload);
+        $head = chr((0x80 | $opcode) & 0xFF);
+        if ($length < 126) {
+            $head .= chr($length);
+        } elseif ($length < 65_536) {
+            $head .= chr(126) . pack('n', $length);
+        } else {
+            $head .= chr(127) . pack('J', $length);
+        }
+
+        return $head . $payload;
+    }
+
+    /**
+     * @param list<array{bool, int, string}|array{int, string}> $out
+     *
+     * @return list<array{bool, int, string}|array{int, string}>
+     */
+    private function fail(array $out, int $code, string $reason): array
+    {
+        $this->failed = true;
+        $this->buffer = '';
+        $out[] = [$code, $reason];
+
+        return $out;
+    }
+}

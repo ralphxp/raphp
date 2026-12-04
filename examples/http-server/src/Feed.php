@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Examples\HttpServer;
 
-use Amp\Http\Server\Request;
-use Amp\Websocket\WebsocketClient;
+use Raphp\Http\Server\Request;
 use Raphp\WebSocket\Broadcaster;
+use Raphp\WebSocket\WebSocketClient;
 use Revolt\EventLoop;
 
 /**
@@ -26,7 +26,7 @@ final class Feed
     }
 
     /** The endpoint's handler: runs for as long as the connection is open. */
-    public function handle(WebsocketClient $client, Request $request): void
+    public function handle(WebSocketClient $client, Request $request): void
     {
         $client->sendText(self::json(['type' => 'hello', 'stats' => $this->stats->snapshot($this->broadcaster->count() + 1)]));
         $this->broadcaster->add($client);

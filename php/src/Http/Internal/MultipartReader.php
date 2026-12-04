@@ -5,11 +5,11 @@ declare(strict_types=1);
 namespace Raphp\Http\Internal;
 
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\HttpErrorException;
-use Amp\Http\Server\RequestBody;
 use Raphp\Async\Cancellation;
 use Raphp\Http\Form;
 use Raphp\Http\FormReader;
+use Raphp\Http\Server\HttpErrorException;
+use Raphp\Http\Server\RequestBody;
 use Raphp\Http\UploadedFile;
 use Throwable;
 

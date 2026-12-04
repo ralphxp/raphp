@@ -17,8 +17,6 @@
 
 declare(strict_types=1);
 
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
 use Monolog\Handler\NullHandler;
 use Monolog\Logger;
 use Raphp\Core\Logging\LoggerFactory;
@@ -27,6 +25,8 @@ use Raphp\Http\CsrfProtection;
 use Raphp\Http\HttpServer;
 use Raphp\Http\MemorySessionStorage;
 use Raphp\Http\RequestTracing;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Http\ServerLimits;
 use Raphp\Http\Session;
 use Raphp\Http\Sessions;

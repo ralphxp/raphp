@@ -1,13 +1,13 @@
 # Responses
 
-A handler returns Amp's `Amp\Http\Server\Response`: a status, headers and a body. This page shows the common kinds.
+A handler returns a `Raphp\Http\Server\Response`: a status, headers and a body. This page shows the common kinds.
 
 ## Building a response
 
 ```php
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 
 $server->route('GET', '/hello', static function (Request $request): Response {
     $response = new Response(HttpStatus::OK, ['content-type' => 'text/plain; charset=utf-8'], "hello\n");
@@ -166,4 +166,4 @@ To turn it off for the whole server: `new ServerLimits(compression: false)`. Com
 ## See also
 
 - [Requests](requests.md), [error handling](errors.md).
-- The `Response` class is Amp's; its methods are documented by amphp/http-server.
+- `Response` is Raphp's own (since P10.4), with the methods Amp's had: see [the API reference](../api/Http-Server.md).

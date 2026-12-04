@@ -4,11 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Auth;
 
-use Amp\Http\Server\Driver\Client;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
-use Amp\Http\Server\Response;
-use Amp\Socket\InternetAddress;
 use Closure;
 use DateTimeImmutable;
 use League\Uri\Http;
@@ -20,10 +15,14 @@ use Raphp\Auth\LoginThrottle;
 use Raphp\Auth\SodiumPasswordHasher;
 use Raphp\Auth\UserProvider;
 use Raphp\Http\CsrfProtection;
+use Raphp\Http\Server\ClosureRequestHandler;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Http\Session;
 use Raphp\Http\Sessions;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\MovableClock;
+use Raphp\Tests\Support\TestClient;
 
 /**
  * Logging in and out (plan P9.6): the session id renewed at login (fixation refused), the same path for an unknown
@@ -239,8 +238,7 @@ final class AuthenticatorTest extends AsyncTestCase
         $auth = new Authenticator($this->users, $this->hasher, new LoginThrottle(perAccount: 100, perAddress: 1, clock: $this->clock));
         $from = static function (string $ip, int $port): Request {
             assert($port >= 0 && $port <= 65535);
-            $client = self::createStub(Client::class);
-            $client->method('getRemoteAddress')->willReturn(new InternetAddress($ip, $port));
+            $client = TestClient::make($ip, $port);
 
             return new Request($client, 'POST', Http::new('http://example.org/login'));
         };
@@ -472,7 +470,7 @@ final class AuthenticatorTest extends AsyncTestCase
      * @param non-empty-string $method
      * @param array<non-empty-string, string> $headers
      */
-    private function through(\Amp\Http\Server\RequestHandler $handler, ?string $id, string $method, string $url = 'http://example.org/', array $headers = []): Response
+    private function through(\Raphp\Http\Server\RequestHandler $handler, ?string $id, string $method, string $url = 'http://example.org/', array $headers = []): Response
     {
         $request = $this->request($url, $id === null ? null : "session={$id}", $method, $headers);
 
@@ -491,7 +489,7 @@ final class AuthenticatorTest extends AsyncTestCase
      */
     private function request(string $url = 'http://example.org/', ?string $cookie = null, string $method = 'GET', array $headers = []): Request
     {
-        return new Request(self::createStub(Client::class), $method, Http::new($url), $cookie === null ? $headers : [...$headers, 'cookie' => $cookie]);
+        return new Request(TestClient::make(), $method, Http::new($url), $cookie === null ? $headers : [...$headers, 'cookie' => $cookie]);
     }
 
     private static function token(Request $request): string

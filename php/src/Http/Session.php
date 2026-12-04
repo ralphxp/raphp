@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Http;
 
-use Amp\Http\Server\Request;
 use Amp\Http\Server\Session\Session as AmpSession;
 use LogicException;
 use Psr\Clock\ClockInterface;
+use Raphp\Http\Server\Request;
 
 /**
  * One browser's session, for one request (plan P9.2). Get it in a handler with {@see self::of()}; the

@@ -6,10 +6,6 @@ namespace Raphp\Tests\Tracing;
 
 use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\Request as ClientRequest;
-use Amp\Http\Server\Driver\Client;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
-use Amp\Http\Server\Response;
 use League\Uri\Http;
 use Monolog\Handler\TestHandler;
 use Monolog\Logger;
@@ -18,12 +14,16 @@ use PHPUnit\Framework\Attributes\Group;
 use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\HttpServer;
 use Raphp\Http\RequestTracing;
+use Raphp\Http\Server\ClosureRequestHandler;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;
 use Raphp\Process\SelfCommand;
 use Raphp\Supervisor\Supervisor;
 use Raphp\Supervisor\WorkerDefinition;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\TestClient;
 use Raphp\Tests\Support\WorkerFixture;
 use Raphp\Tracing\TraceProcessor;
 use Raphp\Tracing\Tracer;
@@ -143,6 +143,6 @@ final class RequestTracingTest extends AsyncTestCase
     /** @param array<non-empty-string, string> $headers */
     private function request(string $path, array $headers = []): Request
     {
-        return new Request(self::createStub(Client::class), 'GET', Http::new("http://example.org{$path}"), $headers);
+        return new Request(TestClient::make(), 'GET', Http::new("http://example.org{$path}"), $headers);
     }
 }

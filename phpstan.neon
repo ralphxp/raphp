@@ -137,6 +137,9 @@ parameters:
         - php/src/Stream/ReadableIterableStream.php   # implements Amp\ByteStream\ReadableStream
         - php/src/Socket/Socket.php   # a ReadableStream: read() takes Amp's cancellation too
         - php/src/Socket/ResourceSocket.php   # the same
+        - php/src/Http/Server/RequestBody.php   # the same
+        - php/src/Http/Server/Internal/BodyQueue.php   # the same
+        - php/src/Http/Server/Internal/UpgradedSocket.php   # the same
         - php/src/Dns/Internal/AmpResolver.php   # implements Amp\Dns\DnsResolver
         - php/src/Http/Internal/BoundedConnectionFactory.php   # implements Amp\Http\Client\Connection\ConnectionFactory
         - php/src/Http/Internal/DropBodyOnRedirect.php   # implements Amp\Http\Client\ApplicationInterceptor
@@ -175,3 +178,13 @@ parameters:
         - php/src/Network/Dns.php   # installs it as Amp's global resolver
         - php/tests/Network/DnsTest.php   # checks that it is installed
         - php/tests/Dns/ResolverTest.php   # checks the Amp bridge
+    -
+      namespace: 'Amp\Http\Server\*'
+      exclude:
+        - 'Amp\Http\Server\Session\*'   # amphp/http-server-session stays until P10.8
+      message: 'use Raphp\Http\Server instead (plan P10.4): the same names and methods'
+      allowIn:
+        - tools/bench/http-target.php   # the amp mode of the benchmark measures Amp's server
+    -
+      namespace: 'Amp\Websocket\Server\*'
+      message: 'use Raphp\WebSocket instead (plan P10.4, D95)'

@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Raphp\Examples\HttpServer;
 
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
 use Raphp\Http\Router;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 
 /**
  * The files of `public/`, read once when the program starts (they are few and small, and inside the binary when it is

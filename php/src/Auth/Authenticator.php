@@ -5,18 +5,18 @@ declare(strict_types=1);
 namespace Raphp\Auth;
 
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\Middleware;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler;
-use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
-use Amp\Http\Server\Response;
-use Amp\Socket\InternetAddress;
 use Closure;
 use LogicException;
 use Raphp\Crypto\Crypto;
 use Raphp\Http\CsrfProtection;
+use Raphp\Http\Server\ClosureRequestHandler;
+use Raphp\Http\Server\Middleware;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\RequestHandler;
+use Raphp\Http\Server\Response;
 use Raphp\Http\Session;
 use Raphp\Http\SessionException;
+use Raphp\Socket\InternetAddress;
 
 /**
  * Logging in and out, and who is logged in (plan P9.6). It works over {@see Session} (add the `Sessions` middleware)

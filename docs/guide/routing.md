@@ -13,8 +13,8 @@ Call `route()` with the method, the path pattern and a handler. This is a comple
 declare(strict_types=1);
 
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
@@ -48,7 +48,7 @@ exit($kernel->run(static function (Kernel $kernel) use ($server): void {
 curl http://127.0.0.1:8080/users/42      # user 42
 ```
 
-- `Request` and `Response` are Amp's own classes (`Amp\Http\Server\...`). Raphp does not wrap them.
+- `Request` and `Response` are Raphp's own (`Raphp\Http\Server\...`, since P10.4), with the method names Amp's had.
 - Add every route before `start()`. The `Kernel` and its stop sequence are explained in [lifecycle](lifecycle.md).
 - What a handler can be, and what it can do, is in [handlers](handlers.md).
 

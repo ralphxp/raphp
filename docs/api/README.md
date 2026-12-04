@@ -16,6 +16,7 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Error`](Error.md) | `ApplicationException`, `ErrorCode`, `InternalErrorException`, `InvalidParamsException`, `MethodNotFoundException`, `PayloadTooLargeException`, `ProtocolException`, `RaphpException`, `RequestCancelledException`, `RequestTimeoutException`, `RpcException`, `Text`, `WorkerCrashedException`, `WorkerUnavailableException` |
 | [`Raphp\Filesystem`](Filesystem.md) | `CooperativeFilesystem`, `CooperativeReadStream`, `FileNotFoundException`, `FileStat`, `FileType`, `Filesystem`, `FilesystemException`, `Path` |
 | [`Raphp\Http`](Http.md) | `ClientLimits`, `Cookies`, `CsrfProtection`, `Form`, `FormReader`, `HttpClient`, `HttpClientException`, `HttpServer`, `MemorySessionStorage`, `RequestTracing`, `Router`, `ServerLimits`, `Session`, `SessionException`, `Sessions`, `UploadedFile`, `Url`, `UrlGenerator`, `UrlSigner` |
+| [`Raphp\Http\Server`](Http-Server.md) | `Client`, `ClientException`, `ClosureRequestHandler`, `HttpErrorException`, `Message`, `Middleware`, `MissingAttributeError`, `Request`, `RequestBody`, `RequestHandler`, `Response`, `Server`, `Status` |
 | [`Raphp\Ipc`](Ipc.md) | `Protocol` |
 | [`Raphp\Ipc\Codec`](Ipc-Codec.md) | `Codec`, `Decoder`, `JsonLineCodec` |
 | [`Raphp\Ipc\Message`](Ipc-Message.md) | `Bye`, `Cancel`, `Envelope`, `EnvelopeReader`, `Event`, `Hello`, `Kind`, `Ping`, `Pong`, `Request`, `Response` |
@@ -40,5 +41,5 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Ui\Tree`](Ui-Tree.md) | `TextRevisions`, `VirtualTree`, `WidgetIds`, `WidgetLookup` |
 | [`Raphp\Ui\Widget`](Ui-Widget.md) | `Button`, `Canvas`, `Checkbox`, `Column`, `InvalidWidgetException`, `Label`, `ProgressBar`, `Role`, `Row`, `ScrollView`, `TextInput`, `Widget` |
 | [`Raphp\Validation`](Validation.md) | `Field`, `ValidationResult`, `Validator` |
-| [`Raphp\WebSocket`](WebSocket.md) | `Broadcaster`, `WebSocketConnector`, `WebSocketEndpoint`, `WebSocketLimits` |
+| [`Raphp\WebSocket`](WebSocket.md) | `Broadcaster`, `WebSocketClient`, `WebSocketCloseCode`, `WebSocketCloseInfo`, `WebSocketClosedException`, `WebSocketConnector`, `WebSocketEndpoint`, `WebSocketLimits`, `WebSocketMessage` |
 | [`Raphp\Worker`](Worker.md) | `WorkerArguments`, `WorkerRuntime` |

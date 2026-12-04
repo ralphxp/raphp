@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use Amp\Http\Server\Driver\Client;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
-use Amp\Http\Server\Response;
 use Closure;
 use DateTimeImmutable;
 use InvalidArgumentException;
@@ -21,11 +17,15 @@ use function Raphp\Async\delay;
 
 use Raphp\Http\Cookies;
 use Raphp\Http\MemorySessionStorage;
+use Raphp\Http\Server\ClosureRequestHandler;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Http\Session;
 use Raphp\Http\SessionException;
 use Raphp\Http\Sessions;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\MovableClock;
+use Raphp\Tests\Support\TestClient;
 
 /**
  * Sessions (plan P9.2): values kept between requests of one browser, no write lost between concurrent requests, an
@@ -491,6 +491,6 @@ final class SessionsTest extends AsyncTestCase
 
     private function request(string $url = 'http://example.org/', ?string $cookie = null): Request
     {
-        return new Request(self::createStub(Client::class), 'GET', Http::new($url), $cookie === null ? [] : ['cookie' => $cookie]);
+        return new Request(TestClient::make(), 'GET', Http::new($url), $cookie === null ? [] : ['cookie' => $cookie]);
     }
 }

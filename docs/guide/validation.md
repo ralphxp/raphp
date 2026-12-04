@@ -12,8 +12,8 @@ Save this as `apps/signup/main.php` (make the `apps/signup/uploads` folder first
 
 declare(strict_types=1);
 
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;

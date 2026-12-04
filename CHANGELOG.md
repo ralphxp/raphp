@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Raphp's own HTTP/1.1 server core (plan P10.4): a strict parser that refuses request smuggling (two lengths, a length with chunks, bare line ends, folded headers, junk after a chunk, trailers), fuzzed; keep-alive and pipelining; `Expect: 100-continue`; uploads streamed with backpressure; timeouts for slow heads, bodies and readers; limits per IP and on requests at once; `stop()` that lets requests in progress finish.
+- Raphp's own WebSocket server (RFC 6455, plan P10.4, D95): fragmentation, control frames, close codes, UTF-8 checks, message and rate limits, heartbeats.
 - `Raphp\Dns` (plan P10.3c): Raphp's own DNS resolver: the hosts file, then the system's nameservers (`resolv.conf` on Linux and macOS, the network adapters' on Windows) over UDP and TCP, with `search` domains, a TTL cache, and lookups shared between callers. `SocketNetwork` takes a resolver of its own.
 - `Raphp\Socket` (plan P10.3b): Raphp's own sockets: TCP and Unix connections and listeners, UDP, addresses, and TLS (`ClientTlsContext`, `ServerTlsContext` with certificates chosen by SNI, ALPN, a minimum version of TLS 1.2 by default, `TlsInfo`).
 - `Raphp\Stream` (plan P10.3a): Raphp's own byte streams: resource streams read and written without blocking, `ReadableBuffer`, `ReadableIterableStream`, `WritableBuffer`, `buffer()`, `pipe()` and `splitLines()`.
@@ -15,6 +17,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- **Breaking:** the HTTP server runs on Raphp's own HTTP/1.1 core (plan P10.4): handlers and middleware take `Raphp\Http\Server\Request` and return `Raphp\Http\Server\Response`, and `RequestHandler`, `Middleware`, `ClosureRequestHandler`, `HttpErrorException` and `stackMiddleware()` are in `Raphp\Http\Server`. The method names are Amp's, so updating is changing the imports from `Amp\Http\Server\X` to `Raphp\Http\Server\X`.
+- **Breaking:** WebSocket handlers get a `Raphp\WebSocket\WebSocketClient` instead of Amp's `WebsocketClient` (same methods), and `Broadcaster` takes it (plan P10.4, D95). A close the server makes because of the client's bad input is now marked as made by the server (`isByPeer()` false; Amp said true, F82).
+- HTTP/2 is off until plan P10.6 (D95): browsers use HTTP/1.1, which TLS negotiates without an error. Response compression (`ServerLimits::$compression`) is not applied until plan P10.11.
 - `docs/BLOCKING_CALLS.md` points to Raphp's own streams, sockets and resolver, with their measured loop stalls (plan P10.3d).
 - Names are resolved by `Raphp\Dns` instead of amphp/dns (plan P10.3c), for Amp's HTTP and WebSocket clients too. `Raphp\Network\Dns::resolver()` now returns a `Raphp\Dns\Resolver`, and the internal `FallbackDnsConfigLoader` is gone.
 - **Breaking:** `Network` returns Raphp's sockets (`Raphp\Socket\Socket`, `ServerSocket`, `UdpSocket`), and `AmpNetwork` is renamed `SocketNetwork` (plan P10.3b). `Tls::server()`, `Tls::client()` and `SelfSignedCertificate::create()` return `Raphp\Socket` contexts and certificates, and `HttpServer::expose()`, `HttpClient` and `WebSocketConnector` take them. The methods keep Amp's names (`accept()`, `setupTls()`, `getTlsInfo()`, `withPeerName()`, `getCertFile()`): change the imports from `Amp\Socket\X` to `Raphp\Socket\X`.
@@ -23,6 +28,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- Closing a TLS socket during its handshake no longer leaves a watcher on the closed resource, which made the next turn of the event loop fail (F113).
 - `Network::connect()` reports a refused connection at once (about 10 ms) instead of after about 6 seconds: Amp tried three times with pauses between, and its pauses ignored the cancellation.
 - The session middleware's own idle-timeout check, its lock release after a failed handler, and the authentication checks found untested by F111 now have tests (no behaviour changed).
 - The mutation-testing tool counted a mutant as killed when PHPUnit refused its arguments and ran no test (an empty `--filter`). It now reports such a run as invalid, and an empty filter means the default one. Earlier mutation results that used an empty filter were run again (F111). A test that a watchdog stops as deadlocked now counts as a killed mutant.

@@ -10,7 +10,6 @@ declare(strict_types=1);
 
 use Amp\Http\Client\HttpClientBuilder;
 use Amp\Http\Client\Request as ClientRequest;
-use Amp\Http\Server\Response;
 use Monolog\Handler\NullHandler;
 use Monolog\Logger;
 
@@ -22,6 +21,7 @@ use function Raphp\Async\delay;
 
 use Raphp\Core\Kernel;
 use Raphp\Http\HttpServer;
+use Raphp\Http\Server\Response;
 
 require __DIR__ . '/../../../vendor/autoload.php';
 

@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Http;
 
-use Amp\Http\Server\Middleware;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Middleware;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\RequestHandler;
+use Raphp\Http\Server\Response;
 use Raphp\Tracing\Span;
 use Raphp\Tracing\Trace;
 use Raphp\Tracing\TraceContext;

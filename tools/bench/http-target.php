@@ -23,9 +23,9 @@ declare(strict_types=1);
 
 use Amp\Http\Server\DefaultErrorHandler;
 use Amp\Http\Server\Driver\DefaultHttpDriverFactory;
-use Amp\Http\Server\Request;
+use Amp\Http\Server\Request as AmpRequest;
 use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
-use Amp\Http\Server\Response;
+use Amp\Http\Server\Response as AmpResponse;
 use Amp\Http\Server\SocketHttpServer;
 use Amp\Socket\BindContext;
 use Psr\Log\NullLogger;
@@ -33,6 +33,8 @@ use Psr\Log\NullLogger;
 use function Raphp\Async\delay;
 
 use Raphp\Http\HttpServer;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Http\ServerLimits;
 use Revolt\EventLoop;
 
@@ -152,11 +154,11 @@ if ($mode === 'raw') {
     $server = SocketHttpServer::createForDirectAccess($logger, enableCompression: false, connectionLimit: $positive($limits->connections), connectionLimitPerIp: $positive($limits->connectionsPerIp), concurrencyLimit: $positive($limits->concurrentRequests), httpDriverFactory: new DefaultHttpDriverFactory($logger, streamTimeout: $limits->streamTimeout, connectionTimeout: $limits->connectionTimeout, headerSizeLimit: $positive($limits->headerBytes), bodySizeLimit: $limits->bodyBytes));
     $server->expose($listen, (new BindContext())->withTcpNoDelay());
     $start = static function () use ($server): string {
-        $server->start(new ClosureRequestHandler(static function (Request $request): Response {
+        $server->start(new ClosureRequestHandler(static function (AmpRequest $request): AmpResponse {
             $uri = $request->getUri();
             [$status, $body] = answer($uri->getPath(), $uri->getQuery());
 
-            return new Response($status, ['content-type' => 'application/json'], $body);
+            return new AmpResponse($status, ['content-type' => 'application/json'], $body);
         }), new DefaultErrorHandler());
 
         return (string) $server->getServers()[0]->getAddress();

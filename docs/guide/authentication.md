@@ -13,8 +13,8 @@ One file plays two roles: the server, and a worker process that hashes passwords
 
 declare(strict_types=1);
 
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Auth\ApiTokens;
 use Raphp\Auth\Authenticatable;
 use Raphp\Auth\Authenticator;

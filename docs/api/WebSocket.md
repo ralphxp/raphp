@@ -12,8 +12,7 @@ Each connection has its own queue, sent in order by its own fiber. A connection 
 written included) would pass `queueBytes` is closed with 1008 ("the client did not keep up") and dropped, and its
 queue with it. A closed connection is dropped by itself.
 
-Amp's own WebsocketClientGateway queues without a limit: a client that stops reading makes it hold every message
-sent to it (F81).
+(Amp's WebsocketClientGateway, used before P10.4, queued without a limit: F81.)
 
 ### Broadcaster::__construct()
 
@@ -24,7 +23,7 @@ public function __construct(public readonly int $queueBytes = 4194304)
 ### Broadcaster::add()
 
 ```php
-public function add(Amp\Websocket\WebsocketClient $client): void
+public function add(Raphp\WebSocket\WebSocketClient $client): void
 ```
 
 ### Broadcaster::sendText()
@@ -67,6 +66,163 @@ public function clientIds(): array
 public function count(): int
 ```
 
+## WebSocketClient
+
+`final class Raphp\WebSocket\WebSocketClient`
+
+One WebSocket connection on the server side (RFC 6455): `receive()` gives whole messages, `sendText()` and
+`sendBinary()` send them, `close()` ends the connection with a code. A peer that stops answering pings is taken as
+gone; one that sends too much, too fast, or breaks the protocol is closed with the code for it.
+
+### WebSocketClient::__construct()
+
+```php
+public function __construct(
+    private readonly int $id,
+    private readonly Raphp\Socket\Socket $socket,
+    private readonly Raphp\WebSocket\WebSocketLimits $limits,
+    private readonly Psr\Log\LoggerInterface $logger,
+)
+```
+
+### WebSocketClient::getId()
+
+```php
+public function getId(): int
+```
+
+### WebSocketClient::getRemoteAddress()
+
+```php
+public function getRemoteAddress(): Raphp\Socket\SocketAddress
+```
+
+### WebSocketClient::getLocalAddress()
+
+```php
+public function getLocalAddress(): Raphp\Socket\SocketAddress
+```
+
+### WebSocketClient::getTlsInfo()
+
+```php
+public function getTlsInfo(): ?Raphp\Socket\TlsInfo
+```
+
+### WebSocketClient::receive()
+
+```php
+public function receive(?Raphp\Async\Cancellation $cancellation = NULL): ?Raphp\WebSocket\WebSocketMessage
+```
+
+The next whole message; null once the connection is closed and every message received is taken.
+
+- `@throws` CancelledException when the cancellation is requested first
+
+### WebSocketClient::sendText()
+
+```php
+public function sendText(string $data): void
+```
+
+- `@throws` WebSocketClosedException when the connection is closed or closing
+
+### WebSocketClient::sendBinary()
+
+```php
+public function sendBinary(string $data): void
+```
+
+- `@throws` WebSocketClosedException when the connection is closed or closing
+
+### WebSocketClient::close()
+
+```php
+public function close(int $code = \Raphp\WebSocket\WebSocketCloseCode::NORMAL_CLOSE, string $reason = ''): void
+```
+
+Closes with a code and a reason (at most 123 bytes); returns once the peer answered or the close timed out.
+
+### WebSocketClient::isClosed()
+
+```php
+public function isClosed(): bool
+```
+
+### WebSocketClient::getCloseInfo()
+
+```php
+public function getCloseInfo(): Raphp\WebSocket\WebSocketCloseInfo
+```
+
+- `@throws` \LogicException before the connection is closed
+
+### WebSocketClient::onClose()
+
+```php
+public function onClose(Closure $onClose): void
+```
+
+- `@param` Closure(int, WebSocketCloseInfo): void $onClose called with the id and how it closed; at once if it has
+
+## WebSocketCloseCode
+
+`final class Raphp\WebSocket\WebSocketCloseCode`
+
+The close codes of RFC 6455 section 7.4.
+
+Constants:
+
+- `NORMAL_CLOSE = 1000`
+- `GOING_AWAY = 1001`
+- `PROTOCOL_ERROR = 1002`
+- `UNACCEPTABLE_TYPE = 1003`
+- `NONE = 1005`: Never sent: a close frame without a code.
+- `ABNORMAL_CLOSE = 1006`: Never sent: the connection ended without a close frame.
+- `INCONSISTENT_FRAME_DATA_TYPE = 1007`
+- `POLICY_VIOLATION = 1008`
+- `MESSAGE_TOO_LARGE = 1009`
+- `EXPECTED_EXTENSION_MISSING = 1010`
+- `UNEXPECTED_SERVER_ERROR = 1011`
+
+## WebSocketCloseInfo
+
+`final readonly class Raphp\WebSocket\WebSocketCloseInfo`
+
+How a WebSocket connection closed: the code and reason, and whether the other side closed it.
+
+### WebSocketCloseInfo::__construct()
+
+```php
+public function __construct(private int $code, private string $reason, private bool $byPeer)
+```
+
+### WebSocketCloseInfo::getCode()
+
+```php
+public function getCode(): int
+```
+
+### WebSocketCloseInfo::getReason()
+
+```php
+public function getReason(): string
+```
+
+### WebSocketCloseInfo::isByPeer()
+
+```php
+public function isByPeer(): bool
+```
+
+True when the other side closed the connection (or it was lost); false when this side did, for whatever cause.
+
+## WebSocketClosedException
+
+`final class Raphp\WebSocket\WebSocketClosedException` extends `Raphp\Stream\ClosedException`
+
+A message sent on a WebSocket connection that is closed or closing.
+
 ## WebSocketConnector
 
 `final readonly class Raphp\WebSocket\WebSocketConnector`
@@ -103,10 +259,10 @@ public function connect(string $url, array $headers = [], ?Raphp\Async\Cancellat
 
 ## WebSocketEndpoint
 
-`final class Raphp\WebSocket\WebSocketEndpoint` implements `Amp\Http\Server\RequestHandler`
+`final class Raphp\WebSocket\WebSocketEndpoint` implements `Raphp\Http\Server\RequestHandler`
 
-A WebSocket endpoint on the HTTP server (P7.2), over amphp/websocket-server, Amp-native: the handler gets Amp's
-`WebsocketClient` and the upgrade `Request`, and runs for as long as it likes; when it returns, the connection is
+A WebSocket endpoint on the HTTP server (P7.2; Raphp's own RFC 6455 since P10.4, D95): the handler gets a
+`WebSocketClient` and the upgrade `Request`, and runs for as long as it likes; when it returns, the connection is
 closed (1000). Mount it with `HttpServer::websocket('/path', $endpoint)`.
 
 - A handshake with an `Origin` header is taken only if the origin is listed (browsers send one; programs do not).
@@ -114,7 +270,7 @@ closed (1000). Mount it with `HttpServer::websocket('/path', $endpoint)`.
 - When the server stops, every connection is closed with 1001 (going away).
 - Sending (`sendText`, `sendBinary`) waits until the socket has taken the message, so a peer that does not read
   holds up its sender, not the server's memory. To send to many, use `Broadcaster`.
-- No compression (a compressed message can expand far past its size on the wire).
+- No extension is agreed, so no compression (a compressed message can expand far past its size on the wire).
 
 ### WebSocketEndpoint::__construct()
 
@@ -127,13 +283,13 @@ public function __construct(
 )
 ```
 
-- `@param` Closure(WebsocketClient, Request): void $handler
-- `@param` list<string> $origins the browser origins taken, as sent (`https://example.org`, `http://localhost:8080`)
+- `@param` Closure(WebSocketClient, Request): void $handler
+- `@param` list<string> $origins the `Origin` values accepted (`https://example.org`); requests without one are taken
 
 ### WebSocketEndpoint::handleRequest()
 
 ```php
-public function handleRequest(Amp\Http\Server\Request $request): Amp\Http\Server\Response
+public function handleRequest(Raphp\Http\Server\Request $request): Raphp\Http\Server\Response
 ```
 
 ## WebSocketLimits
@@ -161,4 +317,34 @@ public function __construct(
     public int $framesPerSecond = 10000,
     public float $closeSeconds = 3.0,
 )
+```
+
+## WebSocketMessage
+
+`final readonly class Raphp\WebSocket\WebSocketMessage`
+
+A whole message received on a WebSocket connection: text (valid UTF-8) or binary.
+
+### WebSocketMessage::__construct()
+
+```php
+public function __construct(private string $data, private bool $binary)
+```
+
+### WebSocketMessage::buffer()
+
+```php
+public function buffer(): string
+```
+
+### WebSocketMessage::isBinary()
+
+```php
+public function isBinary(): bool
+```
+
+### WebSocketMessage::isText()
+
+```php
+public function isText(): bool
 ```

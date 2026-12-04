@@ -5,10 +5,10 @@ declare(strict_types=1);
 namespace Raphp\Http;
 
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler;
-use Amp\Http\Server\Response;
 use InvalidArgumentException;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\RequestHandler;
+use Raphp\Http\Server\Response;
 
 /**
  * Finds the handler for a request by its method and path (plan P7.2). Patterns are paths whose segments may be

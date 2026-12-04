@@ -263,6 +263,23 @@ What it says:
 
 A function-level profile inside Amp's layer needs a profiler extension (excimer or SPX), which this PHP lacks; installing one needs your word. The layer split is enough to choose what to replace first.
 
+## Raphp's own HTTP/1.1 core against Amp's server (plan P10.4, 2026-12-04)
+
+`php tools/bench/http-compare.php --servers=amp,raphp --endpoints=hello,wait,cpu` on the same machine, in one session, on mains power, load about 1.4; median of three 10 s runs after a 5 s warm-up, 50 connections. Raw JSON: `docs/bench/http-compare-2026-12-04-p10.4.json`.
+
+| server | path | req/s | spread | p50 ms | p99 ms | CPU µs/req | RSS MiB | KiB per idle connection |
+|---|---|---|---|---|---|---|---|---|
+| amp | hello | 4,057 | 14 % | 9.75 | 30.25 | 222.5 | 81.5 | 29.4 |
+| amp | wait | 952 | 0 % | 51.43 | 62.35 | 606.8 | 81.8 | 29.4 |
+| amp | cpu | 460 | 18 % | 98.96 | 148.49 | 2,097.7 | 81.8 | 29.4 |
+| raphp | hello | **7,841** | 27 % | **5.94** | **14.05** | **118.3** | 74.5 | **22.1** |
+| raphp | wait | 977 | 0 % | 50.70 | 57.74 | **230.3** | 74.7 | 22.1 |
+| raphp | cpu | 520 | 2 % | 86.65 | 200.73 | 1,874.6 | 74.9 | 22.1 |
+
+Against the P10.1 baseline (Raphp on Amp's server: hello 4,196 req/s at 215 µs), the small request costs **45 % less CPU and is served 1.9 times as fast**. The plan's aim was 100 µs; 118 µs is where it stands. Where the time went, measured by timing the phases of a request under the same load (no profiler is installed here): before tuning, building the request took 39 µs (26 of them league/uri parsing a whole URL), writing the answer 32, parsing 17, the router and middleware 11, and about 60 µs went to the read path (two timeout timers per request, subscriptions, fiber switches). After it: a light PSR-7 URI built from the parsed parts, headers the parser has checked set without a second check, and one deadline timer per connection, set again only when it fires early. What is left is mostly the event loop: without ext-uv, ev or event, Revolt's `stream_select()` rebuilds its list of every watched socket at each turn (50 here), for Amp's server as for Raphp's. A loop extension would be the next step for both (an install: your word).
+
+The soaks (`tools/bench/http-soak.php`, 45,000 requests each after 5,000 of warm-up) pass on the new core: bare 669 requests/s, no failure, resident growth 40 KiB; `--web` (tracing, sessions, CSRF) 583 requests/s, no failure, resident growth 344 KiB; both within the tolerance.
+
 ## Findings
 
 - **F48 (measured, P2.13): the queues are bounded by message count, not bytes.** Several large calls in flight make the master's memory grow linearly with their number, with no limit but PHP's `memory_limit`. The cap on a single message (8 MiB) is the only byte limit. I have **not** changed anything. A byte budget for the outbound queue (and for the bytes of calls in flight) is the obvious fix; it is a design change to decide, not a tuning. It is recorded as risk R26. **Addressed at P8.3 (D84, proposed):** see the table after section L.

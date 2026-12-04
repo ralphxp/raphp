@@ -29,6 +29,12 @@ final class WriteState
     /** @var DeferredFuture<null> */
     public readonly DeferredFuture $closed;
 
+    /** The last write's warning, kept by one shared handler (a closure made per write cost a little on every request). */
+    private static ?string $error = null;
+
+    /** @var ?\Closure(int, string): bool */
+    private static ?\Closure $record = null;
+
     /** @param resource $resource */
     public function __construct($resource)
     {
@@ -46,9 +52,9 @@ final class WriteState
         if (!is_resource($this->resource)) {
             return new ClosedException('the stream was closed by the other side');
         }
-        $error = null;
-        set_error_handler(static function (int $code, string $message) use (&$error): bool {
-            $error = $message;
+        self::$error = null;
+        set_error_handler(self::$record ??= static function (int $code, string $message): bool {
+            self::$error = $message;
 
             return true;
         });
@@ -57,12 +63,19 @@ final class WriteState
         } finally {
             restore_error_handler();
         }
+        $error = self::lastError();
         $written = (int) $written;
         if ($written === 0 && ($error !== null || feof($this->resource))) {
             return new StreamException($error === null ? 'the other side closed the stream' : "writing failed: {$error}");
         }
 
         return $written;
+    }
+
+    /** The warning the last write left (read through a call: the handler sets it behind the analyser's back). */
+    private static function lastError(): ?string
+    {
+        return self::$error;
     }
 
     /** Writes queued bytes until the resource takes no more; called by the watcher. */

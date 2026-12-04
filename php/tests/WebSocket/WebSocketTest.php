@@ -4,12 +4,9 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\WebSocket;
 
-use Amp\Http\Server\Request;
 use Amp\Websocket\Client\WebsocketConnection;
-use Amp\Websocket\WebsocketClient;
 use Amp\Websocket\WebsocketCloseCode;
 use Amp\Websocket\WebsocketClosedException;
-use Amp\Websocket\WebsocketCloseInfo;
 use Closure;
 use InvalidArgumentException;
 use LogicException;
@@ -22,11 +19,14 @@ use function Raphp\Async\delay;
 
 use Raphp\Async\TimeoutCancellation;
 use Raphp\Http\HttpServer;
+use Raphp\Http\Server\Request;
 use Raphp\Network\NetworkException;
 use Raphp\Network\SocketNetwork;
 use Raphp\Socket\Socket;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\WebSocket\Broadcaster;
+use Raphp\WebSocket\WebSocketClient;
+use Raphp\WebSocket\WebSocketCloseInfo;
 use Raphp\WebSocket\WebSocketConnector;
 use Raphp\WebSocket\WebSocketEndpoint;
 use Raphp\WebSocket\WebSocketLimits;
@@ -44,10 +44,10 @@ final class WebSocketTest extends AsyncTestCase
 
     private string $url = '';
 
-    /** @var array<int, WebsocketClient> the server-side connections, by id */
+    /** @var array<int, WebSocketClient> the server-side connections, by id */
     private array $clients = [];
 
-    /** @var array<int, WebsocketCloseInfo> how each server-side connection closed, by id */
+    /** @var array<int, WebSocketCloseInfo> how each server-side connection closed, by id */
     private array $closed = [];
 
     protected function setUp(): void
@@ -108,7 +108,7 @@ final class WebSocketTest extends AsyncTestCase
     public function testAClientThatStopsReadingIsDroppedAndTheServerHoldsNoMoreThanItsBudget(): void
     {
         $broadcaster = new Broadcaster(queueBytes: 1024 * 1024);
-        $this->start(static function (WebsocketClient $client) use ($broadcaster): void {
+        $this->start(static function (WebSocketClient $client) use ($broadcaster): void {
             $broadcaster->add($client);
             while ($client->receive() !== null) {
             }
@@ -159,7 +159,7 @@ final class WebSocketTest extends AsyncTestCase
 
     public function testADroppedClientIsNoticed(): void
     {
-        $this->start(static function (WebsocketClient $client): void {
+        $this->start(static function (WebSocketClient $client): void {
             while ($client->receive() !== null) {
             }
         }, limits: new WebSocketLimits(heartbeatSeconds: 1, missedPings: 1, closeSeconds: 0.5));
@@ -182,7 +182,7 @@ final class WebSocketTest extends AsyncTestCase
 
     public function testACleanCloseBothWays(): void
     {
-        $this->start(static function (WebsocketClient $client): void {
+        $this->start(static function (WebSocketClient $client): void {
             $message = $client->receive();
             if ($message !== null && $message->buffer() === 'close, please') {
                 $client->close(WebsocketCloseCode::NORMAL_CLOSE, 'server done');
@@ -226,7 +226,7 @@ final class WebSocketTest extends AsyncTestCase
 
     public function testAThrowingHandlerClosesItsConnectionWith1011AndTheServerCarriesOn(): void
     {
-        $this->start(static function (WebsocketClient $client): void {
+        $this->start(static function (WebSocketClient $client): void {
             $message = $client->receive();
             if ($message?->buffer() === 'break') {
                 throw new RuntimeException('the handler broke');
@@ -277,8 +277,8 @@ final class WebSocketTest extends AsyncTestCase
         }
         self::assertTrue($this->eventually(fn(): bool => count($this->closed) === 1));
         $info = array_values($this->closed)[0];
-        // The server closed it with 1009; Amp marks a close caused by the peer's bad input as "by peer" (F82).
-        self::assertSame([WebsocketCloseCode::MESSAGE_TOO_LARGE, true], [$info->getCode(), $info->isByPeer()]);
+        // The server closed it with 1009: by this side (Amp marked a close caused by the peer's bad input "by peer", F82).
+        self::assertSame([WebsocketCloseCode::MESSAGE_TOO_LARGE, false], [$info->getCode(), $info->isByPeer()]);
         self::assertNull($connection->receive(new TimeoutCancellation(5.0)));
     }
 
@@ -358,15 +358,15 @@ final class WebSocketTest extends AsyncTestCase
     }
 
     /**
-     * @param Closure(WebsocketClient, Request): void $handler
+     * @param Closure(WebSocketClient, Request): void $handler
      * @param list<string> $origins
      */
     private function start(Closure $handler, array $origins = [], WebSocketLimits $limits = new WebSocketLimits()): void
     {
         $logger = new Logger('test', [$this->logs]);
-        $endpoint = new WebSocketEndpoint($logger, function (WebsocketClient $client, Request $request) use ($handler): void {
+        $endpoint = new WebSocketEndpoint($logger, function (WebSocketClient $client, Request $request) use ($handler): void {
             $this->clients[$client->getId()] = $client;
-            $client->onClose(function (int $id, WebsocketCloseInfo $info): void {
+            $client->onClose(function (int $id, WebSocketCloseInfo $info): void {
                 $this->closed[$id] = $info;
             });
             $handler($client, $request);
@@ -379,7 +379,7 @@ final class WebSocketTest extends AsyncTestCase
         $this->url = 'ws://' . $server->addresses()[0] . '/ws';
     }
 
-    private static function echo(WebsocketClient $client): void
+    private static function echo(WebSocketClient $client): void
     {
         while ($message = $client->receive()) {
             $data = $message->buffer();

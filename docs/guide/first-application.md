@@ -69,8 +69,8 @@ Replace `main.php` with this. It adds an `HttpServer` with one route.
 declare(strict_types=1);
 
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
@@ -136,8 +136,8 @@ declare(strict_types=1);
 
 use Raphp\Async\Cancellation;
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use DI\ContainerBuilder;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;

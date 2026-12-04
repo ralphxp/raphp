@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Auth;
 
-use Amp\Http\Server\Driver\Client;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
-use Amp\Http\Server\Response;
 use Closure;
 use InvalidArgumentException;
 use League\Uri\Http;
@@ -24,6 +20,9 @@ use Raphp\Auth\LoginResult;
 use Raphp\Auth\PasswordHasher;
 use Raphp\Auth\SodiumPasswordHasher;
 use Raphp\Auth\WorkerPasswordHasher;
+use Raphp\Http\Server\ClosureRequestHandler;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Http\Sessions;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;
@@ -31,6 +30,7 @@ use Raphp\Process\SelfCommand;
 use Raphp\Supervisor\Supervisor;
 use Raphp\Supervisor\WorkerDefinition;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\TestClient;
 use Raphp\Tests\Support\WorkerFixture;
 use Revolt\EventLoop;
 
@@ -135,7 +135,7 @@ final class WorkerPasswordHasherTest extends AsyncTestCase
     {
         $result = null;
         (new Sessions())->handleRequest(
-            new Request(self::createStub(Client::class), 'POST', Http::new('http://example.org/login')),
+            new Request(TestClient::make(), 'POST', Http::new('http://example.org/login')),
             new ClosureRequestHandler(static function (Request $request) use ($auth, $login, $password, &$result): Response {
                 $result = $auth->attempt($request, $login, $password);
 

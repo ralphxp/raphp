@@ -6,6 +6,9 @@ namespace Raphp\Socket;
 
 use Closure;
 use Raphp\Async\Cancellation;
+use Raphp\Async\CancelledException;
+use Raphp\Async\CompositeCancellation;
+use Raphp\Async\DeferredCancellation;
 use Raphp\Socket\Internal\Addresses;
 use Raphp\Socket\Internal\Wait;
 use Raphp\Stream\ReadableResourceStream;
@@ -35,6 +38,9 @@ final class ResourceSocket implements Socket, \IteratorAggregate
 
     private ?TlsInfo $tlsInfo = null;
 
+    /** Ends a TLS handshake in progress when the socket is closed, so its wait leaves no watcher on a closed resource. */
+    private readonly DeferredCancellation $closing;
+
     /**
      * @param resource $resource a connected stream socket
      * @param positive-int $chunkSize
@@ -49,6 +55,7 @@ final class ResourceSocket implements Socket, \IteratorAggregate
         $this->remote = Addresses::of($resource, true);
         $this->reader = new ReadableResourceStream($resource, $chunkSize);
         $this->writer = new WritableResourceStream($resource);
+        $this->closing = new DeferredCancellation();
     }
 
     public function read(?\Amp\Cancellation $cancellation = null, ?int $limit = null): ?string
@@ -78,6 +85,7 @@ final class ResourceSocket implements Socket, \IteratorAggregate
 
     public function close(): void
     {
+        $this->closing->cancel();
         $this->reader->close();
         $this->writer->close();
         if (is_resource($this->resource)) {
@@ -150,7 +158,16 @@ final class ResourceSocket implements Socket, \IteratorAggregate
 
                 throw new TlsException('the TLS handshake with ' . $this->remote . ' failed: ' . preg_replace('/^stream_socket_enable_crypto\(\): /', '', $why));
             }
-            Wait::readable($resource, $cancellation); // the handshake waits for the other side
+            $closing = $this->closing->getCancellation();
+            try {
+                Wait::readable($resource, $cancellation === null ? $closing : new CompositeCancellation($cancellation, $closing)); // the handshake waits for the other side
+            } catch (CancelledException $cancelled) {
+                if ($closing->isRequested()) {
+                    throw new TlsException('the socket was closed during the TLS handshake', 0, $cancelled);
+                }
+
+                throw $cancelled;
+            }
         }
     }
 

@@ -12,8 +12,8 @@ This program serves an echo endpoint, connects to it, sends one message and prin
 
 declare(strict_types=1);
 
-use Amp\Http\Server\Request;
-use Amp\Websocket\WebsocketClient;
+use Raphp\Http\Server\Request;
+use Raphp\WebSocket\WebSocketClient;
 use Raphp\Core\Kernel;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
@@ -27,7 +27,7 @@ $logger = (new LoggerFactory())->create(LogLevel::Warning);
 $server = new HttpServer($logger);
 $server->websocket('/echo', new WebSocketEndpoint(
     $logger,
-    static function (WebsocketClient $client, Request $request): void {
+    static function (WebSocketClient $client, Request $request): void {
         while ($message = $client->receive()) {
             $client->sendText('echo: ' . $message->buffer());
         }
@@ -52,7 +52,7 @@ exit($kernel->run(static function (Kernel $kernel) use ($server): void {
 
 - `HttpServer::websocket()` mounts the endpoint as a `GET` route, before `start()`. The pattern follows the
   [routing](routing.md#what-a-pattern-may-contain) rules.
-- The handler gets Amp's `WebsocketClient` (the connection) and the upgrade `Request` (its headers, its
+- The handler gets a `Raphp\WebSocket\WebSocketClient` (the connection) and the upgrade `Request` (its headers, its
   [route parameters](routing.md#route-parameters)).
 - The handler runs for as long as the connection is open. Each connection has its own fiber, so a waiting handler
   does not hold up others.
@@ -73,7 +73,7 @@ To ignore what clients send but keep the connection open, still read until `null
 
 ```php
 /** The endpoint's handler: runs for as long as the connection is open. */
-public function handle(WebsocketClient $client, Request $request): void
+public function handle(WebSocketClient $client, Request $request): void
 {
     $client->sendText(self::json(['type' => 'hello', 'stats' => $this->stats->snapshot($this->broadcaster->count() + 1)]));
     $this->broadcaster->add($client);
@@ -91,7 +91,7 @@ slow one does not hold up the others. A chat room:
 use Raphp\WebSocket\Broadcaster;
 
 $room = new Broadcaster(queueBytes: 1024 * 1024);
-$server->websocket('/chat', new WebSocketEndpoint($logger, static function (WebsocketClient $client, Request $request) use ($room): void {
+$server->websocket('/chat', new WebSocketEndpoint($logger, static function (WebSocketClient $client, Request $request) use ($room): void {
     $room->add($client);
     while ($message = $client->receive()) {
         $room->sendText($message->buffer(), except: [$client->getId()]);

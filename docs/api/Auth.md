@@ -100,7 +100,7 @@ public function __construct(
 ### Authenticator::attempt()
 
 ```php
-public function attempt(Amp\Http\Server\Request $request, string $login, string $password): Raphp\Auth\LoginResult
+public function attempt(Raphp\Http\Server\Request $request, string $login, string $password): Raphp\Auth\LoginResult
 ```
 
 Checks a login and password and, when they match, logs the user in (`self::login()`). The same work is done
@@ -112,7 +112,7 @@ for an unknown login as for a wrong password. When the throttle refuses, the pas
 ### Authenticator::login()
 
 ```php
-public function login(Amp\Http\Server\Request $request, Raphp\Auth\Authenticatable $user): void
+public function login(Raphp\Http\Server\Request $request, Raphp\Auth\Authenticatable $user): void
 ```
 
 Logs a user in without a password: after signing up, or after another check of yours. The session gets a new id
@@ -124,7 +124,7 @@ and a new CSRF token.
 ### Authenticator::logout()
 
 ```php
-public function logout(Amp\Http\Server\Request $request): void
+public function logout(Raphp\Http\Server\Request $request): void
 ```
 
 Logs out: the whole session ends, its cookie with it. Nothing happens when there is no session.
@@ -132,7 +132,7 @@ Logs out: the whole session ends, its cookie with it. Nothing happens when there
 ### Authenticator::user()
 
 ```php
-public function user(Amp\Http\Server\Request $request): ?Raphp\Auth\Authenticatable
+public function user(Raphp\Http\Server\Request $request): ?Raphp\Auth\Authenticatable
 ```
 
 The user of this request, or null: from a bearer token when the request has an `Authorization: Bearer` header
@@ -141,7 +141,7 @@ The user of this request, or null: from a bearer token when the request has an `
 ### Authenticator::protect()
 
 ```php
-public function protect(Amp\Http\Server\RequestHandler|Closure $handler, ?string $loginPath = NULL): Amp\Http\Server\RequestHandler
+public function protect(Raphp\Http\Server\RequestHandler|Closure $handler, ?string $loginPath = NULL): Raphp\Http\Server\RequestHandler
 ```
 
 A handler that lets only logged-in users through to `$handler`. Others get a redirect to `$loginPath` (for
@@ -153,7 +153,7 @@ A handler that lets only logged-in users through to `$handler`. Others get a red
 ### Authenticator::guard()
 
 ```php
-public function guard(?string $loginPath = NULL): Amp\Http\Server\Middleware
+public function guard(?string $loginPath = NULL): Raphp\Http\Server\Middleware
 ```
 
 The same check as `self::protect()`, as a middleware: for `\Raphp\Http\HttpServer::addMiddleware()`,

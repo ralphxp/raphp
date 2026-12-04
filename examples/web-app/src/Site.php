@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Examples\WebApp;
 
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
 use Psr\Log\LoggerInterface;
 use Raphp\Auth\ApiTokens;
 use Raphp\Auth\Authenticator;
@@ -15,6 +13,8 @@ use Raphp\Http\FormReader;
 use Raphp\Http\HttpServer;
 use Raphp\Http\RequestTracing;
 use Raphp\Http\Router;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Http\Session;
 use Raphp\Http\Sessions;
 use Raphp\Http\UrlGenerator;

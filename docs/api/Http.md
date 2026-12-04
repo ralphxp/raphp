@@ -79,7 +79,7 @@ public function __construct(
 ### Cookies::get()
 
 ```php
-public function get(Amp\Http\Server\Request $request, string $name): ?string
+public function get(Raphp\Http\Server\Request $request, string $name): ?string
 ```
 
 A plain cookie's value, or null when the request has none.
@@ -88,8 +88,8 @@ A plain cookie's value, or null when the request has none.
 
 ```php
 public function set(
-    Amp\Http\Server\Request $request,
-    Amp\Http\Server\Response $response,
+    Raphp\Http\Server\Request $request,
+    Raphp\Http\Server\Response $response,
     string $name,
     string $value,
     ?int $maxAge = NULL,
@@ -104,7 +104,7 @@ Sets a plain cookie on the response. The value may be any text (it is encoded).
 ### Cookies::forget()
 
 ```php
-public function forget(Amp\Http\Server\Request $request, Amp\Http\Server\Response $response, string $name): void
+public function forget(Raphp\Http\Server\Request $request, Raphp\Http\Server\Response $response, string $name): void
 ```
 
 Tells the browser to delete the cookie (any kind): an empty value that has already expired.
@@ -112,7 +112,7 @@ Tells the browser to delete the cookie (any kind): an empty value that has alrea
 ### Cookies::getSigned()
 
 ```php
-public function getSigned(Amp\Http\Server\Request $request, string $name): ?string
+public function getSigned(Raphp\Http\Server\Request $request, string $name): ?string
 ```
 
 A signed cookie's value, or null when it is missing, changed, made for another cookie name, signed with a key
@@ -122,8 +122,8 @@ that is not in the list, or expired.
 
 ```php
 public function setSigned(
-    Amp\Http\Server\Request $request,
-    Amp\Http\Server\Response $response,
+    Raphp\Http\Server\Request $request,
+    Raphp\Http\Server\Response $response,
     string $name,
     string $value,
     ?int $maxAge = NULL,
@@ -138,7 +138,7 @@ Sets a signed cookie: the browser can read the value, but not change it unnotice
 ### Cookies::getSealed()
 
 ```php
-public function getSealed(Amp\Http\Server\Request $request, string $name): ?string
+public function getSealed(Raphp\Http\Server\Request $request, string $name): ?string
 ```
 
 A sealed cookie's value, or null when it is missing, changed, made for another cookie name, sealed with a key
@@ -148,8 +148,8 @@ that is not in the list, or expired.
 
 ```php
 public function setSealed(
-    Amp\Http\Server\Request $request,
-    Amp\Http\Server\Response $response,
+    Raphp\Http\Server\Request $request,
+    Raphp\Http\Server\Response $response,
     string $name,
     string $value,
     ?int $maxAge = NULL,
@@ -163,7 +163,7 @@ Sets a sealed cookie: encrypted and authenticated, so the browser can neither re
 
 ## CsrfProtection
 
-`final readonly class Raphp\Http\CsrfProtection` implements `Amp\Http\Server\Middleware`
+`final readonly class Raphp\Http\CsrfProtection` implements `Raphp\Http\Server\Middleware`
 
 Protection against cross-site request forgery (plan P9.4): another site making a visitor's browser send a form to
 yours, with the visitor's cookies. A middleware that lets safe requests (GET, HEAD, OPTIONS, TRACE) through and
@@ -207,7 +207,7 @@ public function __construct(
 ### CsrfProtection::token()
 
 ```php
-public static function token(Amp\Http\Server\Request $request): string
+public static function token(Raphp\Http\Server\Request $request): string
 ```
 
 The token to put in a form or give to a script: the session's token, masked afresh. Starts a session (and its
@@ -218,7 +218,7 @@ cookie) when the visitor has none.
 ### CsrfProtection::field()
 
 ```php
-public static function field(Amp\Http\Server\Request $request): string
+public static function field(Raphp\Http\Server\Request $request): string
 ```
 
 A hidden form input carrying the token: `<input type="hidden" name="_csrf" value="...">`.
@@ -226,7 +226,7 @@ A hidden form input carrying the token: `<input type="hidden" name="_csrf" value
 ### CsrfProtection::handleRequest()
 
 ```php
-public function handleRequest(Amp\Http\Server\Request $request, Amp\Http\Server\RequestHandler $requestHandler): Amp\Http\Server\Response
+public function handleRequest(Raphp\Http\Server\Request $request, Raphp\Http\Server\RequestHandler $requestHandler): Raphp\Http\Server\Response
 ```
 
 ## Form
@@ -335,7 +335,7 @@ public function __construct(
 ### FormReader::read()
 
 ```php
-public function read(Amp\Http\Server\Request $request, ?Raphp\Async\Cancellation $cancellation = NULL): Raphp\Http\Form
+public function read(Raphp\Http\Server\Request $request, ?Raphp\Async\Cancellation $cancellation = NULL): Raphp\Http\Form
 ```
 
 A request's body can be read once: the form is kept on the request, and a second `read()` (yours, after the
@@ -400,7 +400,8 @@ previous exception. A response with an error status (4xx, 5xx) is a response, no
 
 `final class Raphp\Http\HttpServer`
 
-An HTTP server for a Raphp application (plan P7.2, `docs/protocol/http.md`), over amphp/http-server.
+An HTTP server for a Raphp application (plan P7.2, `docs/protocol/http.md`), on Raphp's own HTTP/1.1 core since P10.4
+(`Server`; HTTP/2 comes back in P10.6, D95).
 
 ```php
 $server = new HttpServer($logger);
@@ -410,7 +411,7 @@ $server->attach($kernel);   // stopped in order at shutdown
 $server->start();
 ```
 
-Middleware is Amp's own (`Amp\Http\Server\Middleware`, O13), run in the order added, the first outermost. Every
+Middleware (`Raphp\Http\Server\Middleware`, the interface Amp's had, O13) runs in the order added, the first outermost. Every
 handler sits inside an error boundary: one that throws is logged and answered 500, and the server carries on.
 Stopping stops accepting, then lets the requests in flight finish; the kernel's shutdown budget bounds that wait.
 
@@ -429,7 +430,7 @@ public function __construct(
 public function route(
     string $method,
     string $pattern,
-    Amp\Http\Server\RequestHandler|Closure $handler,
+    Raphp\Http\Server\RequestHandler|Closure $handler,
     ?string $name = NULL,
 ): void
 ```
@@ -465,7 +466,7 @@ Mounts a WebSocket endpoint at a GET route. Before `start()`; an endpoint is mou
 ### HttpServer::addMiddleware()
 
 ```php
-public function addMiddleware(Amp\Http\Server\Middleware $middleware): void
+public function addMiddleware(Raphp\Http\Server\Middleware $middleware): void
 ```
 
 Adds a middleware around every route; the first added is the outermost. Before `start()`.
@@ -505,7 +506,7 @@ Starts listening on every exposed address.
 public function stop(): void
 ```
 
-Stops accepting, then waits for the requests in flight to be answered. Safe to call twice or before start.
+Stops accepting, closes WebSocket connections (1001), and lets the requests in flight finish.
 
 ### HttpServer::addresses()
 
@@ -513,9 +514,7 @@ Stops accepting, then waits for the requests in flight to be answered. Safe to c
 public function addresses(): array
 ```
 
-The addresses it listens on, as bound (a port of 0 shows the one it got). Empty when not started.
-
-- `@return` list<string>
+- `@return` list<string> the addresses listened on (`127.0.0.1:43211`)
 
 ## MemorySessionStorage
 
@@ -570,7 +569,7 @@ How many sessions are kept now.
 
 ## RequestTracing
 
-`final readonly class Raphp\Http\RequestTracing` implements `Amp\Http\Server\Middleware`
+`final readonly class Raphp\Http\RequestTracing` implements `Raphp\Http\Server\Middleware`
 
 A trace for every request (plan P9.7): the request's id, in every log line written while it is handled, in calls
 to workers and their log lines, and in the `X-Request-Id` response header; one `span http.request` line when it ends.
@@ -605,12 +604,12 @@ The id of the request being handled: its trace id. Null outside a request (or wi
 ### RequestTracing::handleRequest()
 
 ```php
-public function handleRequest(Amp\Http\Server\Request $request, Amp\Http\Server\RequestHandler $requestHandler): Amp\Http\Server\Response
+public function handleRequest(Raphp\Http\Server\Request $request, Raphp\Http\Server\RequestHandler $requestHandler): Raphp\Http\Server\Response
 ```
 
 ## Router
 
-`final class Raphp\Http\Router` implements `Amp\Http\Server\RequestHandler`
+`final class Raphp\Http\Router` implements `Raphp\Http\Server\RequestHandler`
 
 Finds the handler for a request by its method and path (plan P7.2). Patterns are paths whose segments may be
 `{name}`: `/files/{id}` matches `/files/42` with `id` = `42`. A path no route has is 404; a path with routes for
@@ -630,7 +629,7 @@ Constants:
 public function add(
     string $method,
     string $pattern,
-    Amp\Http\Server\RequestHandler $handler,
+    Raphp\Http\Server\RequestHandler $handler,
     ?string $name = NULL,
 ): void
 ```
@@ -641,7 +640,7 @@ public function add(
 ### Router::handleRequest()
 
 ```php
-public function handleRequest(Amp\Http\Server\Request $request): Amp\Http\Server\Response
+public function handleRequest(Raphp\Http\Server\Request $request): Raphp\Http\Server\Response
 ```
 
 ### Router::path()
@@ -659,7 +658,7 @@ The path of a named route with its parameters filled in, each encoded so that it
 ### Router::parameters()
 
 ```php
-public static function parameters(Amp\Http\Server\Request $request): array
+public static function parameters(Raphp\Http\Server\Request $request): array
 ```
 
 The parameters of the route that matched this request (`/files/{id}` gives `['id' => '42']`).
@@ -720,7 +719,7 @@ fails (a 5xx response).
 ### Session::of()
 
 ```php
-public static function of(Amp\Http\Server\Request $request): Raphp\Http\Session
+public static function of(Raphp\Http\Server\Request $request): Raphp\Http\Session
 ```
 
 The session of a request.
@@ -801,7 +800,7 @@ A session could not be saved as asked: above all, it would be larger than its li
 
 ## Sessions
 
-`final readonly class Raphp\Http\Sessions` implements `Amp\Http\Server\Middleware`
+`final readonly class Raphp\Http\Sessions` implements `Raphp\Http\Server\Middleware`
 
 Sessions for an HTTP server (plan P9.2): a middleware that gives each request its browser's `Session`, by a
 random id in a cookie, and saves it when the handler is done. Built on amphp/http-server-session (its locking, ids
@@ -851,7 +850,7 @@ public function __construct(
 ### Sessions::handleRequest()
 
 ```php
-public function handleRequest(Amp\Http\Server\Request $request, Amp\Http\Server\RequestHandler $requestHandler): Amp\Http\Server\Response
+public function handleRequest(Raphp\Http\Server\Request $request, Raphp\Http\Server\RequestHandler $requestHandler): Raphp\Http\Server\Response
 ```
 
 ## UploadedFile
@@ -1057,7 +1056,7 @@ Signs a path with its query (`/files/7?size=small`): adds `expires` and, last, `
 ### UrlSigner::check()
 
 ```php
-public function check(Amp\Http\Server\Request $request): ?string
+public function check(Raphp\Http\Server\Request $request): ?string
 ```
 
 Why a request's URL is not a valid signed one, or null when it is.
@@ -1065,7 +1064,7 @@ Why a request's URL is not a valid signed one, or null when it is.
 ### UrlSigner::protect()
 
 ```php
-public function protect(Amp\Http\Server\RequestHandler|Closure $handler): Amp\Http\Server\RequestHandler
+public function protect(Raphp\Http\Server\RequestHandler|Closure $handler): Raphp\Http\Server\RequestHandler
 ```
 
 A handler that lets a request through to `$handler` only with a valid signed URL, and answers 403 with the

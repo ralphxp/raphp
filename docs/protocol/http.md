@@ -1,6 +1,6 @@
 # HTTP: the server (plan P7.2) and the client (plan P7.3)
 
-`Raphp\Http\HttpServer` over amphp/http-server.
+`Raphp\Http\HttpServer` on Raphp's own HTTP/1.1 core (plan P10.4; HTTP/2 returns in P10.6).
 
 ```php
 $server = new HttpServer($logger, new ServerLimits(bodyBytes: 4 * 1024 * 1024));
@@ -18,19 +18,20 @@ Patterns are paths from `/` whose segments may be `{name}`; parameters are URL-d
 
 ## Middleware
 
-Amp's own `Middleware` interface (O13: Amp-native, no PSR-15 layer; P7.6 decides on a bridge). Middleware runs in the order added, the first outermost. Innermost, around every handler, is the error boundary: a handler that throws is logged (`an HTTP handler failed`, with the method and path) and answered **500**, and the server carries on; an `HttpErrorException` keeps its status; a client's own error (a body over the limit) is Amp's to answer.
+`Raphp\Http\Server\Middleware`, the interface Amp's had (O13; no PSR-15 layer). Middleware runs in the order added, the first outermost. Innermost, around every handler, is the error boundary: a handler that throws is logged (`an HTTP handler failed`, with the method and path) and answered **500**, and the server carries on; an `HttpErrorException` keeps its status; a client's own error (a body over the limit) is answered with its status by the server core.
 
 ## Limits (`ServerLimits`)
 
 | Limit | Default | When passed |
 |---|---|---|
-| `bodyBytes` | 1 MiB (Amp's default is 128 KiB; mine) | **413**, as soon as the body read passes the limit: a client announcing 4 MiB and sending 64 KiB + 1 past a 64 KiB limit is answered at once; the connection is then closed |
-| `headerBytes` | 32 KiB | 431 |
+| `bodyBytes` | 1 MiB | **413**, as soon as the body read passes the limit: a client announcing 4 MiB and sending 64 KiB + 1 past a 64 KiB limit is answered at once; the connection is then closed |
+| `headerBytes` | 32 KiB | 431 (414 for a request line that never ends); a head not complete within `streamTimeout`: 408 |
 | `streamTimeout` | 15 s | a body or a response that stalls |
 | `connectionTimeout` | 60 s | an idle keep-alive connection |
-| `connections`, `connectionsPerIp`, `concurrentRequests` | 1,000, 10 (localhost not limited), 1,000 | Amp's limits for direct access |
+| `connections`, `connectionsPerIp`, `concurrentRequests` | 1,000, 10 (localhost not limited), 1,000 | a connection over the first two is closed at once; a request over the third waits its turn |
+| `compression` | true | not applied by Raphp's core yet: responses are sent as they are until P10.11 |
 
-Amp writes its own error answers (413, 431) in HTTP/1.0.
+The server's error answers (400, 408, 413, 414, 417, 431, 501, 505) close the connection. Request smuggling is refused, each case by a test (`php/tests/Http/Server/Http1/ParserTest.php`).
 
 ## Stopping
 

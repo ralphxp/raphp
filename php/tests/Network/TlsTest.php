@@ -5,9 +5,6 @@ declare(strict_types=1);
 namespace Raphp\Tests\Network;
 
 use Amp\Http\Client\Request as ClientRequest;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
-use Amp\Websocket\WebsocketClient;
 use InvalidArgumentException;
 use Psr\Log\NullLogger;
 
@@ -21,6 +18,8 @@ use function Raphp\Async\delay;
 use Raphp\Http\HttpClient;
 use Raphp\Http\HttpClientException;
 use Raphp\Http\HttpServer;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Network\NetworkException;
 use Raphp\Network\SelfSignedCertificate;
 use Raphp\Network\SocketNetwork;
@@ -28,6 +27,7 @@ use Raphp\Network\Tls;
 use Raphp\Socket\Certificate;
 use Raphp\Socket\ServerSocket;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\WebSocket\WebSocketClient;
 use Raphp\WebSocket\WebSocketConnector;
 use Raphp\WebSocket\WebSocketEndpoint;
 
@@ -103,7 +103,7 @@ final class TlsTest extends AsyncTestCase
     {
         $certificate = SelfSignedCertificate::create($this->directory);
         $this->server = new HttpServer(new NullLogger());
-        $this->server->websocket('/echo', new WebSocketEndpoint(new NullLogger(), static function (WebsocketClient $client): void {
+        $this->server->websocket('/echo', new WebSocketEndpoint(new NullLogger(), static function (WebSocketClient $client): void {
             while (($message = $client->receive()) !== null) {
                 $client->sendText('echo ' . $message->buffer());
             }

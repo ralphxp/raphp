@@ -27,6 +27,10 @@ final class ReadState
     /** @var DeferredFuture<null> */
     public readonly DeferredFuture $closed;
 
+    /** One handler for every read: a closure made per read cost a little on every request. */
+    /** @var ?\Closure(): bool */
+    private static ?\Closure $silence = null;
+
     /**
      * @param resource $resource
      * @param positive-int $chunkSize
@@ -45,7 +49,7 @@ final class ReadState
         if (!is_resource($this->resource)) {
             return false;
         }
-        set_error_handler(static fn(): bool => true);
+        set_error_handler(self::$silence ??= static fn(): bool => true);
         try {
             return $this->singleRead ? fread($this->resource, $limit) : stream_get_contents($this->resource, $limit);
         } finally {

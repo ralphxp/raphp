@@ -214,7 +214,7 @@ The first error of a field, or null: handy when showing a form again.
 ### ValidationResult::response()
 
 ```php
-public function response(): Amp\Http\Server\Response
+public function response(): Raphp\Http\Server\Response
 ```
 
 A `422 Unprocessable Content` response with the errors as JSON: `{"errors": {"email": ["is required"]}}`.

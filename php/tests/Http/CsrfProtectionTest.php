@@ -4,19 +4,19 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use Amp\Http\Server\Driver\Client;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
-use Amp\Http\Server\Response;
 use Closure;
 use InvalidArgumentException;
 use League\Uri\Http;
 use LogicException;
 use Raphp\Http\CsrfProtection;
 use Raphp\Http\FormReader;
+use Raphp\Http\Server\ClosureRequestHandler;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Http\Session;
 use Raphp\Http\Sessions;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\TestClient;
 
 /**
  * CSRF protection (plan P9.4): safe methods pass; an unsafe request needs this site's origin and its session's token,
@@ -247,6 +247,6 @@ final class CsrfProtectionTest extends AsyncTestCase
             $all['origin'] = $origin;
         }
 
-        return new Request(self::createStub(Client::class), $method, Http::new($url), $all, $body);
+        return new Request(TestClient::make(), $method, Http::new($url), $all, $body);
     }
 }

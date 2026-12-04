@@ -5,15 +5,15 @@ declare(strict_types=1);
 namespace Raphp\Http;
 
 use Amp\Http\HttpStatus;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler;
-use Amp\Http\Server\RequestHandler\ClosureRequestHandler;
-use Amp\Http\Server\Response;
 use Closure;
 use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 use Raphp\Core\Clock\SystemClock;
 use Raphp\Crypto\Crypto;
+use Raphp\Http\Server\ClosureRequestHandler;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\RequestHandler;
+use Raphp\Http\Server\Response;
 
 /**
  * Signed URLs (plan P9.5): a link that stops working when anything in its path or query is changed, or when it has

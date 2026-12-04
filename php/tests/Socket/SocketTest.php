@@ -171,6 +171,37 @@ final class SocketTest extends AsyncTestCase
         $listener->close();
     }
 
+    public function testClosingASocketDuringItsHandshakeLeavesNoWatcherBehind(): void
+    {
+        // F113: the handshake's wait for the other side stayed on the event loop after the socket was closed, and the
+        // next turn of the loop failed on the closed resource ("not a valid stream resource").
+        $certificate = SelfSignedCertificate::create($this->directory);
+        $network = new SocketNetwork();
+        $listener = $network->listen('tcp://127.0.0.1:0', tls: Tls::server($certificate->getCertFile(), $certificate->getKeyFile()));
+        $before = EventLoop::getIdentifiers();
+        $handshake = async(static function () use ($listener): \Throwable {
+            $socket = $listener->accept() ?? throw new \RuntimeException('no connection');
+            EventLoop::delay(0.02, static fn() => $socket->close());
+            try {
+                $socket->setupTls(); // the client below never starts its handshake
+            } catch (\Throwable $error) {
+                return $error;
+            }
+
+            throw new \RuntimeException('the handshake finished');
+        });
+        $silent = $network->connect('tcp://' . $listener->getAddress());
+
+        $error = $handshake->await();
+
+        self::assertInstanceOf(TlsException::class, $error);
+        self::assertSame('the socket was closed during the TLS handshake', $error->getMessage());
+        delay(0.01); // a turn of the loop: a watcher on the closed resource would fail it here
+        $listener->close();
+        $silent->close();
+        self::assertSame([], array_values(array_filter(array_diff(EventLoop::getIdentifiers(), $before), static fn(string $id): bool => EventLoop::isEnabled($id))));
+    }
+
     public function testASocketWithoutTlsRefusesSetupTls(): void
     {
         $listener = (new SocketNetwork())->listen('tcp://127.0.0.1:0');

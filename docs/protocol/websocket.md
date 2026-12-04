@@ -4,7 +4,7 @@
 
 ```php
 $room = new Broadcaster(queueBytes: 1024 * 1024);
-$endpoint = new WebSocketEndpoint($logger, static function (WebsocketClient $client, Request $request) use ($room): void {
+$endpoint = new WebSocketEndpoint($logger, static function (WebSocketClient $client, Request $request) use ($room): void {
     $room->add($client);
     while ($message = $client->receive()) {
         $room->sendText($message->buffer(), except: [$client->getId()]);

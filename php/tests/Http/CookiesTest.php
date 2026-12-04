@@ -4,16 +4,16 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http;
 
-use Amp\Http\Server\Driver\Client;
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
 use DateTimeImmutable;
 use InvalidArgumentException;
 use League\Uri\Http;
 use PHPUnit\Framework\TestCase;
 use Raphp\Crypto\Crypto;
 use Raphp\Http\Cookies;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Tests\Support\FrozenClock;
+use Raphp\Tests\Support\TestClient;
 
 /**
  * Cookies (plan P9.1): the safe defaults, plain values of any text, signed and sealed cookies refused when changed,
@@ -222,6 +222,6 @@ final class CookiesTest extends TestCase
 
     private function request(string $url = 'http://example.org/', ?string $cookie = null): Request
     {
-        return new Request(self::createStub(Client::class), 'GET', Http::new($url), $cookie === null ? [] : ['cookie' => $cookie]);
+        return new Request(TestClient::make(), 'GET', Http::new($url), $cookie === null ? [] : ['cookie' => $cookie]);
     }
 }

@@ -213,7 +213,7 @@ final class ResolverTest extends AsyncTestCase
             $resolver->resolve('db.other');
         } catch (DnsException) {
         }
-        self::assertSame(['udp 1 db.other', 'udp 1 db.other.corp.test'], array_values(array_filter($this->asked, static fn(string $asked): bool => str_starts_with($asked, 'udp 1 '))), 'as many dots as ndots: as it is first, then searched');
+        self::assertSame(['udp 1 db.other', 'udp 1 db.other.corp.test'], array_values(array_filter($this->asked(), static fn(string $asked): bool => str_starts_with($asked, 'udp 1 '))), 'as many dots as ndots: as it is first, then searched');
     }
 
     public function testTheHostsFileAnswersFirst(): void
@@ -372,6 +372,16 @@ final class ResolverTest extends AsyncTestCase
         });
 
         return "127.0.0.1:{$port}";
+    }
+
+    /**
+     * The questions asked so far: a copy, read afresh (PHPStan would otherwise carry an earlier value forward).
+     *
+     * @return list<string>
+     */
+    private function asked(): array
+    {
+        return $this->asked;
     }
 
     private function resolver(string ...$servers): Resolver

@@ -8,8 +8,8 @@ a response.
 A handler is a closure that takes Amp's `Request` and returns Amp's `Response`:
 
 ```php
-use Amp\Http\Server\Request;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
 use Raphp\Http\Router;
 
 $server->route('GET', '/hello/{name}', static function (Request $request): Response {
@@ -28,9 +28,9 @@ $server->route('GET', '/hello/{name}', static function (Request $request): Respo
 Instead of a closure, you can pass any object that implements Amp's `RequestHandler` interface:
 
 ```php
-use Amp\Http\Server\Request;
-use Amp\Http\Server\RequestHandler;
-use Amp\Http\Server\Response;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\RequestHandler;
+use Raphp\Http\Server\Response;
 use Raphp\Http\Router;
 
 final class ShowUser implements RequestHandler
