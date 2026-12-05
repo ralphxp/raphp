@@ -25,6 +25,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- A worker started on Windows that never connects to its master fails its start after `WorkerSpec::$connectTimeout` (plan P10.13); the supervisor gives the definition's handshake timeout, so a hung worker no longer holds the start for ten seconds.
 - `HttpProcesses` refuses `reusePort: true` off Linux (plan P10.13): macOS accepts `SO_REUSEPORT` but gives every connection to one listener. The default (`null`) already chose an inherited listener there.
 - **Breaking:** Raphp uses no Amp package (plan P10.12): it requires Revolt and the PSR interfaces only. `Raphp\Async\Cancellation`, `CancelledException`, `TimeoutException`, `SignalException`, `Raphp\Stream\ReadableStream`, `WritableStream`, `StreamException` and `Raphp\Dns\DnsException` no longer extend Amp's, so Amp's functions no longer take Raphp's streams and cancellations, and a `catch` of Amp's exceptions no longer catches Raphp's. `Network\Dns::install()` is removed (Raphp's resolver is no longer made Amp's). An application that uses Amp itself requires it in its own `composer.json`.
 - `build.json` takes `"require"`: development packages of the repository an application needs at run time (D97). The examples no longer list packages to `exclude`.

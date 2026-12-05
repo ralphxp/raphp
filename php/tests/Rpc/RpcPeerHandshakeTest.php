@@ -6,6 +6,7 @@ namespace Raphp\Tests\Rpc;
 
 use Closure;
 use LogicException;
+use PHPUnit\Framework\Attributes\Group;
 
 use function Raphp\Async\async;
 use function Raphp\Async\delay;
@@ -221,6 +222,7 @@ final class RpcPeerHandshakeTest extends AsyncTestCase
         self::assertInstanceOf(ProtocolException::class, $this->thrownBy(fn() => $wait->await()));
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testAHelloThatArrivesInTimeCancelsTheTimeout(): void
     {
         $connection = $this->connect(new RpcPeerOptions(handshakeTimeout: 0.15));

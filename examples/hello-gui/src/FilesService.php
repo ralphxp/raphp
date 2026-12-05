@@ -100,7 +100,7 @@ final readonly class FilesService
     #[RpcMethod('files.pid'), Idempotent]
     public function pid(): int
     {
-        return posix_getpid();
+        return self::processId();
     }
 
     /** Kills this worker on purpose (SIGKILL: no cleanup, no goodbye), as a real crash would. */
@@ -108,8 +108,18 @@ final readonly class FilesService
     public function crash(): never
     {
         $this->logger->warning('files.crash: this worker is about to kill itself');
-        posix_kill(posix_getpid(), SIGKILL);
+        if (\function_exists('posix_kill')) {
+            posix_kill(self::processId(), SIGKILL);
+        }
 
-        exit(1); // not reached
+        exit(137); // Windows has no signals: an exit as abrupt as PHP allows
+    }
+
+    /** This process's id, on every system (posix_getpid() is not on Windows). */
+    private static function processId(): int
+    {
+        $pid = getmypid();
+
+        return $pid === false ? 0 : $pid;
     }
 }

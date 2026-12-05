@@ -100,7 +100,8 @@ final class BlobTest extends AsyncTestCase
         $blob = Blob::fromString('payload');
         $reference = $blob->jsonSerialize()[Blob::MARKER];
         $cases = [
-            'a blob is taken only from the parent process' => [...$reference, 'pid' => 1],
+            // Windows cannot tell a worker's parent: a reference to another process finds no blob folder there.
+            (PHP_OS_FAMILY === 'Windows' ? 'the blob cannot be read: the blob folder ' : 'a blob is taken only from the parent process') => [...$reference, 'pid' => 1],
             'not a blob reference' => [...$reference, 'name' => '../../etc/passwd'],
             'the blob is not the size its reference says' => [...$reference, 'size' => 8],
             'the blob cannot be read' => [...$reference, 'fd' => 999],

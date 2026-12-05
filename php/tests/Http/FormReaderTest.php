@@ -106,7 +106,7 @@ final class FormReaderTest extends AsyncTestCase
         self::assertSame(['photo', 'beach.jpg', 'image/jpeg', strlen("\xFF\xD8 binary \r\n-- with CRLF and dashes")], [$photos[0]->field(), $photos[0]->clientName(), $photos[0]->clientType(), $photos[0]->size()]);
         self::assertSame("\xFF\xD8 binary \r\n-- with CRLF and dashes", file_get_contents($photos[0]->path()));
         self::assertSame('sea.png', $photos[1]->clientName(), 'only the name, never the folder');
-        self::assertStringStartsWith($this->uploads . '/', $photos[1]->path());
+        self::assertSame(realpath($this->uploads), realpath(dirname($photos[1]->path())), 'in the uploads folder');
         $doc = $form->file('doc');
         self::assertNotNull($doc);
         self::assertSame('résumé.txt', $doc->clientName(), 'filename* wins');

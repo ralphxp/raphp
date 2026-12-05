@@ -71,6 +71,7 @@ final class DnsTest extends AsyncTestCase
         parent::tearDown();
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testTheLoopKeepsTickingWhileANameIsResolved(): void
     {
         $network = $this->network();

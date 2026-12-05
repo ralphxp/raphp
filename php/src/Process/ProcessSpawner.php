@@ -117,7 +117,7 @@ final readonly class ProcessSpawner
 
         if ($loopback !== null) {
             try {
-                $transport = $loopback->accept(static fn(): bool => proc_get_status($process)['running']);
+                $transport = $loopback->accept(static fn(): bool => proc_get_status($process)['running'], $spec->connectTimeout);
             } catch (SpawnException $exception) {
                 proc_terminate($process);
                 // What the worker said on its way out, read before the streams go: proc_close() closes them, and a

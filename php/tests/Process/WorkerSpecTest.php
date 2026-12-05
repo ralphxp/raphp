@@ -68,6 +68,20 @@ final class WorkerSpecTest extends TestCase
         }
     }
 
+    public function testTheConnectTimeoutMustBePositive(): void
+    {
+        self::assertSame(10.0, (new WorkerSpec('main', ['/bin/true']))->connectTimeout);
+        self::assertSame(0.25, (new WorkerSpec('main', ['/bin/true'], connectTimeout: 0.25))->connectTimeout);
+        foreach ([0.0, -1.0] as $timeout) {
+            try {
+                new WorkerSpec('main', ['/bin/true'], connectTimeout: $timeout);
+                self::fail("accepted a connect timeout of {$timeout}");
+            } catch (InvalidArgumentException $refused) {
+                self::assertSame('the connect timeout must be positive', $refused->getMessage());
+            }
+        }
+    }
+
     public function testTheDefaultsAreTheSafeOnes(): void
     {
         $spec = new WorkerSpec('main', ['/bin/true']);

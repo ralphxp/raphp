@@ -24,6 +24,17 @@ final class SocketPairs
         if ($sockets === false) {
             throw new \RuntimeException('no socket pair');
         }
+        if (PHP_OS_FAMILY === 'Windows') {
+            // Windows grows a loopback socket's buffers to many megabytes on its own, and a test of back-pressure
+            // would then never see a write wait. Buffers set by hand are not grown.
+            foreach ($sockets as $stream) {
+                $socket = socket_import_stream($stream);
+                if ($socket !== false) {
+                    socket_set_option($socket, SOL_SOCKET, SO_SNDBUF, 65_536);
+                    socket_set_option($socket, SOL_SOCKET, SO_RCVBUF, 65_536);
+                }
+            }
+        }
 
         return [$sockets[0], $sockets[1]];
     }

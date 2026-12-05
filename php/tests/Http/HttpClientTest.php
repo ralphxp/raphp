@@ -180,7 +180,7 @@ final class HttpClientTest extends AsyncTestCase
         } catch (HttpClientException $error) {
             self::assertStringStartsWith("DELETE \"http://127.0.0.1:{$port}/x\": ", $error->getMessage());
         }
-        self::assertLessThan(1.0, microtime(true) - $started);
+        self::assertLessThan(PHP_OS_FAMILY === 'Windows' ? 3.0 : 1.0, microtime(true) - $started); // Windows retries a refused connection for about 2 s
     }
 
     public function testOnlyARequestThatNeverReachedTheServerIsSentAgain(): void

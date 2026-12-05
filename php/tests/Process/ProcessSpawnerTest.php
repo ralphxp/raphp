@@ -177,6 +177,22 @@ final class ProcessSpawnerTest extends AsyncTestCase
         self::assertLessThan(2.0, (hrtime(true) - $started) / 1e9, 'not the whole connect timeout');
     }
 
+    public function testALoopbackWorkerThatNeverConnectsFailsTheStartAfterItsConnectTimeoutAndIsEnded(): void
+    {
+        $spawner = new ProcessSpawner(new ChannelFactory(loopback: true), new NullLogger());
+        $started = hrtime(true);
+        try {
+            $spawner->spawn(new WorkerSpec('mute', [PHP_BINARY, '-r', 'fwrite(STDERR, "waiting\n"); sleep(20);', '--'], connectTimeout: 0.3));
+            self::fail('the start should fail');
+        } catch (SpawnException $exception) {
+            self::assertStringContainsString('did not connect to its master within 0.3 s', $exception->getMessage());
+            self::assertStringContainsString('it wrote: waiting', $exception->getMessage());
+        }
+        $seconds = (hrtime(true) - $started) / 1e9;
+        self::assertGreaterThanOrEqual(0.3, $seconds);
+        self::assertLessThan(5.0, $seconds, 'its own timeout, not the default ten seconds, and the process was not waited out');
+    }
+
     public function testTheLoopbackChannelTakesOnlyTheConnectionWithTheToken(): void
     {
         $channel = LoopbackChannel::open();
@@ -407,6 +423,9 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testAWorkerStartedWithAParentPidThatIsNotItsParentExitsAtOnce(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('the parent cannot be read on Windows: the orphan guard trusts the job object there');
+        }
         $handle = $this->spawner->spawn(WorkerFixture::spec(parentPid: 1));
         $this->handles[] = $handle;
 
@@ -537,6 +556,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
         self::assertTrue($status->isSuccess(), 'the worker saw end of input: ' . $status->describe());
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testWaitForExitNoticesAnEndPromptlyEvenAfterWaitingALongTime(): void
     {
         [$handle] = $this->start();

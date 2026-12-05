@@ -83,6 +83,9 @@ final class NetworkTest extends AsyncTestCase
 
     public function testAUnixSocketRoundTripAndTheFileIsTheListener(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Unix sockets: Linux and macOS (PHP has no unix:// transport on Windows)');
+        }
         $path = "{$this->folder}/s.sock";
         $listener = $this->network->listen("unix://{$path}");
         self::assertSame('socket', filetype($path));
@@ -186,11 +189,13 @@ final class NetworkTest extends AsyncTestCase
         self::assertSame($address, (string) $again->getAddress(), 'the same port, free again');
         $again->close();
 
-        try {
-            $this->network->connect("unix://{$this->folder}/nobody.sock");
-            self::fail('expected a refusal');
-        } catch (NetworkException $error) {
-            self::assertStringContainsString("cannot connect to \"unix://{$this->folder}/nobody.sock\"", $error->getMessage());
+        if (PHP_OS_FAMILY !== 'Windows') { // no Unix sockets there
+            try {
+                $this->network->connect("unix://{$this->folder}/nobody.sock");
+                self::fail('expected a refusal');
+            } catch (NetworkException $error) {
+                self::assertStringContainsString("cannot connect to \"unix://{$this->folder}/nobody.sock\"", $error->getMessage());
+            }
         }
 
         try {

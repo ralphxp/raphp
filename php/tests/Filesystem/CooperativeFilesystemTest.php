@@ -176,6 +176,9 @@ final class CooperativeFilesystemTest extends AsyncTestCase
 
     public function testStatReportsTheSpecialPermissionBitsToo(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Windows has no permission bits beyond read-only');
+        }
         mkdir("{$this->dir}/shared");
         chmod("{$this->dir}/shared", 0o2775);
 
@@ -186,6 +189,9 @@ final class CooperativeFilesystemTest extends AsyncTestCase
 
     public function testStatDescribesFilesDirectoriesAndLinks(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Windows has no permission bits beyond read-only, and links need a privilege');
+        }
         $fs = new CooperativeFilesystem();
         file_put_contents("{$this->dir}/file", 'abcde');
         chmod("{$this->dir}/file", 0o640);

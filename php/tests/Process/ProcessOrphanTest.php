@@ -139,6 +139,9 @@ final class ProcessOrphanTest extends AsyncTestCase
 
     public function testControlWithoutTheDeathSignalAndWithoutEndOfInputTheWorkerSurvivesTheMaster(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Windows: the job object ends the workers with their master whatever the flags say (by design), so there is no control to run');
+        }
         $pids = $this->killMaster(['--workers=1', '--no-pdeathsig', '--ignore-eof']);
 
         $this->within(1.5, fn(): bool => $this->allGone($pids));

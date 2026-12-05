@@ -234,9 +234,11 @@ $handlers->register('exit', static function (RpcRequest $request): null {
     return null;
 });
 $handlers->register('busy', static function (): string {
-    EventLoop::onSignal(SIGTERM, static function (): never {
-        exit(0);
-    });
+    if (\function_exists('pcntl_signal')) { // Windows has no signals: the supervisor ends it with TerminateProcess
+        EventLoop::onSignal(SIGTERM, static function (): never {
+            exit(0);
+        });
+    }
     EventLoop::delay(0.05, static function (): void {
         for ($spin = 0; $spin >= 0; $spin = ($spin + 1) % PHP_INT_MAX) {
             // a worker whose loop is busy and never gets back to it

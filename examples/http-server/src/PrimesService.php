@@ -54,7 +54,7 @@ final readonly class PrimesService
             'primes' => substr_count($sieve, "\1"),
             'largest' => $largest,
             'milliseconds' => round((hrtime(true) - $started) / 1e6, 1),
-            'pid' => posix_getpid(),
+            'pid' => self::processId(),
         ];
     }
 
@@ -62,7 +62,7 @@ final readonly class PrimesService
     #[RpcMethod('primes.pid'), Idempotent]
     public function pid(): int
     {
-        return posix_getpid();
+        return self::processId();
     }
 
     /** Kills this worker (SIGKILL: no cleanup, no goodbye), as a real crash would. Only reachable with --allow-crash. */
@@ -70,8 +70,18 @@ final readonly class PrimesService
     public function crash(): never
     {
         $this->logger->warning('primes.crash: this worker is about to kill itself');
-        posix_kill(posix_getpid(), SIGKILL);
+        if (\function_exists('posix_kill')) {
+            posix_kill(self::processId(), SIGKILL);
+        }
 
-        exit(1); // not reached
+        exit(137); // Windows has no signals: an exit as abrupt as PHP allows
+    }
+
+    /** This process's id, on every system (posix_getpid() is not on Windows). */
+    private static function processId(): int
+    {
+        $pid = getmypid();
+
+        return $pid === false ? 0 : $pid;
     }
 }

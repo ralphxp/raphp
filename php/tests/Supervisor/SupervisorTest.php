@@ -182,7 +182,7 @@ final class SupervisorTest extends AsyncTestCase
             [WorkerEventType::Started, WorkerEventType::Ready, WorkerEventType::Crashed, WorkerEventType::Restarting, WorkerEventType::Started, WorkerEventType::Ready],
             $this->events->types(),
         );
-        self::assertStringContainsString('killed by signal 9', $this->events->of(WorkerEventType::Crashed)[0]->detail);
+        self::assertStringContainsString(PHP_OS_FAMILY === 'Windows' ? 'exited with code 255' : 'killed by signal 9', $this->events->of(WorkerEventType::Crashed)[0]->detail); // Windows: TerminateProcess
     }
 
     public function testTheWaitBeforeEachRestartDoublesUpToTheLongest(): void
@@ -251,6 +251,14 @@ final class SupervisorTest extends AsyncTestCase
         self::assertTrue($this->eventually(fn(): bool => $this->events->count(WorkerEventType::Crashed) === 1, 10.0));
 
         $crashed = $this->events->of(WorkerEventType::Crashed)[0];
+        if (PHP_OS_FAMILY === 'Windows') {
+            // The worker connects to its master before it says hello (the loopback channel), so one that hangs at the
+            // start never connects: the spawn fails after the handshake timeout and ends the process itself.
+            self::assertStringContainsString('could not start the worker', $crashed->detail);
+            self::assertSame(0, $this->events->count(WorkerEventType::Started));
+
+            return;
+        }
         self::assertStringContainsString('did not complete the handshake', $crashed->detail);
         $pid = $this->events->of(WorkerEventType::Started)[0]->pid;
         self::assertNotNull($pid);

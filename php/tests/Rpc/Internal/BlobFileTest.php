@@ -129,6 +129,13 @@ final class BlobFileTest extends TestCase
         BlobFile::create(self::blobName(), $this->pid);
     }
 
+    public function testAReferenceToAProcessWithoutBlobsFindsNoFolder(): void
+    {
+        $this->expectException(LibcException::class);
+        $this->expectExceptionMessageMatches('/is not there \(no blob of that process\)/');
+        BlobFile::openOf($this->pid, self::blobName());
+    }
+
     public function testAFolderThatIsALinkIsRefused(): void
     {
         if (PHP_OS_FAMILY === 'Windows') {

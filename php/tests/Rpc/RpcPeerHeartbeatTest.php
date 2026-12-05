@@ -68,6 +68,7 @@ final class RpcPeerHeartbeatTest extends AsyncTestCase
 
     // ------------------------------------------------------------ declaring a peer dead
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testASilentPeerIsDeclaredDeadAfterTheMissedIntervalsAndWaitingCallsFailWithWorkerCrashed(): void
     {
         $connection = RawConnection::open($this->options());
@@ -297,6 +298,7 @@ final class RpcPeerHeartbeatTest extends AsyncTestCase
         self::assertSame(1, $handled->count(), 'and the message arrived whole');
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testAPeerThatSendsNothingAtAllDuringTheSameTimeIsDeclaredDead(): void
     {
         $connection = RawConnection::open($this->options());

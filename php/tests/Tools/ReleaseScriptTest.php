@@ -118,7 +118,7 @@ final class ReleaseScriptTest extends TestCase
         $result = $this->release('--version=0.1.0', '--shim=none', '--allow-dirty');
         self::assertSame(0, $result->exitCode, $result->stderr);
         self::assertStringContainsString('the source archive is the last commit', $result->stdout);
-        self::assertStringContainsString("hello\n", $this->sh(['tar', 'xzf', $this->dir . '/out/raphp-0.1.0/raphp-0.1.0.tar.gz', '-O', 'raphp-0.1.0/README.md'])[1]);
+        self::assertStringContainsString("hello\n", str_replace("\r\n", "\n", $this->sh(['tar', 'xzf', $this->dir . '/out/raphp-0.1.0/raphp-0.1.0.tar.gz', '-O', 'raphp-0.1.0/README.md'])[1])); // Windows git: autocrlf
     }
 
     public function testAnExistingTagOrOutputStopsIt(): void

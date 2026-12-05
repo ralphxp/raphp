@@ -123,21 +123,26 @@ final class CommandProcess
     }
 
     /**
-     * Writes the input to a new file of this user's only.
+     * Writes the input to a new file of this user's only. Named here, not by `tempnam()`, which keeps only three
+     * letters of the prefix on Windows; opened with `x`, so a file already there is never written into.
      *
      * @throws CommandException when it cannot be written
      */
     private static function inputFile(string $input): string
     {
-        $path = @tempnam(sys_get_temp_dir(), 'raphp-in-');
-        if ($path === false || @file_put_contents($path, $input) !== strlen($input)) {
-            if (is_string($path)) {
-                @unlink($path);
-            }
-
+        $path = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'raphp-in-' . bin2hex(random_bytes(8));
+        $file = @fopen($path, 'xb');
+        if ($file === false) {
             throw new CommandException('the input could not be written to a temporary file');
         }
         @chmod($path, 0o600);
+        $written = @fwrite($file, $input);
+        fclose($file);
+        if ($written !== strlen($input)) {
+            @unlink($path);
+
+            throw new CommandException('the input could not be written to a temporary file');
+        }
 
         return $path;
     }

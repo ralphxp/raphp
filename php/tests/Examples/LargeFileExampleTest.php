@@ -18,6 +18,7 @@ final class LargeFileExampleTest extends TestCase
 {
     private const string MAIN = __DIR__ . '/../../../examples/large-file/main.php';
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testItStreamsTheFileWhileTheTimerKeepsTicking(): void
     {
         $result = (new ChildProcess())->run(self::MAIN, ['--mib=64'], timeout: 60.0);

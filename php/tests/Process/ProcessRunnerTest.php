@@ -182,7 +182,7 @@ final class ProcessRunnerTest extends AsyncTestCase
     {
         $result = $this->runner()->run([PHP_BINARY, '-r', 'echo getcwd(), "\\n";'], workingDirectory: $this->dir);
 
-        self::assertSame(realpath($this->dir) . "\n", $result->stdout);
+        self::assertSame(realpath($this->dir), realpath(trim($result->stdout)), 'the same folder, however it is spelled (Windows: short 8.3 names)');
     }
 
     public function testAMissingWorkingDirectoryIsReported(): void
@@ -601,6 +601,7 @@ final class ProcessRunnerTest extends AsyncTestCase
         self::assertSame("fine\n", $runner->run(['echo', 'fine'])->stdout);
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testASlowCommandDoesNotBlockTheEventLoop(): void
     {
         $ticks = 0;

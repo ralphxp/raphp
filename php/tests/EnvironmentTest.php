@@ -32,6 +32,9 @@ final class EnvironmentTest extends TestCase
     #[DataProvider('requiredExtensions')]
     public function testRequiredExtensionIsLoaded(string $extension): void
     {
+        if (PHP_OS_FAMILY === 'Windows' && \in_array($extension, ['pcntl', 'posix'], true)) {
+            self::markTestSkipped("ext-{$extension} does not exist on Windows; the code works without it there (P10.13)");
+        }
         self::assertTrue(extension_loaded($extension), "ext-{$extension} is required (FRAMEWORK 9.2)");
     }
 

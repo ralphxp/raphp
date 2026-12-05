@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raphp\Tests\Stream;
 
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\Group;
 use Raphp\Async\CancelledException;
 use Raphp\Async\DeferredCancellation;
 
@@ -67,6 +68,7 @@ final class ProgressStreamTest extends AsyncTestCase
         self::assertSame([[6, null]], $reports, 'one exact report at the end; the total is null when unknown');
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testReportsAreThrottledByTime(): void
     {
         $reports = [];

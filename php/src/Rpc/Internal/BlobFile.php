@@ -179,11 +179,14 @@ final class BlobFile
     }
 
     /**
-     * @throws LibcException when the folder is a link, is not a folder, or (where there are owners and modes) is not
-     *                       this user's alone
+     * @throws LibcException when the folder is not there, is a link, is not a folder, or (where there are owners and
+     *                       modes) is not this user's alone
      */
     private static function checkDirectory(string $directory): void
     {
+        if (!is_link($directory) && !file_exists($directory)) {
+            throw new LibcException("the blob folder {$directory} is not there (no blob of that process)");
+        }
         if (is_link($directory) || !is_dir($directory)) {
             throw new LibcException("the blob folder {$directory} is not a folder");
         }

@@ -542,6 +542,7 @@ public function __construct(
     public ?int $parentPid = NULL,
     public array $extraArguments = [],
     public array $inherit = [],
+    public float $connectTimeout = 10.0,
 )
 ```
 
@@ -551,4 +552,5 @@ public function __construct(
 - `@param` array<int, resource> $inherit more descriptors the worker gets, by number (4 and up: 0 to 3 are taken), such as a listening socket shared by HTTP processes (P10.5)
 - `@param` bool $armDeathSignal false adds `--no-pdeathsig`, so the worker does not ask the kernel to signal it when the master dies: for tests that must show the other safeguard
 - `@param` int|null $parentPid the pid told to the worker as its parent; this process unless a test says otherwise
-- `@throws` InvalidArgumentException when the name is not usable or the command is empty
+- `@param` float $connectTimeout seconds the worker has to connect, where it connects to its master rather than being handed a socket (Windows, `LoopbackChannel`); the supervisor gives its handshake timeout
+- `@throws` InvalidArgumentException when the name is not usable, the command is empty or the connect timeout is not positive

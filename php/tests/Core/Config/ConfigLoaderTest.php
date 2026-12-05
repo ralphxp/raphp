@@ -189,12 +189,13 @@ final class ConfigLoaderTest extends TestCase
 
         try {
             $config = (new ConfigLoader())->load($link);
+            $actual = realpath($config->basePath); // while it exists: Windows may give the short 8.3 name
         } finally {
             unlink($real . '/raphp.json');
             rmdir($real);
         }
 
-        self::assertSame($expected, $config->basePath);
+        self::assertSame($expected, $actual);
     }
 
     public function testAMissingFileIsReported(): void

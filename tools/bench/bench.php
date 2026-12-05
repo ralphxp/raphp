@@ -31,6 +31,7 @@ use Raphp\Ipc\Message\EnvelopeReader;
 use Raphp\Ipc\Message\Hello;
 use Raphp\Ipc\Protocol;
 use Raphp\Ipc\Transport\StreamTransport;
+use Raphp\Process\Channel;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;
 use Raphp\Process\SelfCommand;
@@ -49,6 +50,22 @@ const TOLERANCE_RSS_KIB = 4 * 1024;
 /** Growth allowed in memory_get_usage() (what PHP really holds), per side, over the same part. */
 const TOLERANCE_USAGE_BYTES = 256 * 1024;
 const WORKER = 'bench';
+
+/** Two connected loopback sockets as a channel, for section E on Windows, where there is no Unix socket pair. */
+function inetPair(): Channel
+{
+    $pair = [];
+    if (!socket_create_pair(AF_INET, SOCK_STREAM, 0, $pair) || !is_array($pair) || !($pair[0] ?? null) instanceof Socket || !($pair[1] ?? null) instanceof Socket) {
+        throw new RuntimeException('no loopback socket pair');
+    }
+    $parent = socket_export_stream($pair[0]);
+    $child = socket_export_stream($pair[1]);
+    if ($parent === false || $child === false) {
+        throw new RuntimeException('the loopback socket pair cannot be used as streams');
+    }
+
+    return new Channel($parent, $child);
+}
 
 /**
  * @return list<string>
@@ -554,7 +571,7 @@ EventLoop::queue(static function () use ($scale, $quick, $largeMode, &$report, &
         line(sprintf('  %-12s %12s', 'chunk', 'median ms'));
         $report['chunk'] = [];
         foreach ([4096, 16_384, 65_536, 262_144, 1_048_576] as $chunk) {
-            $channel = (new ChannelFactory())->create();
+            $channel = PHP_OS_FAMILY === 'Windows' ? inetPair() : (new ChannelFactory())->create(); // Windows has no Unix pair
             $reader = new EnvelopeReader();
             $codec = new JsonLineCodec();
             $handlers = new HandlerRegistry();
@@ -601,7 +618,11 @@ EventLoop::queue(static function () use ($scale, $quick, $largeMode, &$report, &
                 $target->awaitReady(WORKER);
                 $pid = array_values($target->pids(WORKER))[0] ?? 0;
                 $begin = hrtime(true);
-                posix_kill($pid, SIGKILL);
+                if (\function_exists('posix_kill')) {
+                    posix_kill($pid, SIGKILL);
+                } else {
+                    shell_exec("taskkill /F /PID {$pid} 2>NUL"); // Windows: TerminateProcess, the nearest to SIGKILL
+                }
                 while (true) {
                     try {
                         $answer = $target->call(WORKER, 'stats', timeout: 5.0);

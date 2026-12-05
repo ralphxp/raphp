@@ -43,7 +43,7 @@ final readonly class ReportService
             $progress?->report(['step' => $step, 'of' => $steps]);
         }
 
-        return ['steps' => $steps, 'pid' => posix_getpid()];
+        return ['steps' => $steps, 'pid' => self::processId()];
     }
 
     /**
@@ -52,7 +52,7 @@ final readonly class ReportService
     #[RpcMethod('report.pid'), Idempotent]
     public function pid(): int
     {
-        return posix_getpid();
+        return self::processId();
     }
 
     /**
@@ -62,8 +62,18 @@ final readonly class ReportService
     public function crash(): never
     {
         $this->logger->warning('report.crash: this worker is about to kill itself');
-        posix_kill(posix_getpid(), SIGKILL);
+        if (\function_exists('posix_kill')) {
+            posix_kill(self::processId(), SIGKILL);
+        }
 
-        exit(1); // not reached: SIGKILL cannot be caught
+        exit(137); // Windows has no signals: an exit as abrupt as PHP allows
+    }
+
+    /** This process's id, on every system (posix_getpid() is not on Windows). */
+    private static function processId(): int
+    {
+        $pid = getmypid();
+
+        return $pid === false ? 0 : $pid;
     }
 }

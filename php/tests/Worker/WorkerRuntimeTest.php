@@ -104,9 +104,9 @@ final class WorkerRuntimeTest extends AsyncTestCase
 
     public function testAWorkerWhoseMasterNeverSaysHelloGivesUpWithAFailureCode(): void
     {
+        $started = hrtime(true); // before the spawn: on Windows the worker is already waiting when the spawn returns
         $handle = (new ProcessSpawner(new ChannelFactory(), new NullLogger()))->spawn(WorkerFixture::spec('lonely', extraArguments: ['--handshake-timeout=0.4']));
         $this->handles[] = $handle;
-        $started = hrtime(true);
 
         $status = $handle->waitForExit(new TimeoutCancellation(10.0));
 

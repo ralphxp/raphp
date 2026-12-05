@@ -25,8 +25,10 @@ final readonly class WorkerSpec
      * @param bool $armDeathSignal false adds `--no-pdeathsig`, so the worker does not ask the kernel to
      *                             signal it when the master dies: for tests that must show the other safeguard
      * @param int|null $parentPid the pid told to the worker as its parent; this process unless a test says otherwise
+     * @param float $connectTimeout seconds the worker has to connect, where it connects to its master rather than being
+     *                              handed a socket (Windows, {@see LoopbackChannel}); the supervisor gives its handshake timeout
      *
-     * @throws InvalidArgumentException when the name is not usable or the command is empty
+     * @throws InvalidArgumentException when the name is not usable, the command is empty or the connect timeout is not positive
      */
     public function __construct(
         public string $name,
@@ -37,7 +39,11 @@ final readonly class WorkerSpec
         public ?int $parentPid = null,
         public array $extraArguments = [],
         public array $inherit = [],
+        public float $connectTimeout = 10.0,
     ) {
+        if ($connectTimeout <= 0.0) {
+            throw new InvalidArgumentException('the connect timeout must be positive');
+        }
         if (preg_match(self::NAME_PATTERN, $name) !== 1) {
             throw new InvalidArgumentException('a worker name starts with a letter and holds only letters, digits, "_" and "-" (at most 64)');
         }

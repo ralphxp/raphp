@@ -300,7 +300,9 @@ final class TlsTest extends AsyncTestCase
     {
         $certificate = SelfSignedCertificate::create($this->directory, ['localhost', '*.app.internal', '10.1.2.3', '::1'], 7);
 
-        self::assertSame(0o600, fileperms($certificate->getKeyFile()) & 0o777, 'the key is readable by its owner only');
+        if (PHP_OS_FAMILY !== 'Windows') { // no modes there: the temporary folder is the user's own
+            self::assertSame(0o600, fileperms($certificate->getKeyFile()) & 0o777, 'the key is readable by its owner only');
+        }
         $listed = scandir($this->directory);
         self::assertSame(['certificate.pem', 'key.pem'], array_values(array_diff($listed === false ? [] : $listed, ['.', '..'])), 'nothing else is left');
         $parsed = self::parsed($certificate);

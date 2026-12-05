@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raphp\Tests\Http\Server;
 
 use Closure;
+use PHPUnit\Framework\Attributes\Group;
 use Psr\Log\AbstractLogger;
 
 use function Raphp\Async\async;
@@ -264,6 +265,9 @@ final class ServerTest extends AsyncTestCase
 
     public function testAnUploadIsNotReadFasterThanTheHandlerTakesIt(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Windows grows loopback socket buffers to megabytes, so the upload is in the kernel before the handler reads');
+        }
         $address = $this->start(static function (Request $request): Response {
             delay(0.3);
 
@@ -352,6 +356,7 @@ final class ServerTest extends AsyncTestCase
         self::assertSame(['start /a', 'end /a', 'start /b', 'end /b'], $order->getArrayCopy(), 'one request at a time');
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testStopLetsARequestInProgressFinish(): void
     {
         $address = $this->start(static function (): Response {

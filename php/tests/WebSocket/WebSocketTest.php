@@ -305,7 +305,7 @@ final class WebSocketTest extends AsyncTestCase
         } catch (NetworkException $error) {
             self::assertStringStartsWith("cannot open a WebSocket to \"ws://{$address}/\": ", $error->getMessage());
         }
-        self::assertLessThan(1.0, microtime(true) - $started, 'one attempt');
+        self::assertLessThan(PHP_OS_FAMILY === 'Windows' ? 3.0 : 1.0, microtime(true) - $started, 'one attempt'); // Windows retries a refused connection for about 2 s
     }
 
     public function testAnEndpointIsMountedOnceOnOneServer(): void
