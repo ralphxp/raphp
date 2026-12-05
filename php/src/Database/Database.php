@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace Raphp\Database;
 
 use Closure;
+use Raphp\Core\App\AppWorker;
 use Raphp\Database\Internal\Calls;
 use Raphp\Error\RpcException;
+use Raphp\Rpc\HandlerRegistry;
 use Raphp\Supervisor\Supervisor;
 use Throwable;
 
@@ -38,6 +40,17 @@ final class Database implements Queries
         private readonly string $pool = 'db',
         private readonly ?float $timeout = 30.0,
     ) {}
+
+    /**
+     * The pool of database workers for an application, each running {@see PdoHandlers} on `$config`'s database.
+     * {@see \Raphp\Core\App\AppBuilder::withDatabase()} declares it from `config/database.php`.
+     */
+    public static function worker(DatabaseConfig $config, string $name = 'db'): AppWorker
+    {
+        return new AppWorker($name, static function (HandlerRegistry $handlers) use ($config): void {
+            (new PdoHandlers($config->dsn, $config->user, $config->password))->register($handlers);
+        }, pool: $config->workers);
+    }
 
     /**
      * Runs `$work` in a transaction: committed when it returns, rolled back when it throws (the exception goes on).

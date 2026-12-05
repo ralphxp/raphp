@@ -8,6 +8,9 @@ use Closure;
 use InvalidArgumentException;
 use Raphp\Core\App;
 use Raphp\Core\Config\InvalidConfigException;
+use Raphp\Database\Database;
+use Raphp\Database\DatabaseConfig;
+use Raphp\Supervisor\Supervisor;
 
 /**
  * Builds an {@see App}: `App::configure(basePath)`, then any of the `with…()` calls, then `create()`. Each call returns
@@ -29,6 +32,7 @@ final readonly class AppBuilder
         private array $workers = [],
         private array $services = [],
         private array $commands = [],
+        private ?string $database = null,
     ) {}
 
     /** The routes files, relative to the base path (`routes/web.php` unless given). */
@@ -61,6 +65,15 @@ final readonly class AppBuilder
     }
 
     /**
+     * A PostgreSQL database (plan P11.2, D102), as `config/database.php` gives it (see {@see DatabaseConfig}): a pool of
+     * database workers named `$name`, and {@see Database} in the container. The master never calls PDO itself.
+     */
+    public function withDatabase(string $name = 'db'): self
+    {
+        return $this->with(database: $name);
+    }
+
+    /**
      * Definitions for the container (see {@see \Raphp\Core\Container\Container}), added to the ones given before.
      *
      * @param array<string, mixed> $definitions
@@ -89,15 +102,27 @@ final readonly class AppBuilder
     /**
      * Reads the settings and makes the application.
      *
-     * @throws InvalidConfigException when `.env` or a settings file is not valid
+     * @throws InvalidConfigException when `.env`, a settings file or, with {@see self::withDatabase()}, the database settings are not valid
      */
     public function create(): App
     {
         $base = rtrim($this->basePath, '/\\');
         $environment = getenv();
         $dotEnv = $this->dotEnv === null ? [] : DotEnv::load("{$base}/{$this->dotEnv}");
+        $settings = Settings::load("{$base}/{$this->config}", $environment, $dotEnv);
+        $workers = $this->workers;
+        $services = $this->services;
+        $name = $this->database;
+        if ($name !== null) {
+            if (isset($workers[$name])) {
+                throw new InvalidArgumentException("two workers are named {$name}: the database's and another");
+            }
+            $database = DatabaseConfig::fromSettings($settings);
+            $workers[$name] = Database::worker($database, $name);
+            $services[Database::class] ??= static fn(Supervisor $supervisor): Database => new Database($supervisor, $name, $database->timeout);
+        }
 
-        return new App($base, Settings::load("{$base}/{$this->config}", $environment, $dotEnv), $this->routes, $this->workers, $this->services, $this->commands);
+        return new App($base, $settings, $this->routes, $workers, $services, $this->commands);
     }
 
     /**
@@ -106,7 +131,7 @@ final readonly class AppBuilder
      * @param array<string, mixed>|null $services
      * @param array<string, array{string, Closure(App, list<string>): int}>|null $commands
      */
-    private function with(?array $routes = null, ?string $config = null, string|false|null $dotEnv = false, ?array $workers = null, ?array $services = null, ?array $commands = null): self
+    private function with(?array $routes = null, ?string $config = null, string|false|null $dotEnv = false, ?array $workers = null, ?array $services = null, ?array $commands = null, ?string $database = null): self
     {
         return new self(
             $this->basePath,
@@ -116,6 +141,7 @@ final readonly class AppBuilder
             $workers ?? $this->workers,
             $services ?? $this->services,
             $commands ?? $this->commands,
+            $database ?? $this->database,
         );
     }
 }

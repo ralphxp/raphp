@@ -33,6 +33,15 @@ public function __construct(
 - `@param` string $pool the database workers' name, as declared to the supervisor
 - `@param` float|null $timeout seconds a call may take once a worker has it; null: no limit
 
+### Database::worker()
+
+```php
+public static function worker(Raphp\Database\DatabaseConfig $config, string $name = 'db'): Raphp\Core\App\AppWorker
+```
+
+The pool of database workers for an application, each running `PdoHandlers` on `$config`'s database.
+`\Raphp\Core\App\AppBuilder::withDatabase()` declares it from `config/database.php`.
+
 ### Database::transaction()
 
 ```php
@@ -80,6 +89,50 @@ public function execute(string $sql, array $params = []): int
 ```
 
 - `@param` Parameters $params
+
+## DatabaseConfig
+
+`final readonly class Raphp\Database\DatabaseConfig`
+
+How an application reaches its database (plan P11.2c): read from `config/database.php` by
+`\Raphp\Core\App\AppBuilder::withDatabase()`.
+
+```php
+return [
+    'url' => $env('DATABASE_URL'),        // postgresql://user:password@host:5432/name, or a PDO DSN (pgsql:...)
+    'workers' => $env('DB_WORKERS', 2),   // database workers: queries that can run at once
+    'timeout' => $env('DB_TIMEOUT', 30),  // seconds a query may take
+];
+```
+
+In a URL, the user name and the password are percent-encoded; `?host=/run/postgresql` names a socket folder, and
+`sslmode`, `connect_timeout` and `application_name` are passed on. A PDO DSN is taken as it is, with `username` and
+`password` beside it if it holds none. Nothing of the URL is ever put into an error message: it may hold a password.
+
+### DatabaseConfig::__construct()
+
+```php
+public function __construct(
+    public string $dsn,
+    public ?string $user = NULL,
+    public ?string $password = NULL,
+    public int $workers = 2,
+    public ?float $timeout = 30.0,
+)
+```
+
+- `@param` int $workers how many database workers, so how many queries can run at once
+- `@param` float|null $timeout seconds a query may take; null: no limit
+
+### DatabaseConfig::fromSettings()
+
+```php
+public static function fromSettings(Raphp\Core\App\Settings $settings, string $key = 'database'): Raphp\Database\DatabaseConfig
+```
+
+Reads `{$key}.url` (with `.username` and `.password` for a DSN), `{$key}.workers` and `{$key}.timeout`.
+
+- `@throws` InvalidConfigException when a value is missing or not valid; the message never holds the URL
 
 ## DatabaseException
 

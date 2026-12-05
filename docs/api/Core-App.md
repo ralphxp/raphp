@@ -20,6 +20,7 @@ public function __construct(
     private array $workers = [],
     private array $services = [],
     private array $commands = [],
+    private ?string $database = NULL,
 )
 ```
 
@@ -53,6 +54,15 @@ public function withWorkers(Raphp\Core\App\AppWorker ...$workers): Raphp\Core\Ap
 
 - `@throws` InvalidArgumentException when two workers have the same name
 
+### AppBuilder::withDatabase()
+
+```php
+public function withDatabase(string $name = 'db'): Raphp\Core\App\AppBuilder
+```
+
+A PostgreSQL database (plan P11.2, D102), as `config/database.php` gives it (see `DatabaseConfig`): a pool of
+database workers named `$name`, and `Database` in the container. The master never calls PDO itself.
+
 ### AppBuilder::withServices()
 
 ```php
@@ -82,7 +92,7 @@ public function create(): Raphp\Core\App
 
 Reads the settings and makes the application.
 
-- `@throws` InvalidConfigException when `.env` or a settings file is not valid
+- `@throws` InvalidConfigException when `.env`, a settings file or, with `self::withDatabase()`, the database settings are not valid
 
 ## AppException
 

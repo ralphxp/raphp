@@ -49,6 +49,7 @@ apps/hello/
 ├── bootstrap/app.php     the application: what `raphp` loads, in the server and in every worker
 ├── routes/web.php        the routes
 ├── config/app.php        the settings, read as $settings->get('app.name')
+├── config/database.php   the database, once bootstrap/app.php calls ->withDatabase() (Databases)
 ├── app/                  your classes, namespace App\ (app/Http/Controllers/HomeController.php)
 ├── .env                  this machine's values (made from .env.example; not committed, not packed)
 ├── .env.example
@@ -237,5 +238,6 @@ The template is a convention, not a requirement. A single PHP file that requires
 - [Masters and Workers](masters-and-workers.md): why the work is split this way.
 - [Defining Workers](workers.md) and [Calling Workers](calling-workers.md): progress, cancellation, errors, pools.
 - [Routing](routing.md), [Handlers](handlers.md) and [Middleware](middleware.md): more of the HTTP server.
+- [Databases](databases.md): PostgreSQL through database workers.
 - [Directory Structure](structure.md): what each file of the application is for.
 - [Deployment](deployment.md): turning `apps/hello` into a phar or a single executable.

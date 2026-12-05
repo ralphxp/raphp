@@ -29,7 +29,8 @@
             ["guide/errors.md", "Error Handling"],
             ["guide/logging.md", "Logging"],
             ["guide/websockets.md", "WebSockets"],
-            ["guide/http-client.md", "HTTP Client"]
+            ["guide/http-client.md", "HTTP Client"],
+            ["guide/databases.md", "Databases"]
         ]},
         {"title": "Security", "pages": [
             ["guide/authentication.md", "Authentication"],

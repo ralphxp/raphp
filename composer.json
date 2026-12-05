@@ -26,7 +26,8 @@
   },
   "suggest": {
     "ext-pcntl": "Linux and macOS: watches SIGINT and SIGTERM so the master stops cleanly (Windows has no signals)",
-    "ext-posix": "Linux and macOS: lets a worker check that its parent is its master (Windows uses the channel's token)"
+    "ext-posix": "Linux and macOS: lets a worker check that its parent is its master (Windows uses the channel's token)",
+    "ext-pdo_pgsql": "PostgreSQL through database workers (withDatabase(), Raphp\\Database)"
   },
   "bin": [
     "bin/raphp"
