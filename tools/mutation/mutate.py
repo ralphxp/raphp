@@ -16,7 +16,7 @@ What makes it quick (the old version ran a whole test directory for every mutant
   seconds, not the whole run;
 - the baseline (unmodified code, same tests) must pass first, otherwise every mutant would look killed.
 
-It works on a COPY of php/src, php/tests, docs, examples, vendor and the shim's header and test library in a temporary directory, never in
+It works on a COPY of php/src, php/tests, docs, examples, bin, vendor and the shim's header and test library in a temporary directory, never in
 the repository, and removes it when done. Exit code 0 even with survivors: read the list.
 """
 import json
@@ -146,6 +146,7 @@ def main() -> int:
         # The examples (their code can be mutated too: a file `../../examples/...`) and the docs they read.
         shutil.copytree(ROOT / 'docs', work / 'docs')
         shutil.copytree(ROOT / 'examples', work / 'examples')
+        shutil.copytree(ROOT / 'bin', work / 'bin')  # the raphp launcher (P11.1)
         # The tools too (their scripts can be mutated: a file `../../tools/...`), without the mutation tool's own work.
         shutil.copytree(ROOT / 'tools', work / 'tools', ignore=shutil.ignore_patterns('__pycache__'))
         shutil.copytree(ROOT / 'vendor', work / 'vendor', symlinks=True)

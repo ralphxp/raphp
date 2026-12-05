@@ -1,0 +1,9 @@
+{
+    "name": "raphp/test-skeleton",
+    "description": "The application of the launcher's tests; it has no vendor/, so the launcher registers this map.",
+    "autoload": {
+        "psr-4": {
+            "Raphp\\Tests\\Fixtures\\Skeleton\\": "src/"
+        }
+    }
+}

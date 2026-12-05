@@ -1,0 +1,13 @@
+#!/usr/bin/env php
+<?php
+
+/**
+ * The `raphp` command (D99, D101): `raphp serve`, `raphp help`, and an application's own commands. Composer installs
+ * it as `vendor/bin/raphp`, whose proxy says where the autoloader is; run from Raphp's checkout, it loads Raphp's.
+ */
+
+declare(strict_types=1);
+
+require $GLOBALS['_composer_autoload_path'] ?? __DIR__ . '/../vendor/autoload.php';
+
+exit((new Raphp\Core\App\Launcher())->run($argv ?? ['raphp'], (string) getcwd()));

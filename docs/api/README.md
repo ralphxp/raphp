@@ -6,8 +6,8 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 |---|---|
 | [`Raphp\Async`](Async.md) | `BackgroundTasks`, `Cancellation`, `CancelledException`, `CompositeCancellation`, `CompositeException`, `CompositeLengthException`, `DeferredCancellation`, `DeferredFuture`, `Future`, `NullCancellation`, `SignalCancellation`, `SignalException`, `TimeoutCancellation`, `TimeoutException`, `UnhandledFutureError` |
 | [`Raphp\Auth`](Auth.md) | `ApiTokens`, `Authenticatable`, `Authenticator`, `LoginResult`, `LoginThrottle`, `PasswordHasher`, `SodiumPasswordHasher`, `TokenUserProvider`, `UserProvider`, `WorkerPasswordHasher` |
-| [`Raphp\Core`](Core.md) | `Kernel` |
-| [`Raphp\Core\App`](Core-App.md) | `DotEnv`, `Settings` |
+| [`Raphp\Core`](Core.md) | `App`, `Kernel` |
+| [`Raphp\Core\App`](Core-App.md) | `AppBuilder`, `AppException`, `AppWorker`, `DotEnv`, `Launcher`, `Settings` |
 | [`Raphp\Core\Clock`](Core-Clock.md) | `SystemClock` |
 | [`Raphp\Core\Config`](Core-Config.md) | `BuildConfig`, `Config`, `ConfigLoader`, `InvalidConfigException`, `PhpConfig`, `UiConfig`, `WorkerConfig` |
 | [`Raphp\Core\Container`](Core-Container.md) | `AutowireDefinition`, `Container`, `ContainerException`, `ContainerFactory`, `Definition`, `FactoryDefinition`, `NotFoundException`, `Reference`, `ValueDefinition` |

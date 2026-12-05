@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- The `raphp` command (plan P11.1, D99): `vendor/bin/raphp serve` runs an application made of `bootstrap/app.php` (which returns `App::configure(...)->create()`), `routes/web.php`, `config/*.php` and `.env`, with no entry script and no `require` of the autoloader; workers declared with `withWorkers(new AppWorker(...))` are started through the same command. `raphp help` lists the commands, the application's own (`withCommand()`) included.
 - `Raphp\Http\Routes` (plan P11.1, D99): routes declared with `get()`, `post()`, `put()`, `patch()`, `delete()` and `match()`, groups with a path prefix, middleware and a name prefix, and controllers written `[Class::class, 'method']`, made by the container when the route is declared.
 - An application's settings and `.env` (plan P11.1, D99): `Raphp\Core\App\Settings` loads `config/*.php` (each returns an array; read as `$settings->get('app.name')`), and `Raphp\Core\App\DotEnv` reads `.env` strictly (`KEY=value`, quotes, comments; no `export`, no interpolation, no command). Inside a settings file `$env('KEY', default)` reads the process's environment first, then `.env`.
 - The headless server runs on macOS and Windows (plan P10.13, D94): workers, HTTP and WebSockets, commands, blobs and the soak, tested on all three systems in CI. The guide's [Linux, macOS and Windows](docs/guide/systems.md) lists what differs.

@@ -1,0 +1,190 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Raphp\Core;
+
+use Closure;
+use Phar;
+use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
+use Raphp\Core\App\AppBuilder;
+use Raphp\Core\App\AppException;
+use Raphp\Core\App\AppWorker;
+use Raphp\Core\App\Settings;
+use Raphp\Core\Container\Container;
+use Raphp\Core\Logging\LoggerFactory;
+use Raphp\Core\Logging\LogLevel;
+use Raphp\Http\HttpServer;
+use Raphp\Http\Routes;
+use Raphp\Process\ChannelFactory;
+use Raphp\Process\ProcessSpawner;
+use Raphp\Process\SelfCommand;
+use Raphp\Rpc\HandlerRegistry;
+use Raphp\Supervisor\Supervisor;
+use Raphp\Supervisor\WorkerDefinition;
+use Raphp\Worker\WorkerArguments;
+use Raphp\Worker\WorkerRuntime;
+use ReflectionFunction;
+
+/**
+ * An application in the skeleton's shape (D99): what `bootstrap/app.php` returns, and what the `raphp` command runs.
+ *
+ * ```php
+ * // bootstrap/app.php
+ * return App::configure(dirname(__DIR__))
+ *     ->withRoutes('routes/web.php')
+ *     ->withWorkers(new AppWorker('passwords', static fn(HandlerRegistry $handlers) => (new SodiumPasswordHasher())->register($handlers), pool: 2))
+ *     ->create();
+ * ```
+ *
+ * Built, it has read its settings (`config/*.php`, with `.env`) and nothing more: the server, the workers and the
+ * container are made by {@see self::serve()} in the master and by {@see self::work()} in a worker, so loading the file
+ * costs little and the same file serves both roles. Routes files and worker handlers are closures whose first
+ * parameter is given (the {@see Routes}, the {@see HandlerRegistry}); their other parameters come from the container,
+ * by type, which holds the settings, the logger, the server, the supervisor and the application's own services.
+ */
+final class App
+{
+    /**
+     * @param list<string> $routes routes files, relative to the base path
+     * @param array<string, AppWorker> $workers by name
+     * @param array<string, mixed> $services container definitions
+     * @param array<string, array{string, Closure(self, list<string>): int}> $commands by name: summary, run
+     */
+    public function __construct(
+        public readonly string $basePath,
+        public readonly Settings $settings,
+        private readonly array $routes = [],
+        private readonly array $workers = [],
+        private readonly array $services = [],
+        private readonly array $commands = [],
+    ) {}
+
+    public static function configure(string $basePath): AppBuilder
+    {
+        return new AppBuilder($basePath);
+    }
+
+    /** @return array<string, array{string, Closure(self, list<string>): int}> the application's own commands */
+    public function commands(): array
+    {
+        return $this->commands;
+    }
+
+    /**
+     * Runs the master: starts the workers, serves the routes on `$listen` until stopped (Ctrl-C, SIGTERM, or
+     * `$started` stopping the kernel), and returns the exit code. Workers are started as this same program again (the
+     * single executable, the phar, or PHP with the script that is running: the `raphp` launcher).
+     *
+     * @param Closure(string, Kernel, ContainerInterface): void|null $started called once the server listens, with its
+     *                                                                      address; without it, the master prints the
+     *                                                                      address and waits for a stop
+     */
+    public function serve(string $listen, ?Closure $started = null, ?LoggerInterface $logger = null): int
+    {
+        $logger ??= (new LoggerFactory())->create($this->settings->get('app.debug') === true ? LogLevel::Debug : LogLevel::Info, channel: 'master');
+        $supervisor = new Supervisor(new ProcessSpawner(new ChannelFactory(), $logger), $logger);
+        $self = $this->workers === [] ? [] : self::selfCommand();
+        foreach ($this->workers as $worker) {
+            $supervisor->register(new WorkerDefinition($worker->name, $self, pool: $worker->pool, restart: $worker->restart, extraArguments: ['--app=' . $this->basePath, '--pool=' . $worker->name]));
+        }
+        $server = new HttpServer($logger);
+        $kernel = new Kernel($logger);
+        $container = $this->container($logger, [HttpServer::class => $server, Supervisor::class => $supervisor, Kernel::class => $kernel]);
+        foreach ($this->routes as $file) {
+            self::callWithFirst(self::required($this->basePath . '/' . $file), new Routes($server, $container), $container);
+        }
+        $server->expose($listen);
+        $kernel->onShutdown(static fn() => $supervisor->stop(), 'workers');
+        $server->attach($kernel);
+
+        return $kernel->run(static function (Kernel $kernel) use ($supervisor, $server, $container, $started): void {
+            $supervisor->start();
+            $server->start();
+            $address = $server->addresses()[0];
+            if ($started === null) {
+                fwrite(STDOUT, "listening on http://{$address}\n");
+                $kernel->awaitStop();
+
+                return;
+            }
+            $started($address, $kernel, $container);
+        });
+    }
+
+    /** Runs one worker of this application, as the supervisor started it; returns the exit code. */
+    public function work(WorkerArguments $arguments, ?LoggerInterface $logger = null): int
+    {
+        $logger ??= (new LoggerFactory())->create(LogLevel::Warning, channel: $arguments->name);
+        $pool = $arguments->options['pool'] ?? '';
+        $worker = $this->workers[$pool] ?? null;
+        if ($worker === null) {
+            $logger->error("this application has no workers named {$pool}");
+
+            return Kernel::EXIT_ERROR;
+        }
+        $handlers = new HandlerRegistry();
+        self::callWithFirst($worker->handlers, $handlers, $this->container($logger));
+
+        return (new WorkerRuntime($logger))->run($arguments, $handlers);
+    }
+
+    /**
+     * The command that starts this program again: the single executable, the phar, or PHP and the running script.
+     *
+     * @return list<string>
+     */
+    private static function selfCommand(): array
+    {
+        $phar = Phar::running(false);
+        $script = $_SERVER['SCRIPT_FILENAME'] ?? null;
+        $script = \is_string($script) ? realpath($script) : false;
+
+        return (new SelfCommand())->resolve($phar !== '' ? $phar : ($script === false ? null : $script));
+    }
+
+    /** @param array<string, mixed> $made */
+    private function container(LoggerInterface $logger, array $made = []): Container
+    {
+        return new Container([
+            ...$this->services,
+            Settings::class => $this->settings,
+            LoggerInterface::class => $logger,
+            self::class => $this,
+            ...$made,
+        ]);
+    }
+
+    /**
+     * @return Closure(Routes, mixed...): mixed
+     *
+     * @throws AppException when the file is not there or returns no closure
+     */
+    private static function required(string $file): Closure
+    {
+        if (!is_file($file)) {
+            throw new AppException("{$file} is not there");
+        }
+        $returned = (static fn(string $__file): mixed => require $__file)($file);
+        if (!$returned instanceof Closure) {
+            throw new AppException("{$file} returns " . get_debug_type($returned) . ', not a closure taking the Routes');
+        }
+
+        return $returned;
+    }
+
+    /**
+     * Calls `$function` with `$first` as its first parameter, the others from the container.
+     *
+     * @template T of object
+     *
+     * @param Closure(T, mixed...): mixed $function
+     * @param T $first
+     */
+    private static function callWithFirst(Closure $function, object $first, Container $container): void
+    {
+        $parameters = (new ReflectionFunction($function))->getParameters();
+        $container->call($function, $parameters === [] ? [] : [$parameters[0]->getName() => $first]);
+    }
+}

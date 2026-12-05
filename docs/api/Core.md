@@ -2,6 +2,78 @@
 
 Generated from the code; do not edit by hand ([index](README.md)).
 
+## App
+
+`final class Raphp\Core\App`
+
+An application in the skeleton's shape (D99): what `bootstrap/app.php` returns, and what the `raphp` command runs.
+
+```php
+// bootstrap/app.php
+return App::configure(dirname(__DIR__))
+    ->withRoutes('routes/web.php')
+    ->withWorkers(new AppWorker('passwords', static fn(HandlerRegistry $handlers) => (new SodiumPasswordHasher())->register($handlers), pool: 2))
+    ->create();
+```
+
+Built, it has read its settings (`config/*.php`, with `.env`) and nothing more: the server, the workers and the
+container are made by `self::serve()` in the master and by `self::work()` in a worker, so loading the file
+costs little and the same file serves both roles. Routes files and worker handlers are closures whose first
+parameter is given (the `Routes`, the `HandlerRegistry`); their other parameters come from the container,
+by type, which holds the settings, the logger, the server, the supervisor and the application's own services.
+
+### App::__construct()
+
+```php
+public function __construct(
+    public readonly string $basePath,
+    public readonly Raphp\Core\App\Settings $settings,
+    private readonly array $routes = [],
+    private readonly array $workers = [],
+    private readonly array $services = [],
+    private readonly array $commands = [],
+)
+```
+
+- `@param` list<string> $routes routes files, relative to the base path
+- `@param` array<string, AppWorker> $workers by name
+- `@param` array<string, mixed> $services container definitions
+- `@param` array<string, array{string, Closure(self, list<string>): int}> $commands by name: summary, run
+
+### App::configure()
+
+```php
+public static function configure(string $basePath): Raphp\Core\App\AppBuilder
+```
+
+### App::commands()
+
+```php
+public function commands(): array
+```
+
+- `@return` array<string, array{string, Closure(self, list<string>): int}> the application's own commands
+
+### App::serve()
+
+```php
+public function serve(string $listen, ?Closure $started = NULL, ?Psr\Log\LoggerInterface $logger = NULL): int
+```
+
+Runs the master: starts the workers, serves the routes on `$listen` until stopped (Ctrl-C, SIGTERM, or
+`$started` stopping the kernel), and returns the exit code. Workers are started as this same program again (the
+single executable, the phar, or PHP with the script that is running: the `raphp` launcher).
+
+- `@param` Closure(string, Kernel, ContainerInterface): void|null $started called once the server listens, with its address; without it, the master prints the address and waits for a stop
+
+### App::work()
+
+```php
+public function work(Raphp\Worker\WorkerArguments $arguments, ?Psr\Log\LoggerInterface $logger = NULL): int
+```
+
+Runs one worker of this application, as the supervisor started it; returns the exit code.
+
 ## Kernel
 
 `final class Raphp\Core\Kernel`

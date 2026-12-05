@@ -13,6 +13,7 @@ parameters:
     - tools/bench
     - tools/apiref
     - tools/release
+    - bin/raphp
   tmpDir: .phpstan.cache
   checkTooWideReturnTypesInProtectedAndPublicMethods: true
   checkUninitializedProperties: true

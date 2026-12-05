@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Raphp\Core\App;
+
+use InvalidArgumentException;
+use Raphp\Core\App;
+use Raphp\Core\Config\InvalidConfigException;
+use Raphp\Worker\WorkerArguments;
+
+/**
+ * The `raphp` command (D99, D101): finds the application (`--app=PATH`, or the current folder), loads its
+ * `bootstrap/app.php` and runs a command. The supervisor starts workers as this same command with `--role=worker`, so
+ * master and workers load the application the same way.
+ *
+ *   raphp serve [--listen=HOST:PORT]   serve the application (the address: `app.listen` in the settings, or 127.0.0.1:8080)
+ *   raphp help                         the commands, the application's own included
+ *   raphp NAME [arguments]             one of the application's own commands
+ *
+ * An application with no `vendor/` folder of its own (one inside Raphp's repository, as the template and the examples
+ * are) has its `composer.json` `psr-4` autoload map registered by the launcher, so it runs from Raphp's checkout.
+ */
+final class Launcher
+{
+    /** Raphp's own commands; an application's cannot take these names. */
+    public const array COMMANDS = ['serve', 'help'];
+
+    public const int EXIT_USAGE = 2;
+
+    /**
+     * @param resource $out
+     * @param resource $err
+     */
+    public function __construct(
+        private $out = STDOUT,
+        private $err = STDERR,
+    ) {}
+
+    /**
+     * @param list<string> $argv as PHP gives it: the script first, then the arguments
+     *
+     * @return int the exit code
+     */
+    public function run(array $argv, string $cwd): int
+    {
+        $directory = $cwd;
+        $arguments = [];
+        foreach (\array_slice($argv, 1) as $argument) {
+            if (str_starts_with($argument, '--app=')) {
+                $directory = self::absolute(substr($argument, 6), $cwd);
+
+                continue;
+            }
+            $arguments[] = $argument;
+        }
+
+        if (WorkerArguments::isWorker($argv)) {
+            try {
+                $worker = WorkerArguments::parse($argv);
+            } catch (InvalidArgumentException $e) {
+                return $this->fail($e->getMessage(), self::EXIT_USAGE);
+            }
+            $app = $this->load($directory);
+
+            return $app === null ? 1 : $app->work($worker);
+        }
+
+        $command = $arguments[0] ?? 'help';
+        $rest = \array_slice($arguments, 1);
+        if ($command === 'help' || $command === '--help' || $command === '-h') {
+            return $this->help(is_file("{$directory}/bootstrap/app.php") ? $this->load($directory) : null);
+        }
+        $app = $this->load($directory);
+        if ($app === null) {
+            return 1;
+        }
+        if ($command === 'serve') {
+            return $this->serve($app, $rest);
+        }
+        $own = $app->commands()[$command] ?? null;
+        if ($own === null) {
+            return $this->fail("raphp: no command {$command} (raphp help lists them)", self::EXIT_USAGE);
+        }
+
+        return ($own[1])($app, $rest);
+    }
+
+    /** @param list<string> $arguments */
+    private function serve(App $app, array $arguments): int
+    {
+        $listen = $app->settings->get('app.listen', '127.0.0.1:8080');
+        foreach ($arguments as $argument) {
+            if (!str_starts_with($argument, '--listen=')) {
+                return $this->fail('usage: raphp serve [--listen=HOST:PORT]', self::EXIT_USAGE);
+            }
+            $listen = substr($argument, 9);
+        }
+        if (!\is_string($listen) || $listen === '') {
+            return $this->fail('raphp serve: the address (app.listen or --listen) is HOST:PORT', self::EXIT_USAGE);
+        }
+
+        try {
+            return $app->serve($listen);
+        } catch (AppException $e) {
+            return $this->fail('raphp: ' . $e->getMessage(), 1);
+        }
+    }
+
+    private function help(?App $app): int
+    {
+        $lines = [
+            'usage: raphp [--app=PATH] COMMAND [arguments]',
+            '',
+            '  serve [--listen=HOST:PORT]   serve the application',
+            '  help                         this list',
+        ];
+        foreach ($app?->commands() ?? [] as $name => [$summary]) {
+            $lines[] = '  ' . str_pad($name, 29) . $summary;
+        }
+        fwrite($this->out, implode("\n", $lines) . "\n");
+
+        return 0;
+    }
+
+    /**
+     * The application of a folder, as the commands load it (its autoload map registered when it has no `vendor/`), or
+     * null after saying why there is none.
+     */
+    public function load(string $directory): ?App
+    {
+        $file = "{$directory}/bootstrap/app.php";
+        if (!is_file($file)) {
+            $this->fail("raphp: {$directory} has no bootstrap/app.php: run raphp in an application's folder, or give --app=PATH", 1);
+
+            return null;
+        }
+        self::autoload($directory);
+        try {
+            $app = (static fn(string $__file): mixed => require $__file)($file);
+        } catch (InvalidConfigException $e) {
+            $this->fail('raphp: ' . $e->getMessage(), 1);
+
+            return null;
+        }
+        if (!$app instanceof App) {
+            $this->fail("raphp: {$file} returns " . get_debug_type($app) . ', not the application (App::configure(...)->create())', 1);
+
+            return null;
+        }
+
+        return $app;
+    }
+
+    /** Registers the application's `psr-4` map when it has no `vendor/` of its own. */
+    private static function autoload(string $directory): void
+    {
+        if (is_dir("{$directory}/vendor") || !is_file("{$directory}/composer.json")) {
+            return;
+        }
+        $manifest = json_decode((string) file_get_contents("{$directory}/composer.json"), true);
+        $map = \is_array($manifest) && \is_array($manifest['autoload'] ?? null) && \is_array($manifest['autoload']['psr-4'] ?? null) ? $manifest['autoload']['psr-4'] : [];
+        foreach ($map as $prefix => $path) {
+            if (!\is_string($prefix) || !\is_string($path)) {
+                continue;
+            }
+            $root = rtrim("{$directory}/{$path}", '/') . '/';
+            spl_autoload_register(static function (string $class) use ($prefix, $root): void {
+                if (str_starts_with($class, $prefix)) {
+                    $file = $root . str_replace('\\', '/', substr($class, \strlen($prefix))) . '.php';
+                    if (is_file($file)) {
+                        require $file;
+                    }
+                }
+            });
+        }
+    }
+
+    private static function absolute(string $path, string $cwd): string
+    {
+        $absolute = str_starts_with($path, '/') || preg_match('#\A([A-Za-z]:[\\\\/]|phar://)#', $path) === 1 ? $path : "{$cwd}/{$path}";
+        $real = realpath($absolute);
+
+        return rtrim($real === false ? $absolute : $real, '/\\');
+    }
+
+    private function fail(string $message, int $code): int
+    {
+        fwrite($this->err, $message . "\n");
+
+        return $code;
+    }
+}

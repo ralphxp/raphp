@@ -2,6 +2,122 @@
 
 Generated from the code; do not edit by hand ([index](README.md)).
 
+## AppBuilder
+
+`final readonly class Raphp\Core\App\AppBuilder`
+
+Builds an `App`: `App::configure(basePath)`, then any of the `with…()` calls, then `create()`. Each call returns
+a new builder.
+
+### AppBuilder::__construct()
+
+```php
+public function __construct(
+    private string $basePath,
+    private array $routes = ['routes/web.php'],
+    private string $config = 'config',
+    private ?string $dotEnv = '.env',
+    private array $workers = [],
+    private array $services = [],
+    private array $commands = [],
+)
+```
+
+- `@param` list<string> $routes
+- `@param` array<string, AppWorker> $workers
+- `@param` array<string, mixed> $services
+- `@param` array<string, array{string, Closure(App, list<string>): int}> $commands
+
+### AppBuilder::withRoutes()
+
+```php
+public function withRoutes(string ...$files): Raphp\Core\App\AppBuilder
+```
+
+The routes files, relative to the base path (`routes/web.php` unless given).
+
+### AppBuilder::withConfig()
+
+```php
+public function withConfig(string $directory = 'config', ?string $dotEnv = '.env'): Raphp\Core\App\AppBuilder
+```
+
+The settings folder, relative to the base path (`config` unless given), and the `.env` file (`.env`; null for
+none).
+
+### AppBuilder::withWorkers()
+
+```php
+public function withWorkers(Raphp\Core\App\AppWorker ...$workers): Raphp\Core\App\AppBuilder
+```
+
+- `@throws` InvalidArgumentException when two workers have the same name
+
+### AppBuilder::withServices()
+
+```php
+public function withServices(array $definitions): Raphp\Core\App\AppBuilder
+```
+
+Definitions for the container (see `\Raphp\Core\Container\Container`), added to the ones given before.
+
+- `@param` array<string, mixed> $definitions
+
+### AppBuilder::withCommand()
+
+```php
+public function withCommand(string $name, string $summary, Closure $run): Raphp\Core\App\AppBuilder
+```
+
+A command of the application's own, run as `raphp NAME [arguments]`.
+
+- `@param` Closure(App, list<string>): int $run given the application and the arguments after the name; returns the exit code
+- `@throws` InvalidArgumentException when the name is not usable or is one of Raphp's
+
+### AppBuilder::create()
+
+```php
+public function create(): Raphp\Core\App
+```
+
+Reads the settings and makes the application.
+
+- `@throws` InvalidConfigException when `.env` or a settings file is not valid
+
+## AppException
+
+`final class Raphp\Core\App\AppException` extends `RuntimeException`
+
+An application's files are not what the launcher expects (a routes file that is missing or returns no closure).
+
+## AppWorker
+
+`final readonly class Raphp\Core\App\AppWorker`
+
+A pool of workers an application declares with `AppBuilder::withWorkers()`: the master starts `$pool` copies of
+the program in the worker role, and each one registers its handlers with `$handlers`, whose first parameter is the
+`\Raphp\Rpc\HandlerRegistry` (the others come from the container).
+
+```php
+new AppWorker('passwords', static function (HandlerRegistry $handlers): void {
+    (new SodiumPasswordHasher())->register($handlers);
+}, pool: 2)
+```
+
+### AppWorker::__construct()
+
+```php
+public function __construct(
+    public string $name,
+    public Closure $handlers,
+    public int $pool = 1,
+    public Raphp\Supervisor\RestartPolicy $restart = new \Raphp\Supervisor\RestartPolicy(),
+)
+```
+
+- `@param` Closure(\Raphp\Rpc\HandlerRegistry, mixed...): void $handlers
+- `@throws` \InvalidArgumentException when the name or the pool is not valid
+
 ## DotEnv
 
 `final class Raphp\Core\App\DotEnv`
@@ -36,6 +152,53 @@ Reads a `.env` file; an absent file is no values.
 
 - `@return` array<string, string>
 - `@throws` InvalidConfigException when the file cannot be read or is not valid
+
+## Launcher
+
+`final class Raphp\Core\App\Launcher`
+
+The `raphp` command (D99, D101): finds the application (`--app=PATH`, or the current folder), loads its
+`bootstrap/app.php` and runs a command. The supervisor starts workers as this same command with `--role=worker`, so
+master and workers load the application the same way.
+
+  raphp serve [--listen=HOST:PORT]   serve the application (the address: `app.listen` in the settings, or 127.0.0.1:8080)
+  raphp help                         the commands, the application's own included
+  raphp NAME [arguments]             one of the application's own commands
+
+An application with no `vendor/` folder of its own (one inside Raphp's repository, as the template and the examples
+are) has its `composer.json` `psr-4` autoload map registered by the launcher, so it runs from Raphp's checkout.
+
+Constants:
+
+- `COMMANDS = array`: Raphp's own commands; an application's cannot take these names.
+- `EXIT_USAGE = 2`
+
+### Launcher::__construct()
+
+```php
+public function __construct(private $out = Raphp\Core\App\STDOUT, private $err = Raphp\Core\App\STDERR)
+```
+
+- `@param` resource $out
+- `@param` resource $err
+
+### Launcher::run()
+
+```php
+public function run(array $argv, string $cwd): int
+```
+
+- `@param` list<string> $argv as PHP gives it: the script first, then the arguments
+- `@return` int the exit code
+
+### Launcher::load()
+
+```php
+public function load(string $directory): ?Raphp\Core\App
+```
+
+The application of a folder, as the commands load it (its autoload map registered when it has no `vendor/`), or
+null after saying why there is none.
 
 ## Settings
 
