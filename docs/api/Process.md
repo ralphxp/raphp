@@ -187,7 +187,8 @@ public function close(): void
 What a worker does first so it cannot outlive its master (FRAMEWORK 5.6): ask the kernel for
 a signal when the parent dies, then check that the parent is still the one that started it.
 The check closes the startup race in which the master died before the request was made, and
-the signal would then never come.
+the signal would then never come. On Windows the master's job object and the channel's one-time token do both
+jobs, and the check always passes.
 
 Constants:
 

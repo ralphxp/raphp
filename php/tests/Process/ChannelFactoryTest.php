@@ -6,6 +6,7 @@ namespace Raphp\Tests\Process;
 
 use PHPUnit\Framework\TestCase;
 use Raphp\Process\ChannelFactory;
+use Raphp\Tests\Support\Platform;
 
 final class ChannelFactoryTest extends TestCase
 {
@@ -22,6 +23,7 @@ final class ChannelFactoryTest extends TestCase
         self::assertIsArray($stat);
         $inode = $stat['ino'];
 
+        Platform::requireProc();
         $entries = scandir('/proc/self/fd');
         self::assertIsArray($entries);
         foreach ($entries as $fd) {

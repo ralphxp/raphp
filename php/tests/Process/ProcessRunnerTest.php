@@ -25,6 +25,7 @@ use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\ShimFixture;
 use Raphp\Tests\Support\SocketPairs;
+use Raphp\Tests\Support\WorkerFixture;
 use RuntimeException;
 use Throwable;
 
@@ -98,13 +99,7 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     private function alive(int $pid): bool
     {
-        if (!posix_kill($pid, 0)) {
-            return false;
-        }
-
-        $status = @file_get_contents("/proc/{$pid}/stat");
-
-        return $status !== false && !str_contains($status, ') Z '); // a zombie is gone for our purposes
+        return WorkerFixture::isAlive($pid); // a zombie is gone for our purposes
     }
 
     // ------------------------------------------------------------ output and exit code

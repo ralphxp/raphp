@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\InheritedChannel;
 use Raphp\Process\SpawnException;
+use Raphp\Tests\Support\Platform;
 
 final class InheritedChannelTest extends TestCase
 {
@@ -16,6 +17,7 @@ final class InheritedChannelTest extends TestCase
      */
     private function descriptorFor(string $target): int
     {
+        Platform::requireProc();
         $entries = scandir('/proc/self/fd');
         self::assertIsArray($entries);
         foreach ($entries as $fd) {

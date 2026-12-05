@@ -370,7 +370,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testTheWorkersParentIsTheMasterAndNotAShell(): void
     {
-        Platform::requireProc();
+        Platform::requireSignals(); // stands for "not Windows", where no parent can be read
         [$handle] = $this->start();
 
         self::assertSame(Platform::pid(), WorkerFixture::parentPidOf($handle->pid));

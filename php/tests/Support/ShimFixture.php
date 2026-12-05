@@ -41,10 +41,12 @@ final class ShimFixture
     public static function descriptors(): array
     {
         if (!is_dir('/proc/self/fd')) {
+            // The listing's own handle is among the entries and closed by now: keep only what is still open.
+            $libc = \FFI::cdef('int fcntl(int fd, int cmd, ...);');
             $found = [];
             $entries = @scandir('/dev/fd');
             foreach ($entries === false ? [] : $entries as $fd) {
-                if ($fd !== '.' && $fd !== '..') {
+                if ($fd !== '.' && $fd !== '..' && $libc->fcntl((int) $fd, 1) !== -1) { // F_GETFD
                     $found[$fd] = '';
                 }
             }

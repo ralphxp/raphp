@@ -24,6 +24,7 @@ declare(strict_types=1);
 
 const SIGNING_NAMESPACE = 'raphp-release';
 const SEMVER = '/\A(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|\d*[A-Za-z-][0-9A-Za-z-]*))*))?\z/';
+const NULL_DEVICE = PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null';
 
 function fail(string $message, int $code = 1): never
 {
@@ -65,7 +66,7 @@ function run(array $command, ?string $cwd = null, ?string $stdin = null, bool $q
 /** @param list<string> $command */
 function succeeds(array $command, string $cwd): bool
 {
-    $process = proc_open($command, [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']], $pipes, $cwd);
+    $process = proc_open($command, [0 => ['file', NULL_DEVICE, 'r'], 1 => ['file', NULL_DEVICE, 'w'], 2 => ['file', NULL_DEVICE, 'w']], $pipes, $cwd);
 
     return is_resource($process) && proc_close($process) === 0;
 }

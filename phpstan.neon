@@ -50,6 +50,10 @@ parameters:
       message: '#^Call to an undefined method FFI::fcntl\(\)\.$#'
       path: php/tests/Runtime/Libc/DescriptorGuardTest.php
       count: 1
+    -
+      message: '#^Call to an undefined method FFI::fcntl\(\)\.$#'
+      path: php/tests/Support/ShimFixture.php
+      count: 1
     # The system calls for the running program's path and a process's memory on macOS and Windows (P10.13).
     -
       message: '#^Call to an undefined method FFI::(_NSGetExecutablePath|GetModuleFileNameW)\(\)\.$#'

@@ -38,7 +38,7 @@ final class WorkerFixture
     }
 
     /**
-     * The parent pid, from /proc/<pid>/stat.
+     * The parent pid, from /proc/<pid>/stat (from ps on macOS; null on Windows).
      */
     public static function parentPidOf(int $pid): ?int
     {
@@ -73,6 +73,17 @@ final class WorkerFixture
      */
     private static function stat(int $pid): array
     {
+        if (PHP_OS_FAMILY === 'Windows') { // no states and no parent there: only whether it runs
+            $list = (string) shell_exec("tasklist /FI \"PID eq {$pid}\" /NH /FO CSV 2>NUL");
+
+            return str_contains($list, "\"{$pid}\"") ? ['R'] : [];
+        }
+        if (!is_dir('/proc/self')) { // macOS: ps gives the same two fields
+            $fields = preg_split('/\s+/', trim((string) shell_exec("ps -o stat=,ppid= -p {$pid} 2>/dev/null")));
+
+            return $fields === false || count($fields) < 2 ? [] : [$fields[0][0], $fields[1]];
+        }
+
         $stat = @file_get_contents("/proc/{$pid}/stat");
         if ($stat === false) {
             return [];
