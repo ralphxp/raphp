@@ -187,6 +187,14 @@ raphp: Invalid configuration (/path/to/app/.env):
 `.gitignore`) and not packed by the build unless `build.json` says `"env": true`; give a packed program its values in
 its environment.
 
+**The framework reads a few `app` settings** (the template's `config/app.php` sets them from `.env`):
+
+| Setting | `.env` | What it does |
+|---|---|---|
+| `app.listen` | `APP_LISTEN` | the address `raphp serve` listens on |
+| `app.debug` | `APP_DEBUG` | debug log lines, and an exception's details on the error page ([Error Handling](errors.md#error-pages)) |
+| `app.views` | `APP_VIEWS` | the folder of the views, relative to the application or absolute; without the setting, `resources/views/` when it is there ([Views](views.md)) |
+
 A program that does not use the template can still read settings its own way: environment variables with `getenv()`,
 command-line options (a worker gets the ones you list in `extraArguments` of its `WorkerDefinition`), or
 `Settings::load($directory, getenv(), DotEnv::load($file))` itself. Whichever you pick, read it in one place and pass

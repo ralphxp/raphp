@@ -46,5 +46,6 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Ui\Tree`](Ui-Tree.md) | `TextRevisions`, `VirtualTree`, `WidgetIds`, `WidgetLookup` |
 | [`Raphp\Ui\Widget`](Ui-Widget.md) | `Button`, `Canvas`, `Checkbox`, `Column`, `InvalidWidgetException`, `Label`, `ProgressBar`, `Role`, `Row`, `ScrollView`, `TextInput`, `Widget` |
 | [`Raphp\Validation`](Validation.md) | `Field`, `ValidationResult`, `Validator` |
+| [`Raphp\View`](View.md) | `Html`, `ViewException`, `Views` |
 | [`Raphp\WebSocket`](WebSocket.md) | `Broadcaster`, `WebSocketClient`, `WebSocketCloseCode`, `WebSocketCloseInfo`, `WebSocketClosedException`, `WebSocketConnection`, `WebSocketConnector`, `WebSocketEndpoint`, `WebSocketLimits`, `WebSocketMessage` |
 | [`Raphp\Worker`](Worker.md) | `WorkerArguments`, `WorkerRuntime` |

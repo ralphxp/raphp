@@ -977,9 +977,11 @@ An error middleware for applications: an exception becomes a response (HTML or J
 **Done when:** a thrown exception gives a 500 page without details unless debug, a JSON client gets JSON, the log has the trace; tests, mutation, `make check` green.
 **Result (2026-12-05): done.** `ErrorPages` and `HttpServer::useErrorPages()`, on in every application `raphp` runs: HTML or JSON by `Accept`, `resources/errors/{status}.php` (404 and 500 in the template), details only with `app.debug`, the request id on the page and in the log line with the trace, middleware covered by a second boundary, the router's 404 and 405 too. `ErrorPagesTest`, `AppErrorPagesTest`.
 
-#### P11.5 Templates. Size M
+#### P11.5 Templates. Size M ✅
 Plain PHP templates with escaping on by default: `$view->render('notes/list', ['notes' => $notes])` from `resources/views/`, `<?= $e($text) ?>` escaping and `$raw()` for what is already safe, layouts and sections, partials. Read once and kept (no file read while a request waits). In the template.
 **Done when:** the template's home page and `examples/web-app`'s pages render through views, escaping is tested against the OWASP cases, a missing view is a clear error at start or at render; tests, mutation, `make check` green.
+
+**Result (2026-12-05): done.** `Raphp\View\Views`, compiled once at start from the folder `app.views` names (`APP_VIEWS`; `resources/views/` by default); `$e`, `$raw`, `$url`, `$json`, partials, layouts, sections. The template's home page and every page of `examples/web-app` are views (its self-check passes). OWASP payloads stay text in every context (`ViewsTest`, parsed back with `Dom\HTMLDocument`); a view that does not compile, or a missing folder, stops the start (`AppViewsTest`); a missing view at render is `there is no view X (file)`. Guide: [Views](guide/views.md).
 
 #### P11.6 CORS and rate limits. Size S
 `Cors` middleware (origins, methods, headers, credentials, preflight cached) and a `RateLimit` middleware (per IP or per key, fixed window or token bucket, `429` with `Retry-After`), in memory per process.

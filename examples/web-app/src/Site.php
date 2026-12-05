@@ -23,10 +23,13 @@ use Raphp\Tracing\Tracer;
 use Raphp\Validation\Field;
 use Raphp\Validation\ValidationResult;
 use Raphp\Validation\Validator;
+use Raphp\View\Html;
+use Raphp\View\Views;
 
 /**
  * The site's routes: sign-up, login and logout, notes (a form with validation and CSRF), signed share links, an API
- * with bearer tokens, and a trace for every request. Users and notes live in memory, so a restart forgets them.
+ * with bearer tokens, and a trace for every request. The pages are views (`resources/views/`). Users and notes live in
+ * memory, so a restart forgets them.
  */
 final readonly class Site
 {
@@ -43,6 +46,7 @@ final readonly class Site
         private PasswordHasher $passwords,
         private UrlSigner $signer,
         private UrlGenerator $urls,
+        private Views $views,
         LoggerInterface $logger,
     ) {
         $this->auth = new Authenticator($users, $passwords);
@@ -79,23 +83,13 @@ final readonly class Site
 
     private function home(Request $request): Response
     {
-        $user = $this->user($request);
-        $body = $user === null
-            ? '<p>Sign up, then write notes and share them with a link that expires.</p>'
-            : '<p>Welcome back. <a href="' . Page::e($this->urls->path('notes')) . '">Your notes</a>.</p>'
-                . Page::form($request, $this->urls->path('logout'), '', 'Log out');
-
-        return Page::html('Notes', $body, $user, self::flash($request));
+        return $this->page($request, 'home', ['flash' => self::flash($request), 'notesPath' => $this->urls->path('notes'), 'logoutPath' => $this->urls->path('logout')]);
     }
 
     /** @param array<array-key, mixed> $old what was typed, shown again */
     private function signupPage(Request $request, ?ValidationResult $result = null, array $old = []): Response
     {
-        $fields = Page::input('name', 'Name', value: self::text($old['name'] ?? null), result: $result)
-            . Page::input('email', 'E-mail address', 'email', self::text($old['email'] ?? null), $result)
-            . Page::input('password', 'Password (8 characters or more)', 'password', result: $result);
-
-        return Page::html('Sign up', Page::form($request, '/signup', $fields, 'Sign up'), null, status: $result === null ? 200 : 422);
+        return $this->page($request, 'signup', ['result' => $result, 'name' => self::text($old['name'] ?? null), 'email' => self::text($old['email'] ?? null)], $result === null ? 200 : 422);
     }
 
     private function signup(Request $request): Response
@@ -121,13 +115,7 @@ final readonly class Site
 
     private function loginPage(Request $request, ?string $error = null, int $status = 200): Response
     {
-        $next = $request->getQueryParameter('next') ?? '/notes';
-        $fields = '<input type="hidden" name="next" value="' . Page::e($next) . '">'
-            . Page::input('email', 'E-mail address', 'email')
-            . Page::input('password', 'Password', 'password')
-            . ($error === null ? '' : '<p class="error">' . Page::e($error) . '</p>');
-
-        return Page::html('Log in', Page::form($request, '/login', $fields, 'Log in'), null, status: $status);
+        return $this->page($request, 'login', ['next' => $request->getQueryParameter('next') ?? '/notes', 'error' => $error], $status);
     }
 
     private function login(Request $request): Response
@@ -158,16 +146,12 @@ final readonly class Site
     {
         $user = $this->user($request);
         assert($user !== null);
-        $items = '';
+        $notes = [];
         foreach ($this->notes->of($user->id) as $id => $text) {
-            $link = $this->urls->signed('shared', ['id' => $id], seconds: 3600);
-            $items .= '<li>' . Page::e($text) . ' <a class="share" href="' . Page::e($link) . '">share (1 hour)</a></li>';
+            $notes[] = ['text' => $text, 'link' => $this->urls->signed('shared', ['id' => $id], seconds: 3600)];
         }
-        $body = Page::form($request, '/notes', '<label>New note<textarea name="text" rows="3"></textarea></label>'
-            . ($result?->error('text') === null ? '' : '<p class="error">' . Page::e($result->error('text')) . '</p>'), 'Add')
-            . ($items === '' ? '<p>No notes yet.</p>' : "<ul>{$items}</ul>");
 
-        return Page::html('Your notes', $body, $user, self::flash($request), $status);
+        return $this->page($request, 'notes', ['flash' => self::flash($request), 'notes' => $notes, 'error' => $result?->error('text')], $status);
     }
 
     private function addNote(Request $request): Response
@@ -188,21 +172,12 @@ final readonly class Site
     {
         $text = $this->notes->text((int) Router::parameters($request)['id']);
 
-        return $text === null
-            ? Page::html('Gone', '<p>This note no longer exists.</p>', null, status: 404)
-            : Page::html('A shared note', '<blockquote>' . Page::e($text) . '</blockquote>', $this->user($request));
+        return $text === null ? $this->page($request, 'gone', status: 404) : $this->page($request, 'shared', ['text' => $text]);
     }
 
     private function accountPage(Request $request, ?string $token = null): Response
     {
-        $user = $this->user($request);
-        assert($user !== null);
-        $body = '<p>' . Page::e($user->email) . '</p>'
-            . ($token === null ? '' : '<p>Your new API token (shown once): <code class="token">' . Page::e($token) . '</code></p>'
-                . '<pre>curl -H "Authorization: Bearer ' . Page::e($token) . '" ' . Page::e($this->urls->path('api.notes')) . '</pre>')
-            . Page::form($request, '/account/token', '', 'Make an API token');
-
-        return Page::html('Account', $body, $user);
+        return $this->page($request, 'account', ['token' => $token, 'apiPath' => $this->urls->path('api.notes')]);
     }
 
     private function newToken(Request $request): Response
@@ -228,6 +203,22 @@ final readonly class Site
         }
 
         return new Response(200, ['content-type' => 'application/json'], json_encode(['notes' => $notes, 'request' => RequestTracing::id()], JSON_THROW_ON_ERROR) . "\n");
+    }
+
+    /**
+     * A page: the view, given what every page has (who is logged in, the CSRF field for its forms, no message unless
+     * `$data` gives one) and `$data`.
+     *
+     * @param array<string, mixed> $data
+     */
+    private function page(Request $request, string $view, array $data = [], int $status = 200): Response
+    {
+        return $this->views->response($view, [
+            'user' => $this->user($request),
+            'flash' => null,
+            'csrf' => new Html(CsrfProtection::field($request)),
+            ...$data,
+        ], $status);
     }
 
     private function user(Request $request): ?User

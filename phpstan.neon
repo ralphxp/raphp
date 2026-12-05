@@ -16,6 +16,11 @@ parameters:
     - tools/release
     - bin/raphp
   tmpDir: .phpstan.cache
+  # Views (plan P11.5) are given their variables and helpers when Raphp\View renders them, so static analysis cannot
+  # know them; the tests render every view instead.
+  excludePaths:
+    analyse:
+      - */resources/views/*
   checkTooWideReturnTypesInProtectedAndPublicMethods: true
   checkUninitializedProperties: true
   # PHPUnit builds each test object, then calls setUp(): treat it as a constructor.

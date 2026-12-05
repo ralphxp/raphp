@@ -30,6 +30,7 @@ The developer documentation, one topic per page. Read it as a website with `php 
 - [URL Generation](url-generation.md)
 - [Cookies](cookies.md)
 - [Sessions](sessions.md)
+- [Views](views.md)
 - [Error Handling](errors.md)
 - [Logging](logging.md)
 - [WebSockets](websockets.md)

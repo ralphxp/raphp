@@ -51,6 +51,7 @@ apps/hello/
 ├── config/app.php        the settings, read as $settings->get('app.name')
 ├── config/database.php   the database, once bootstrap/app.php calls ->withDatabase() (Databases)
 ├── app/                  your classes, namespace App\ (app/Http/Controllers/HomeController.php)
+├── resources/views/      the pages: home.php in layouts/app.php (Views)
 ├── resources/errors/     the pages for a 404 and a 500 (Error Handling)
 ├── .env                  this machine's values (made from .env.example; not committed, not packed)
 ├── .env.example
@@ -109,7 +110,7 @@ $ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/nowhere
 
 - The routes file returns a closure. Its first parameter is the `Routes` registrar; ask for anything else the container holds by its type (`Settings $settings`, `LoggerInterface $logger`, your own services), and it is given.
 - `group()` adds a path prefix, a name prefix and, if you give them, middleware to the routes inside it.
-- `[HomeController::class, 'index']` is a controller: the container makes it once, when the route is declared, with what its constructor asks for (here the settings). It is shared by every request, so it keeps no request's state.
+- `[HomeController::class, 'index']` is a controller: the container makes it once, when the route is declared, with what its constructor asks for (here the settings and the views: it answers with `$views->response('home', ['name' => ...])`, the page in `resources/views/home.php`; see [Views](views.md)). It is shared by every request, so it keeps no request's state.
 - `{name}` is a route parameter. [Routing](routing.md) and [Responses](responses.md) cover the rest.
 
 ## Step 3: move slow work into a worker

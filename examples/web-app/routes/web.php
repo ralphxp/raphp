@@ -11,9 +11,11 @@ use Raphp\Http\HttpServer;
 use Raphp\Http\Routes;
 use Raphp\Http\UrlSigner;
 use Raphp\Supervisor\Supervisor;
+use Raphp\View\Views;
 
-// The site's routes; its parts come from the container (the signer is made in bootstrap/app.php).
-return static function (Routes $routes, HttpServer $server, Supervisor $supervisor, UrlSigner $signer, LoggerInterface $logger): void {
-    (new Site(new Users(), new Notes(), new WorkerPasswordHasher($supervisor, 'passwords'), $signer, $server->urls(signer: $signer), $logger))
+// The site's routes; its parts come from the container (the signer is made in bootstrap/app.php, the views are
+// resources/views/, compiled at start).
+return static function (Routes $routes, HttpServer $server, Supervisor $supervisor, UrlSigner $signer, Views $views, LoggerInterface $logger): void {
+    (new Site(new Users(), new Notes(), new WorkerPasswordHasher($supervisor, 'passwords'), $signer, $server->urls(signer: $signer), $views, $logger))
         ->routes($routes);
 };

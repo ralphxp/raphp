@@ -26,6 +26,7 @@
             ["guide/url-generation.md", "URL Generation"],
             ["guide/cookies.md", "Cookies"],
             ["guide/sessions.md", "Sessions"],
+            ["guide/views.md", "Views"],
             ["guide/errors.md", "Error Handling"],
             ["guide/logging.md", "Logging"],
             ["guide/websockets.md", "WebSockets"],

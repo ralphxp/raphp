@@ -12,9 +12,11 @@ use Raphp\Core\App\AppBuilder;
 use Raphp\Core\App\AppException;
 use Raphp\Core\App\AppWorker;
 use Raphp\Core\App\Settings;
+use Raphp\Core\Config\InvalidConfigException;
 use Raphp\Core\Container\Container;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
+use Raphp\Filesystem\Path;
 use Raphp\Http\ErrorPages;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Routes;
@@ -25,6 +27,7 @@ use Raphp\Process\SelfCommand;
 use Raphp\Rpc\HandlerRegistry;
 use Raphp\Supervisor\Supervisor;
 use Raphp\Supervisor\WorkerDefinition;
+use Raphp\View\Views;
 use Raphp\Worker\WorkerArguments;
 use Raphp\Worker\WorkerRuntime;
 use ReflectionFunction;
@@ -98,7 +101,8 @@ final class App
         // errors as pages (P11.4): resources/errors/{status}.php when there, HTML or JSON, details only with app.debug
         $server->useErrorPages(new ErrorPages($this->basePath . '/resources/errors', $this->settings->get('app.debug') === true, $logger));
         $kernel = new Kernel($logger);
-        $container = $this->container($logger, [HttpServer::class => $server, Supervisor::class => $supervisor, Kernel::class => $kernel]);
+        // the views are compiled now: one that does not compile stops the start (P11.5)
+        $container = $this->container($logger, [HttpServer::class => $server, Supervisor::class => $supervisor, Kernel::class => $kernel, ...$this->views()]);
         foreach ($this->routes as $file) {
             self::callWithFirst(self::required($this->basePath . '/' . $file), new Routes($server, $container), $container);
         }
@@ -149,6 +153,30 @@ final class App
         $script = \is_string($script) ? realpath($script) : false;
 
         return (new SelfCommand())->resolve($phar !== '' ? $phar : ($script === false ? null : $script));
+    }
+
+    /**
+     * The views (P11.5), from the folder the setting `app.views` names (APP_VIEWS in the template), relative to the
+     * application or absolute. Without the setting, `resources/views/` is used when it is there; a folder that is
+     * named and missing stops the start.
+     *
+     * @return array<string, Views>
+     *
+     * @throws InvalidConfigException when `app.views` is not a path
+     */
+    private function views(): array
+    {
+        $setting = $this->settings->get('app.views');
+        if ($setting === null) {
+            $directory = $this->basePath . '/resources/views';
+
+            return is_dir($directory) ? [Views::class => Views::load($directory)] : [];
+        }
+        if (!\is_string($setting) || $setting === '') {
+            throw InvalidConfigException::because('app.views', ['the folder of the views is a path, relative to the application or absolute (APP_VIEWS)']);
+        }
+
+        return [Views::class => Views::load(Path::isAbsolute($setting) ? $setting : $this->basePath . '/' . $setting)];
     }
 
     /** @param array<string, mixed> $made */

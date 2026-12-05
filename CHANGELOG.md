@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Views (plan P11.5): `Raphp\View\Views`, plain PHP views compiled once when the application starts, from the folder the setting `app.views` names (`APP_VIEWS`; `resources/views/` by default). `$e()` escapes, `$raw()`, `$url()` and `$json()` for the other contexts, partials, layouts and sections; `Views` is in the container, `response()` gives `text/html`. A view that does not compile stops the start with its file and line. The template's home page and the web-app example are views. Guide: [Views](docs/guide/views.md).
 - Error pages (plan P11.4): `Raphp\Http\ErrorPages` and `HttpServer::useErrorPages()`. Exceptions, `HttpErrorException`s and paths with no route are answered as HTML or JSON as the client asks, with the application's own `resources/errors/{status}.php`; the details of an exception only when `app.debug` is true; each 500 logged with the request's id and the stack trace. On in every application `raphp` runs; the template has a 404 and a 500 page.
 - The read-only benchmark (plan P11.3): `tools/bench/http-compare.php --endpoints=db` serves 20 rows of a PostgreSQL table as JSON from Raphp (with database workers) and from nginx + PHP-FPM (PDO), against a private PostgreSQL the script starts. Results in [BENCHMARKS](docs/BENCHMARKS.md).
 - `withDatabase()` (plan P11.2c): an application turns PostgreSQL on in `bootstrap/app.php` and gives `DATABASE_URL`; the template has `config/database.php`, and the guide a [Databases](docs/guide/databases.md) page.
