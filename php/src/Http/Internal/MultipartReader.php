@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Http\Internal;
 
-use Amp\Http\HttpStatus;
 use Raphp\Async\Cancellation;
 use Raphp\Http\Form;
 use Raphp\Http\FormReader;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Server\HttpErrorException;
 use Raphp\Http\Server\RequestBody;
 use Raphp\Http\UploadedFile;

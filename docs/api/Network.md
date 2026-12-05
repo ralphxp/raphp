@@ -11,18 +11,7 @@ file first, then the nameservers of the system (`resolv.conf`, or Windows' adapt
 cached by their TTL. With no usable configuration it asks 127.0.0.1:53, as the C library does, never a blocking
 lookup (F87).
 
-`self::resolver()` is the one resolver of the current event loop, shared so its cache is. `self::install()`
-also makes it the one Amp's connections use (`Amp\Dns\dnsResolver()`): the HTTP client and the WebSocket connector,
-until they are replaced (P10.7, P10.9). Each of those installs it when it is made, so an Amp resolver of your own
-goes in after them, and stays.
-
-### Dns::install()
-
-```php
-public static function install(): void
-```
-
-Makes Raphp's resolver Amp's too, once per event loop.
+`self::resolver()` is the one resolver of the current event loop, shared so its cache is.
 
 ### Dns::resolver()
 

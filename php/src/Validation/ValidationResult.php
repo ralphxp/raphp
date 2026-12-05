@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Validation;
 
-use Amp\Http\HttpStatus;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Server\Response;
 
 /** What a {@see Validator} found (plan P9.3): the clean values, or every error by field. */

@@ -147,10 +147,7 @@ Files the HTTP server sends as they are: HTML, CSS, JavaScript. `examples/http-s
     "entry": "main.php",
     "autoload": {
         "Raphp\\Examples\\HttpServer\\": "src/"
-    },
-    "exclude": [
-        "league/commonmark"
-    ]
+    }
 }
 ```
 

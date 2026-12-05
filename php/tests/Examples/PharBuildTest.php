@@ -55,7 +55,8 @@ final class PharBuildTest extends TestCase
         }
         self::assertNotContains('phpunit', $vendors);
         self::assertNotContains('phpstan', $vendors);
-        self::assertContains('amphp', $vendors);
+        sort($vendors);
+        self::assertSame(['psr', 'revolt'], array_values(array_diff($vendors, ['composer'])), 'Revolt and the PSR interfaces only (P10.12)');
 
         // Run from the copy; the worker is this same phar started again with --role=worker.
         $result = (new ChildProcess())->run("{$this->folder}/hello-gui.phar", ['--headless', '--path=' . $this->folder], [SIGTERM], 30.0, '"type":"ready"', readyOnStderr: true);

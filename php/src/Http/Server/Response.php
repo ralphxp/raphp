@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Http\Server;
 
-use Amp\Http\Cookie\ResponseCookie;
 use Closure;
+use Raphp\Http\Cookie\ResponseCookie;
 use Raphp\Socket\Socket;
 use Raphp\Stream\ReadableBuffer;
 use Raphp\Stream\ReadableStream;

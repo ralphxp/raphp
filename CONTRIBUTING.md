@@ -17,7 +17,7 @@ Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). A securi
 - PER Coding Style, enforced by PHP-CS-Fixer with the `@PER-CS3.0` rule set.
 - PHPStan at the strictest level that passes, never lowered.
 - Tests with PHPUnit.
-- Constructor injection, no static facades, no fluent method chaining as the primary API, no promise chaining. Async code uses Amp's Fiber style.
+- Constructor injection, no static facades, no fluent method chaining as the primary API, no promise chaining. Async code uses fibers on Revolt's event loop (`Raphp\Async`).
 - Rust code (the shim) is formatted with `rustfmt` and must pass `clippy` without warnings.
 
 Run `make check` to run all of them. The Rust checks are skipped until the shim crate exists (step P3.1).

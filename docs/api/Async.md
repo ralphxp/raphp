@@ -65,15 +65,12 @@ one.
 
 ## Cancellation
 
-`interface Raphp\Async\Cancellation` extends `Amp\Cancellation`
+`interface Raphp\Async\Cancellation`
 
 A request to stop waiting, given to any operation that may wait (plan P10.2).
 
 Callbacks run from the event loop, never inside `self::subscribe()`; a callback for a cancellation already
 requested is queued at once. The ids subscribe() returns are only meaningful to the same cancellation.
-
-**Bridge (until P10.12):** this interface extends Amp's, so a Raphp cancellation can be handed to the Amp packages
-not yet replaced. Removing `extends` is all the bridge's end needs here.
 
 ### Cancellation::subscribe()
 
@@ -108,14 +105,11 @@ abstract public function throwIfRequested(): void
 
 ## CancelledException
 
-`class Raphp\Async\CancelledException` extends `Amp\CancelledException`
+`class Raphp\Async\CancelledException` extends `Exception`
 
 Thrown where an operation was cancelled. Its previous exception says why, when there is a reason: a
 `TimeoutException` from a `TimeoutCancellation`, a `SignalException`, or what was given to
 `DeferredCancellation::cancel()`.
-
-**Bridge (until P10.12):** extends Amp's, so the Amp packages not yet replaced recognise it. A cancellation Amp makes
-itself throws Amp's own exception; the files that call Amp convert it with `Internal\AmpBridge::exception()`.
 
 ### CancelledException::__construct()
 
@@ -125,7 +119,7 @@ public function __construct(?Throwable $previous = NULL)
 
 ## CompositeCancellation
 
-`final class Raphp\Async\CompositeCancellation` implements `Raphp\Async\Cancellation`, `Amp\Cancellation`
+`final class Raphp\Async\CompositeCancellation` implements `Raphp\Async\Cancellation`
 
 Requested as soon as any of the given cancellations is, with that one's exception. It stops listening to the others
 then, and when it is destroyed.
@@ -135,8 +129,6 @@ then, and when it is destroyed.
 ```php
 public function __construct(Raphp\Async\Cancellation ...$cancellations)
 ```
-
-An Amp cancellation goes through `Internal\AmpBridge::cancellation()` first, while the bridge lasts.
 
 ### CompositeCancellation::__destruct()
 
@@ -397,7 +389,7 @@ even when the future is already complete, so an await is a point where other wor
 
 ## NullCancellation
 
-`final class Raphp\Async\NullCancellation` implements `Raphp\Async\Cancellation`, `Amp\Cancellation`
+`final class Raphp\Async\NullCancellation` implements `Raphp\Async\Cancellation`
 
 Never requested: for an operation that takes a cancellation where there is nothing to cancel it with.
 
@@ -427,7 +419,7 @@ public function throwIfRequested(): void
 
 ## SignalCancellation
 
-`final class Raphp\Async\SignalCancellation` implements `Raphp\Async\Cancellation`, `Amp\Cancellation`
+`final class Raphp\Async\SignalCancellation` implements `Raphp\Async\Cancellation`
 
 Requested when the process receives one of the given signals, with a `SignalException` as the reason. Its
 signal watchers do not keep the event loop running. Needs signal support in the loop (pcntl, ev or uv): not on
@@ -473,11 +465,9 @@ public function throwIfRequested(): void
 
 ## SignalException
 
-`class Raphp\Async\SignalException` extends `Amp\SignalException`
+`class Raphp\Async\SignalException` extends `Exception`
 
 The reason a `SignalCancellation` gives: the previous exception of the `CancelledException` it throws.
-
-**Bridge (until P10.12):** extends Amp's.
 
 ### SignalException::__construct()
 
@@ -487,7 +477,7 @@ public function __construct(string $message = 'Operation cancelled by signal')
 
 ## TimeoutCancellation
 
-`final class Raphp\Async\TimeoutCancellation` implements `Raphp\Async\Cancellation`, `Amp\Cancellation`
+`final class Raphp\Async\TimeoutCancellation` implements `Raphp\Async\Cancellation`
 
 Requested by itself after a number of seconds, with a `TimeoutException` as the reason. Its timer does not
 keep the event loop running, and is cancelled when the object is destroyed.
@@ -530,11 +520,9 @@ public function throwIfRequested(): void
 
 ## TimeoutException
 
-`class Raphp\Async\TimeoutException` extends `Amp\TimeoutException`
+`class Raphp\Async\TimeoutException` extends `Exception`
 
 The reason a `TimeoutCancellation` gives: the previous exception of the `CancelledException` it throws.
-
-**Bridge (until P10.12):** extends Amp's.
 
 ### TimeoutException::__construct()
 

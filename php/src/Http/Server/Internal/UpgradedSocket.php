@@ -25,7 +25,7 @@ final class UpgradedSocket implements Socket, \IteratorAggregate
 
     public function __construct(private readonly Socket $socket, private string $early) {}
 
-    public function read(?\Amp\Cancellation $cancellation = null, ?int $limit = null): ?string
+    public function read(?Cancellation $cancellation = null, ?int $limit = null): ?string
     {
         if ($this->early === '') {
             return $this->socket->read($cancellation, $limit);

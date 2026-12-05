@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Raphp\Stream;
 
 use Closure;
+use Raphp\Async\Cancellation;
 use Raphp\Async\CancelledException;
-use Raphp\Async\Internal\AmpBridge;
 use Raphp\Stream\Internal\ReadState;
 use Revolt\EventLoop;
 
@@ -81,7 +81,7 @@ final class ReadableResourceStream implements ReadableStream, \IteratorAggregate
      * @throws PendingReadError when another read is waiting
      * @throws CancelledException when the cancellation is requested while it waits
      */
-    public function read(?\Amp\Cancellation $cancellation = null, ?int $limit = null): ?string
+    public function read(?Cancellation $cancellation = null, ?int $limit = null): ?string
     {
         $limit ??= $this->chunkSize;
         if ($limit < 1) {
@@ -107,7 +107,6 @@ final class ReadableResourceStream implements ReadableStream, \IteratorAggregate
         }
 
         $state->chunkSize = $limit;
-        $cancellation = AmpBridge::optional($cancellation);
         $cancellation?->throwIfRequested();
         /** @var \Revolt\EventLoop\Suspension<?string> $waiting */
         $waiting = EventLoop::getSuspension();

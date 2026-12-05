@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Stream;
 
-use Amp\ByteStream\ReadableStream;
 use InvalidArgumentException;
 use Raphp\Async\CancelledException;
 use Raphp\Async\DeferredCancellation;
@@ -15,6 +14,7 @@ use Raphp\Filesystem\CooperativeFilesystem;
 use Raphp\Stream\LineReader;
 use Raphp\Stream\LineTooLongException;
 use Raphp\Stream\ReadableIterableStream;
+use Raphp\Stream\ReadableStream;
 
 use function Raphp\Stream\splitLines;
 

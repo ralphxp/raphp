@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Raphp\Examples\HttpServer;
 
-use Amp\Http\HttpStatus;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Router;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;

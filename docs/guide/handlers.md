@@ -5,7 +5,7 @@ a response.
 
 ## Writing a handler
 
-A handler is a closure that takes Amp's `Request` and returns Amp's `Response`:
+A handler is a closure that takes a `Raphp\Http\Server\Request` and returns a `Response`:
 
 ```php
 use Raphp\Http\Server\Request;
@@ -25,7 +25,7 @@ $server->route('GET', '/hello/{name}', static function (Request $request): Respo
 
 ### A handler class
 
-Instead of a closure, you can pass any object that implements Amp's `RequestHandler` interface:
+Instead of a closure, you can pass any object that implements `Raphp\Http\Server\RequestHandler`:
 
 ```php
 use Raphp\Http\Server\Request;
@@ -90,7 +90,7 @@ variables, not in properties, unless you mean to share it (like the counters in 
 ## Async work inside a handler
 
 Each request runs in its own fiber. When a handler waits (for a timer, a socket, another HTTP call, a worker), the
-server serves other requests meanwhile. Use Amp's functions to wait:
+server serves other requests meanwhile. Use `Raphp\Async`'s functions to wait:
 
 ```php
 use function Raphp\Async\delay;

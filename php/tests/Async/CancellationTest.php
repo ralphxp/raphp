@@ -54,6 +54,16 @@ final class CancellationTest extends AsyncTestCase
         self::assertSame($first, $this->thrownBy(static fn() => $cancellation->throwIfRequested()));
     }
 
+    public function testTheExceptionSaysWhatHappenedAndWhy(): void
+    {
+        $reason = new TimeoutException();
+        $cancelled = new CancelledException($reason);
+
+        self::assertSame(['The operation was cancelled', $reason], [$cancelled->getMessage(), $cancelled->getPrevious()]);
+        self::assertSame('Operation timed out', $reason->getMessage());
+        self::assertSame('Operation cancelled by signal', (new SignalException())->getMessage());
+    }
+
     public function testCancellingTwiceKeepsTheFirstReason(): void
     {
         $source = new DeferredCancellation();
@@ -109,7 +119,6 @@ final class CancellationTest extends AsyncTestCase
     {
         $cancellation = (new DeferredCancellation())->getCancellation();
         self::assertFalse(method_exists($cancellation, 'cancel'));
-        self::assertInstanceOf(\Amp\Cancellation::class, $cancellation, 'Amp packages accept it while the bridge lasts');
     }
 
     public function testATimeoutFiresWithItsMessage(): void

@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Raphp\Stream;
 
-use Amp\Cancellation;
 use Closure;
 use InflateContext;
 use InvalidArgumentException;
 use IteratorAggregate;
+use Raphp\Async\Cancellation;
 
 /**
  * Decompresses a stream as it is read (plan P8.1), over ext-zlib, safe for data from anyone:
@@ -50,7 +50,7 @@ final class DecompressingStream implements ReadableStream, IteratorAggregate
      * @throws InvalidArgumentException when the limit is below 1
      */
     public function __construct(
-        private readonly \Amp\ByteStream\ReadableStream $source,
+        private readonly ReadableStream $source,
         private readonly int $maxBytes,
         CompressionFormat $format = CompressionFormat::Gzip,
     ) {

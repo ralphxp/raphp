@@ -1,6 +1,6 @@
 # WebSocket (PHP), plan P7.4
 
-`Raphp\WebSocket`: an endpoint on the HTTP server (P7.2), a connector for the client side, and a broadcaster; over amphp/websocket-server and amphp/websocket-client, Amp-native (O13): both sides are Amp's `WebsocketClient`.
+`Raphp\WebSocket`: an endpoint on the HTTP server (P7.2), a connector for the client side, and a broadcaster; Raphp's own since P10.4 (server) and P10.7 (client); amphp/websocket-server and -client before. Both sides have the same methods (`WebSocketClient` on the server, `WebSocketConnection` on the client).
 
 ```php
 $room = new Broadcaster(queueBytes: 1024 * 1024);
@@ -48,7 +48,7 @@ Amp's client side sends no pings by default, so it would never notice a server t
 
 ## Errors
 
-The connector throws `Raphp\Network\NetworkException` naming the URL: an address that is not `ws://` or `wss://`, a refused handshake (the status is in the message, e.g. 403), or no connection (one attempt, so a refusal is immediate). A cancel is Amp's `CancelledException`.
+The connector throws `Raphp\Network\NetworkException` naming the URL: an address that is not `ws://` or `wss://`, a refused handshake (the status is in the message, e.g. 403), or no connection (one attempt, so a refusal is immediate). A cancel is `Raphp\Async\CancelledException`.
 
 ## TLS (`wss://`, P8.1)
 

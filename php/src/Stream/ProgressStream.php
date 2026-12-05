@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace Raphp\Stream;
 
-use Amp\Cancellation;
 use Closure;
 use InvalidArgumentException;
 use IteratorAggregate;
+use Raphp\Async\Cancellation;
 
 /**
  * A stream that tells how far it has been read: wrap a source, pass it to `Raphp\Stream\pipe()` or
@@ -38,7 +38,7 @@ final class ProgressStream implements ReadableStream, IteratorAggregate
      * @throws InvalidArgumentException when the interval is negative or the total is negative
      */
     public function __construct(
-        private readonly \Amp\ByteStream\ReadableStream $source,
+        private readonly ReadableStream $source,
         private readonly Closure $onProgress,
         private readonly ?int $total = null,
         private readonly float $minInterval = 0.1,

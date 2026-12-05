@@ -153,7 +153,7 @@ If something else feeds your connections, such as the feed's timer, stop it in a
 
 ## The client side
 
-`Raphp\WebSocket\WebSocketConnector` opens `ws://` and `wss://` connections and returns Amp's `WebsocketConnection`,
+`Raphp\WebSocket\WebSocketConnector` opens `ws://` and `wss://` connections and returns a `Raphp\WebSocket\WebSocketConnection`,
 which has the same `receive()`, `sendText()` and `close()`:
 
 ```php

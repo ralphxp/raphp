@@ -327,7 +327,7 @@ public function getQueryParameters(): array
 ### Request::getCookie()
 
 ```php
-public function getCookie(string $name): ?Amp\Http\Cookie\RequestCookie
+public function getCookie(string $name): ?Raphp\Http\Cookie\RequestCookie
 ```
 
 A cookie as the client sent it (`->getValue()`); null when it is missing.
@@ -376,7 +376,7 @@ public function removeAttribute(string $name): void
 
 ## RequestBody
 
-`final class Raphp\Http\Server\RequestBody` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`
+`final class Raphp\Http\Server\RequestBody` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Traversable`
 
 The body of a request, read as it arrives. The server stops it at the size limit (a `ClientException` from
 `read()`); `increaseSizeLimit()` raises the limit for this request, for a handler that expects a large upload.
@@ -387,7 +387,7 @@ The body of a request, read as it arrives. The server stops it at the size limit
 
 ```php
 public function __construct(
-    Amp\ByteStream\ReadableStream|string $stream = '',
+    Raphp\Stream\ReadableStream|string $stream = '',
     private readonly ?Closure $upgradeSize = NULL,
 )
 ```
@@ -397,7 +397,7 @@ public function __construct(
 ### RequestBody::read()
 
 ```php
-public function read(?Amp\Cancellation $cancellation = NULL): ?string
+public function read(?Raphp\Async\Cancellation $cancellation = NULL): ?string
 ```
 
 ### RequestBody::buffer()
@@ -526,13 +526,13 @@ public function getCookies(): array
 ### Response::getCookie()
 
 ```php
-public function getCookie(string $name): ?Amp\Http\Cookie\ResponseCookie
+public function getCookie(string $name): ?Raphp\Http\Cookie\ResponseCookie
 ```
 
 ### Response::setCookie()
 
 ```php
-public function setCookie(Amp\Http\Cookie\ResponseCookie $cookie): void
+public function setCookie(Raphp\Http\Cookie\ResponseCookie $cookie): void
 ```
 
 ### Response::removeCookie()

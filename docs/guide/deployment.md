@@ -40,7 +40,7 @@ For reference, a `build.json` that uses every key:
     "autoload": {
         "Acme\\Hello\\": "src/"
     },
-    "exclude": ["league/commonmark"],
+    "require": ["league/commonmark"],
     "include": ["docs/guide"]
 }
 ```
@@ -51,6 +51,7 @@ For reference, a `build.json` that uses every key:
 | `entry` | yes | the entry script, a plain file name in the folder |
 | `autoload` | no | your PSR-4 namespaces, relative to the folder; they become real autoloads in the package |
 | `exclude` | no | Composer packages your application does not use; they are left out. Every installed package is packed unless you exclude it |
+| `require` | no | development packages (`require-dev` of `composer.json`) your application needs at run time; they are packed too. Raphp itself needs only Revolt and the PSR interfaces |
 | `include` | no | files or folders of the repository the application reads at run time, packed at the same path (`docs-site` packs the docs this way). Plain relative paths; not `vendor`, `php`, `shim` or `composer.*`; no symbolic links |
 
 ### The entry serves both roles

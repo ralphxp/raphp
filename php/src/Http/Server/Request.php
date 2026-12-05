@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Http\Server;
 
-use Amp\Http\Cookie\RequestCookie;
 use Psr\Http\Message\UriInterface;
+use Raphp\Http\Cookie\RequestCookie;
 use Raphp\Stream\ReadableStream;
 
 /**
@@ -146,7 +146,7 @@ final class Request extends Message
                 }
                 try {
                     $cookies[$name] = new RequestCookie($name, $value);
-                } catch (\Amp\Http\Cookie\InvalidCookieException) {
+                } catch (\Raphp\Http\Cookie\InvalidCookieException) {
                     // a malformed cookie is left out, as a browser would; the others still count
                 }
             }

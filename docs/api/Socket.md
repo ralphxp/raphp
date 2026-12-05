@@ -317,7 +317,7 @@ public function __destruct()
 
 ## ResourceSocket
 
-`final class Raphp\Socket\ResourceSocket` implements `Raphp\Socket\Socket`, `IteratorAggregate`, `Amp\ByteStream\WritableStream`, `Amp\ByteStream\ReadableStream`, `Traversable`, `Amp\Closable`, `Raphp\Stream\WritableStream`, `Raphp\Stream\ReadableStream`
+`final class Raphp\Socket\ResourceSocket` implements `Raphp\Socket\Socket`, `IteratorAggregate`, `Traversable`, `Raphp\Stream\WritableStream`, `Raphp\Stream\ReadableStream`
 
 A socket over a PHP stream resource: a readable and a writable resource stream on the same resource, and TLS through
 PHP's stream crypto.
@@ -340,7 +340,7 @@ public function __construct(
 ### ResourceSocket::read()
 
 ```php
-public function read(?Amp\Cancellation $cancellation = NULL, ?int $limit = NULL): ?string
+public function read(?Raphp\Async\Cancellation $cancellation = NULL, ?int $limit = NULL): ?string
 ```
 
 ### ResourceSocket::isReadable()
@@ -617,7 +617,7 @@ public function toStreamOptions(): array
 
 ## Socket
 
-`interface Raphp\Socket\Socket` extends `Raphp\Stream\ReadableStream`, `Raphp\Stream\WritableStream`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`, `Amp\ByteStream\WritableStream`
+`interface Raphp\Socket\Socket` extends `Raphp\Stream\ReadableStream`, `Raphp\Stream\WritableStream`, `Traversable`
 
 A connected stream socket (TCP or Unix): read and write it like any stream. `end()` closes the writing side only, so
 the other side sees the end while this side can still read its answer.
@@ -625,7 +625,7 @@ the other side sees the end while this side can still read its answer.
 ### Socket::read()
 
 ```php
-abstract public function read(?Amp\Cancellation $cancellation = NULL, ?int $limit = NULL): ?string
+abstract public function read(?Raphp\Async\Cancellation $cancellation = NULL, ?int $limit = NULL): ?string
 ```
 
 The next chunk, at most `$limit` bytes; null at the end.

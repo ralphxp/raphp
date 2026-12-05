@@ -122,7 +122,7 @@ The redirect that led here, if one did (its body already read and dropped).
 
 ## ResponseBody
 
-`final class Raphp\Http\Client\ResponseBody` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`
+`final class Raphp\Http\Client\ResponseBody` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Traversable`
 
 A response's body, read as it arrives. Reading fails with a `StreamException` when the body is over the client's
 `responseBytes` (its previous a `ParseException`) or a timeout passes (its previous a `TimeoutException`).
@@ -134,7 +134,7 @@ closes its connection.
 ### ResponseBody::read()
 
 ```php
-public function read(?Amp\Cancellation $cancellation = NULL): ?string
+public function read(?Raphp\Async\Cancellation $cancellation = NULL): ?string
 ```
 
 ### ResponseBody::buffer()

@@ -4,13 +4,12 @@ declare(strict_types=1);
 
 namespace Raphp\Rpc\Internal;
 
-use Amp\Cancellation;
 use Closure;
 use IteratorAggregate;
+use Raphp\Async\Cancellation;
 
 use function Raphp\Async\delay;
 
-use Raphp\Async\Internal\AmpBridge;
 use Raphp\Stream\ReadableStream;
 use Raphp\Stream\ReadsInChunks;
 use Raphp\Stream\StreamException;
@@ -53,7 +52,7 @@ final class BlobStream implements ReadableStream, IteratorAggregate
             return null;
         }
         if ($this->read > 0) {
-            delay(0, cancellation: AmpBridge::optional($cancellation)); // Amp's interface hands an Amp cancellation
+            delay(0, cancellation: $cancellation);
             if ($this->closedMeanwhile()) {
                 return null;   // closed by another fiber during the turn
             }

@@ -86,8 +86,7 @@ $network = new SocketNetwork(new Resolver(new StaticConfigLoader(new DnsConfig([
 ```
 
 Never call `gethostbyname()` in a Raphp process: it blocks. On a system without `/etc/resolv.conf`, Raphp's resolver
-asks `127.0.0.1:53`, as the C library does. Amp's HTTP and WebSocket clients, which Raphp still uses, resolve through
-Raphp's resolver too: `SocketNetwork`, the HTTP client and the WebSocket connector install it for you.
+asks `127.0.0.1:53`, as the C library does.
 
 ## TLS
 

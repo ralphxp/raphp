@@ -4,10 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Network;
 
-use Amp\Dns\DnsResolver;
-
-use function Amp\Dns\dnsResolver;
-
 use PHPUnit\Framework\Attributes\Group;
 
 use function Raphp\Async\async;
@@ -19,17 +15,14 @@ use function Raphp\Async\delay;
 
 use Raphp\Dns\DnsConfig;
 use Raphp\Dns\DnsException;
-use Raphp\Dns\Internal\AmpResolver;
 use Raphp\Dns\ResolvConfLoader;
 use Raphp\Dns\Resolver;
 use Raphp\Dns\StaticConfigLoader;
-use Raphp\Http\HttpClient;
 use Raphp\Network\Dns;
 use Raphp\Network\NetworkException;
 use Raphp\Network\SocketNetwork;
 use Raphp\Socket\UdpSocket;
 use Raphp\Tests\Support\AsyncTestCase;
-use Raphp\WebSocket\WebSocketConnector;
 use Revolt\EventLoop;
 
 /**
@@ -48,15 +41,11 @@ final class DnsTest extends AsyncTestCase
     /** @var list<string> the names asked, in order */
     private array $asked = [];
 
-    private DnsResolver $previous;
-
     private string $hosts = '';
 
     protected function setUp(): void
     {
         parent::setUp();
-        new SocketNetwork();   // installs Raphp's resolver, if nothing has yet, before the one to restore is noted
-        $this->previous = dnsResolver();
         $this->hosts = sys_get_temp_dir() . '/raphp-hosts-' . bin2hex(random_bytes(6));
         file_put_contents($this->hosts, "127.0.0.1 from-hosts.raphp.test\n::1 from-hosts.raphp.test\n");
         $socket = (new SocketNetwork())->bindUdp('udp://127.0.0.1:0');
@@ -76,7 +65,6 @@ final class DnsTest extends AsyncTestCase
 
     protected function tearDown(): void
     {
-        dnsResolver($this->previous);
         $this->nameserver?->close();
         unlink($this->hosts);
         self::assertSame([], $this->loopErrors);
@@ -166,19 +154,9 @@ final class DnsTest extends AsyncTestCase
         $network->resolve('silent-too.raphp.test', 5.0, $cancellation->getCancellation());
     }
 
-    public function testTheResolverIsInstalledOncePerLoopAndAResolverOfYourOwnStays(): void
+    public function testOneResolverPerLoopSoOneCache(): void
     {
-        new SocketNetwork();
-        self::assertInstanceOf(AmpResolver::class, dnsResolver(), 'Amp\'s clients resolve through Raphp\'s resolver');
-        self::assertSame(Dns::resolver(), Dns::resolver(), 'one resolver per loop, so one cache');
-
-        $mine = new AmpResolver(new Resolver());
-        dnsResolver($mine);
-        new SocketNetwork();
-        new HttpClient();
-        new WebSocketConnector();
-        Dns::install();
-        self::assertSame($mine, dnsResolver());
+        self::assertSame(Dns::resolver(), Dns::resolver());
     }
 
     private function network(): SocketNetwork

@@ -6,7 +6,6 @@ namespace Raphp\Rpc\Internal;
 
 use LogicException;
 use Raphp\Async\Cancellation;
-use Raphp\Async\Internal\AmpBridge;
 use Raphp\Async\NullCancellation;
 use Raphp\Error\InvalidParamsException;
 use Raphp\Error\Text;
@@ -144,7 +143,7 @@ final class MethodInvoker
         if (count($names) === 1) {
             $kind = match ($names[0]) {
                 RpcRequest::class => BindingKind::Request,
-                Cancellation::class, AmpBridge::AMP_CANCELLATION => BindingKind::Cancellation, // Amp's name too, while the bridge lasts
+                Cancellation::class => BindingKind::Cancellation,
                 ProgressReporter::class => BindingKind::Progress,
                 default => null,
             };

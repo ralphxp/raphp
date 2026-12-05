@@ -5,7 +5,7 @@ things every route needs, such as logging, timing, counting or checking a token.
 
 ## Adding a middleware
 
-Raphp uses Amp's `Middleware` interface. Add one with `addMiddleware()`, before `start()`. This one, from
+A middleware implements `Raphp\Http\Server\Middleware` (the interface Amp's server had). Add one with `addMiddleware()`, before `start()`. This one, from
 `examples/http-server/src/CountRequests.php`, counts requests:
 
 ```php
@@ -14,7 +14,7 @@ use Raphp\Http\Server\Request;
 use Raphp\Http\Server\RequestHandler;
 use Raphp\Http\Server\Response;
 
-/** A middleware (Amp's own interface): counts the requests for the stats. */
+/** A middleware: counts the requests for the stats. */
 final readonly class CountRequests implements Middleware
 {
     public function __construct(private Stats $stats) {}
@@ -68,7 +68,7 @@ It logs: `[2026-12-02T17:43:45.376+00:00] web.INFO: request {"method":"GET","pat
 Return a response without calling `$next` to stop the request there:
 
 ```php
-use Amp\Http\HttpStatus;
+use Raphp\Http\HttpStatus;
 
 final class RequireToken implements Middleware
 {
@@ -123,22 +123,22 @@ What it covers:
 
 - A handler that throws is logged (`an HTTP handler failed`, with the method, the path and the exception) and
   answered **500** `Internal server error`. The server carries on.
-- An Amp `HttpErrorException` thrown by a handler becomes a plain-text answer with its status and reason, without
+- An `HttpErrorException` thrown by a handler becomes a plain-text answer with its status and reason, without
   being logged: `throw new HttpErrorException(403, 'Members only')` gives a 403 `Members only`.
 
 So your middleware always gets a response back from `$next`, even when the handler failed. A logging middleware sees
 the 500.
 
-> **Warning:** The boundary does not cover your middleware. An exception thrown **by a middleware** goes to Amp,
-> which logs `Unexpected ... when handling request` and answers 500 with an HTML error page. Catch errors in your
+> **Warning:** The boundary does not cover your middleware. An exception thrown **by a middleware** goes to the
+> server, which logs `a request handler failed: ...` and answers 500 with its plain error page. Catch errors in your
 > own middleware if you want a different answer.
 
 More in [error handling](errors.md).
 
-## Middleware Amp adds
+## What the server adds
 
-The server also runs some of Amp's own middleware, outside yours: the request concurrency limit, compression (see
-[responses](responses.md#compression)), and the check of allowed methods (see [routing](routing.md#methods)).
+Outside yours, the server compresses responses (see [responses](responses.md#compression)); the request concurrency
+limit and the check of allowed methods (see [routing](routing.md#methods)) are part of the server and the router.
 
 ## See also
 

@@ -20,7 +20,7 @@ interface Socket extends ReadableStream, WritableStream
      *
      * @throws CancelledException when the cancellation is requested while it waits
      */
-    public function read(?\Amp\Cancellation $cancellation = null, ?int $limit = null): ?string;
+    public function read(?Cancellation $cancellation = null, ?int $limit = null): ?string;
 
     public function getLocalAddress(): SocketAddress;
 

@@ -58,7 +58,7 @@ final class ResourceSocket implements Socket, \IteratorAggregate
         $this->closing = new DeferredCancellation();
     }
 
-    public function read(?\Amp\Cancellation $cancellation = null, ?int $limit = null): ?string
+    public function read(?Cancellation $cancellation = null, ?int $limit = null): ?string
     {
         return $this->reader->read($cancellation, $limit);
     }

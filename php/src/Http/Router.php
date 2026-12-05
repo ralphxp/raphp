@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Http;
 
-use Amp\Http\HttpStatus;
 use InvalidArgumentException;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\RequestHandler;

@@ -67,7 +67,7 @@ final class Blob implements JsonSerializable
      * @throws LibcException when memory files cannot be made here
      * @throws StreamException when the stream fails
      */
-    public static function fromStream(\Amp\ByteStream\ReadableStream $source, int $maxBytes, ?Cancellation $cancellation = null): self
+    public static function fromStream(ReadableStream $source, int $maxBytes, ?Cancellation $cancellation = null): self
     {
         $name = self::newName();
         $file = MemoryFile::createEmpty($name);

@@ -6,6 +6,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Response compression works again (plan P10.11; it was off since P10.4): gzip for text the client accepts it for, over HTTP/1.1 and HTTP/2, a streamed body compressed piece by piece so it still arrives as it is made. `ServerLimits(compression: false)` turns it off.
+- `Raphp\Http\HttpStatus` (the status codes by name) and `Raphp\Http\Cookie` (`RequestCookie`, `ResponseCookie`, `CookieAttributes`, `InvalidCookieException`), Raphp's own (plan P10.11).
 - The HTTP client speaks HTTP/2 (plan P10.9b): over `https://` it offers HTTP/2 by ALPN and uses it when the server agrees, sharing one connection between the requests to a server (`Response::getProtocolVersion()` says `2`). Plain `http://` stays HTTP/1.1.
 - `SECURITY.md` (how to report a flaw privately, through GitHub) and `CODE_OF_CONDUCT.md` (the Contributor Covenant 2.1), linked from the README and `CONTRIBUTING.md`.
 - Raphp's own WebSocket client (plan P10.7): `WebSocketConnector::connect()` returns a `Raphp\WebSocket\WebSocketConnection` (same methods as the server side's `WebSocketClient`, plus `getResponseHeader()`), instead of Amp's `WebsocketConnection`.
@@ -21,6 +23,9 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- **Breaking:** Raphp uses no Amp package (plan P10.12): it requires Revolt and the PSR interfaces only. `Raphp\Async\Cancellation`, `CancelledException`, `TimeoutException`, `SignalException`, `Raphp\Stream\ReadableStream`, `WritableStream`, `StreamException` and `Raphp\Dns\DnsException` no longer extend Amp's, so Amp's functions no longer take Raphp's streams and cancellations, and a `catch` of Amp's exceptions no longer catches Raphp's. `Network\Dns::install()` is removed (Raphp's resolver is no longer made Amp's). An application that uses Amp itself requires it in its own `composer.json`.
+- `build.json` takes `"require"`: development packages of the repository an application needs at run time (D97). The examples no longer list packages to `exclude`.
+- **Breaking:** `Response::setCookie()` takes, and `Request::getCookie()` returns, Raphp's cookie classes instead of amphp/http's (plan P10.11): change `Amp\Http\Cookie\` imports to `Raphp\Http\Cookie\`, and `Amp\Http\HttpStatus` to `Raphp\Http\HttpStatus`; the names and methods are the same. An `Expires` date is now written in the standard form (`Thu, 01 Jan 1970 00:00:00 GMT`), and `Max-Age=0` is written instead of left out.
 - **Breaking:** `LineReader::pipeline()` is removed with amphp/pipeline (plan P10.10). Use `lines()`, a generator: `foreach ($reader->lines($stream) as $line)`, with `map` and `filter` as code in the loop.
 - `ProcessRunner` runs commands on Raphp's own process code instead of amphp/process (plan P10.10): the same behaviour, about 2.5 ms less per command.
 - **Breaking:** `HttpClient` runs on Raphp's own HTTP/1.1 client instead of amphp/http-client (plan P10.9). It takes a `Raphp\Http\Client\Request` and returns a `Raphp\Http\Client\Response` (the same method names as Amp's): change the imports from `Amp\Http\Client\Request` and `Response`. The constructor takes a `Network` as an optional third argument. A body over `responseBytes` fails with `Raphp\Stream\StreamException`; timeouts have a `Raphp\Http\Client\TimeoutException` as their previous exception. The body is not decoded (`gzip` stays `gzip`). A request on a kept-alive connection the server had closed is now sent again once when it is idempotent (F117).
@@ -40,6 +45,8 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- A cookie name or value ending in a line feed is refused; amphp/http's check let it through into the response head (F121).
+- Input written to a command that exits without reading it could leave the event loop watching a closed pipe (`TypeError` from `stream_select`; F122).
 - A streamed response body is sent as its pieces come: the HTTP/1.1 server held the first piece until the second, the HTTP/2 server until 16 KiB had gathered (F120).
 - The HTTP/2 server sent a large body in quadratic time: 20 MiB took about 12 s instead of 0.1 s (F118).
 - An HTTP/2 connection is closed after `connectionTimeout` without frames, counted from its last request's answer; it could stay open up to an hour (F115).

@@ -68,7 +68,7 @@ Replace `main.php` with this. It adds an `HttpServer` with one route.
 
 declare(strict_types=1);
 
-use Amp\Http\HttpStatus;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 use Raphp\Core\Kernel;
@@ -121,7 +121,7 @@ $ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/nowhere
 404
 ```
 
-The handler gets Amp's `Request` and returns Amp's `Response`. `{name}` in the pattern is a route parameter. [Routing](routing.md) and [Responses](responses.md) cover the rest.
+The handler gets a `Request` and returns a `Response` (`Raphp\Http\Server`). `{name}` in the pattern is a route parameter. [Routing](routing.md) and [Responses](responses.md) cover the rest.
 
 ## Step 3: move slow work into a worker
 
@@ -135,7 +135,7 @@ The same file plays both roles. The supervisor starts the worker by running this
 declare(strict_types=1);
 
 use Raphp\Async\Cancellation;
-use Amp\Http\HttpStatus;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 use Raphp\Core\Container\Container;

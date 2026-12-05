@@ -18,7 +18,6 @@ final class CompositeCancellation implements Cancellation
 
     private readonly Cancellable $target;
 
-    /** An Amp cancellation goes through `Internal\AmpBridge::cancellation()` first, while the bridge lasts. */
     public function __construct(Cancellation ...$cancellations)
     {
         // The sources hold a callback on the target only, not on this object, so they do not keep it alive.

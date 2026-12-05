@@ -4,14 +4,14 @@ declare(strict_types=1);
 
 namespace Raphp\Http;
 
-use Amp\Http\Cookie\CookieAttributes;
-use Amp\Http\Cookie\InvalidCookieException;
-use Amp\Http\Cookie\ResponseCookie;
 use InvalidArgumentException;
 use Psr\Clock\ClockInterface;
 use Raphp\Core\Clock\SystemClock;
 use Raphp\Crypto\Crypto;
 use Raphp\Crypto\CryptoException;
+use Raphp\Http\Cookie\CookieAttributes;
+use Raphp\Http\Cookie\InvalidCookieException;
+use Raphp\Http\Cookie\ResponseCookie;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 
@@ -218,8 +218,8 @@ final readonly class Cookies
             $attributes = $attributes->withSecure();
         }
         if ($maxAge === 0) {
-            // Amp writes no Max-Age=0 (it skips a zero), so the cookie would live on: an expiry in the past instead.
-            $attributes = $attributes->withExpiry(new \DateTimeImmutable('@0'));
+            // an expiry in the past as well as Max-Age=0: every browser drops it at once
+            $attributes = $attributes->withExpiry(new \DateTimeImmutable('@0'))->withMaxAge(0);
         } elseif ($maxAge !== null) {
             $attributes = $attributes->withMaxAge($maxAge);
         }

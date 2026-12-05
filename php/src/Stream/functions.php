@@ -8,9 +8,9 @@ namespace Raphp\Stream;
  * Reads the stream to its end and returns all of it.
  *
  * @throws BufferException when it is longer than `$limit` bytes
- * @throws \Amp\ByteStream\StreamException when the stream fails
+ * @throws StreamException when the stream fails
  */
-function buffer(\Amp\ByteStream\ReadableStream $source, ?\Raphp\Async\Cancellation $cancellation = null, int $limit = PHP_INT_MAX): string
+function buffer(ReadableStream $source, ?\Raphp\Async\Cancellation $cancellation = null, int $limit = PHP_INT_MAX): string
 {
     $chunks = [];
     $length = 0;
@@ -29,9 +29,9 @@ function buffer(\Amp\ByteStream\ReadableStream $source, ?\Raphp\Async\Cancellati
  * Copies the source into the destination until the source ends; returns the number of bytes copied. The destination
  * is left open.
  *
- * @throws \Amp\ByteStream\StreamException when either stream fails
+ * @throws StreamException when either stream fails
  */
-function pipe(\Amp\ByteStream\ReadableStream $source, \Amp\ByteStream\WritableStream $destination, ?\Raphp\Async\Cancellation $cancellation = null): int
+function pipe(ReadableStream $source, WritableStream $destination, ?\Raphp\Async\Cancellation $cancellation = null): int
 {
     $copied = 0;
     while (($chunk = $source->read($cancellation)) !== null) {
@@ -48,7 +48,7 @@ function pipe(\Amp\ByteStream\ReadableStream $source, \Amp\ByteStream\WritableSt
  *
  * @return \Generator<int, string, void, void>
  */
-function splitLines(\Amp\ByteStream\ReadableStream $source, ?\Raphp\Async\Cancellation $cancellation = null): \Generator
+function splitLines(ReadableStream $source, ?\Raphp\Async\Cancellation $cancellation = null): \Generator
 {
     $rest = '';
     while (($chunk = $source->read($cancellation)) !== null) {

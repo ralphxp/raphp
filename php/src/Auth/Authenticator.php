@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Raphp\Auth;
 
-use Amp\Http\HttpStatus;
 use Closure;
 use LogicException;
 use Raphp\Crypto\Crypto;
 use Raphp\Http\CsrfProtection;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Server\ClosureRequestHandler;
 use Raphp\Http\Server\Middleware;
 use Raphp\Http\Server\Request;

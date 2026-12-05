@@ -23,10 +23,10 @@ $server->route('GET', '/boom', static fn(): Response => throw new RuntimeExcepti
 
 ### Choosing the status from a handler
 
-Throw Amp's `HttpErrorException` to answer with a given status and a short text, without a log line:
+Throw `Raphp\Http\Server\HttpErrorException` to answer with a given status and a short text, without a log line:
 
 ```php
-use Amp\Http\HttpStatus;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Server\HttpErrorException;
 
 $server->route('GET', '/members', static fn(): Response => throw new HttpErrorException(HttpStatus::FORBIDDEN, 'Members only'));

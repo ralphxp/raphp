@@ -5,7 +5,8 @@
 #
 # --app      the application's folder (relative to the repository); it holds build.json:
 #            {"name": "...", "entry": "main.php", "autoload": {"Vendor\\App\\": "src/"}, "exclude": ["vendor/package"],
-#             "include": ["docs/guide"]}
+#             "require": ["vendor/package"], "include": ["docs/guide"]}
+#            ("require": development packages of the repository the application needs at run time, D97)
 #            and its entry serves both roles (WorkerArguments::isWorker, P6.4)
 # --layout   single  one executable: PHP, the application and the shim (default)
 #            bundle  a folder <name>/ with the executable and libraphp.so beside it (the shim not inside)
@@ -140,6 +141,25 @@ if [ -n "$exclude" ]; then
     # shellcheck disable=SC2086
     (cd "$stage" && COMPOSER_ROOT_VERSION=0.0.0 composer remove $exclude --no-update --no-interaction --quiet \
         && COMPOSER_ROOT_VERSION=0.0.0 composer update $exclude --no-dev --no-interaction --no-progress --quiet)
+fi
+
+# Development packages the application needs at run time (build.json "require", D97: Raphp itself requires none of
+# them): made requirements of the staging copy only, at their locked versions.
+required="$(php -r '
+    $j = json_decode(file_get_contents($argv[1]), true, 16, JSON_THROW_ON_ERROR);
+    $root = json_decode(file_get_contents($argv[2]), true, 16, JSON_THROW_ON_ERROR);
+    $required = $j["require"] ?? [];
+    if (!is_array($required) || !array_is_list($required)) { fwrite(STDERR, "build.json: \"require\" holds development packages of composer.json\n"); exit(2); }
+    foreach ($required as $package) {
+        if (!is_string($package) || !isset($root["require-dev"][$package])) { fwrite(STDERR, "build.json: \"require\" holds development packages of composer.json\n"); exit(2); }
+        echo $package, ":", $root["require-dev"][$package], " ";
+    }
+' "$root/$app/build.json" "$root/composer.json")"
+if [ -n "$required" ]; then
+    echo "== bringing in: $required"
+    # shellcheck disable=SC2086
+    (cd "$stage" && COMPOSER_ROOT_VERSION=0.0.0 composer require $required --no-update --no-interaction --quiet \
+        && COMPOSER_ROOT_VERSION=0.0.0 composer update $(printf '%s\n' $required | cut -d: -f1) --with-dependencies --minimal-changes --no-dev --no-interaction --no-progress --quiet)
 fi
 
 echo "== composer install --no-dev"

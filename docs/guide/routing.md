@@ -12,7 +12,7 @@ Call `route()` with the method, the path pattern and a handler. This is a comple
 
 declare(strict_types=1);
 
-use Amp\Http\HttpStatus;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 use Raphp\Core\Kernel;

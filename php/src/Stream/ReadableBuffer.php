@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Raphp\Stream;
 
 use Closure;
+use Raphp\Async\Cancellation;
 use Raphp\Async\DeferredFuture;
 
 /**
@@ -30,7 +31,7 @@ final class ReadableBuffer implements ReadableStream, \IteratorAggregate
         }
     }
 
-    public function read(?\Amp\Cancellation $cancellation = null): ?string
+    public function read(?Cancellation $cancellation = null): ?string
     {
         $contents = $this->contents;
         $this->close();

@@ -63,8 +63,8 @@ final class CookiesTest extends TestCase
 
         self::assertStringContainsString('; Max-Age=60', $this->setOne($cookies, 'a', 'b', maxAge: 60));
 
-        self::assertSame('a=; Expires=Thu, 1 Jan 1970 0:00:00 GMT; Path=/; HttpOnly; SameSite=Lax', $this->forgetOne($cookies, 'a'), 'deleted by the browser at once');
-        self::assertStringContainsString('; Expires=Thu, 1 Jan 1970', $this->setOne($cookies, 'a', 'b', maxAge: 0), 'maxAge 0 is never left out');
+        self::assertSame('a=; Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0; Path=/; HttpOnly; SameSite=Lax', $this->forgetOne($cookies, 'a'), 'deleted by the browser at once');
+        self::assertStringContainsString('; Expires=Thu, 01 Jan 1970', $this->setOne($cookies, 'a', 'b', maxAge: 0), 'maxAge 0 is never left out');
     }
 
     public function testASignedCookieIsReadableAndRefusedWhenChanged(): void

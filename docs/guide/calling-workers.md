@@ -114,7 +114,7 @@ try {
 }
 ```
 
-The call throws `RequestCancelledException`, not Amp's `CancelledException`. The worker is told to stop: the
+The call throws `RequestCancelledException`, not `Raphp\Async\CancelledException`. The worker is told to stop: the
 method's own `Cancellation` is tripped. A method that never looks at its cancellation runs to the end anyway, but the
 caller has already moved on.
 

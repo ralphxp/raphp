@@ -6,7 +6,7 @@ Generated from the code; do not edit by hand ([index](README.md)).
 
 `final class Raphp\Ipc\Transport\StreamTransport` implements `Raphp\Ipc\Transport\Transport`
 
-A `Transport` over Amp byte streams, normally the two directions of one stream socket.
+A `Transport` over byte streams, normally the two directions of one stream socket.
 
 Closing cancels the event-loop watchers before the descriptor is released, so a read that is
 waiting never meets a closed stream (finding F5). When it was built from a resource with
@@ -60,8 +60,7 @@ public function write(string $bytes): void
 public function end(): void
 ```
 
-Waits for the writes that are still pending, then ends the output. Amp's own `end()` does
-not wait: it fails the writes still queued, which would lose the tail of a message.
+Waits for the writes that are still pending, then ends the output, so the tail of a message is never lost.
 
 ### StreamTransport::close()
 

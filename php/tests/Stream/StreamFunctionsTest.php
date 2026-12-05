@@ -136,7 +136,7 @@ final class StreamFunctionsTest extends AsyncTestCase
             /** @param list<string> $chunks */
             public function __construct(private array $chunks) {}
 
-            public function read(?\Amp\Cancellation $cancellation = null): ?string
+            public function read(?\Raphp\Async\Cancellation $cancellation = null): ?string
             {
                 return array_shift($this->chunks);
             }

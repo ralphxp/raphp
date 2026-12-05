@@ -29,7 +29,7 @@ Patterns are paths from `/` whose segments may be `{name}`; parameters are URL-d
 | `streamTimeout` | 15 s | a body or a response that stalls |
 | `connectionTimeout` | 60 s | an idle keep-alive connection |
 | `connections`, `connectionsPerIp`, `concurrentRequests` | 1,000, 10 (localhost not limited), 1,000 | a connection over the first two is closed at once; a request over the third waits its turn |
-| `compression` | true | not applied by Raphp's core yet: responses are sent as they are until P10.11 |
+| `compression` | true | gzip for text responses of 860 bytes or more (or streamed) when the client accepts it, over HTTP/1.1 and HTTP/2; see [Responses](../guide/responses.md#compression) |
 
 The server's error answers (400, 408, 413, 414, 417, 431, 501, 505) close the connection. Request smuggling is refused, each case by a test (`php/tests/Http/Server/Http1/ParserTest.php`).
 

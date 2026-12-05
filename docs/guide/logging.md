@@ -127,9 +127,8 @@ Workers are covered in [workers](workers.md).
 
 ## Logs from the HTTP server
 
-The HTTP server logs through the logger you give it. At `info` level you also see Amp's own start-up lines
-(`Started server`, `Listening on http://127.0.0.1:8080/`, and some `NOTICE` lines about limits). Use `warning` to see
-only problems: failed handlers, refused connections, TLS failures.
+The HTTP server logs through the logger you give it: failed handlers (with the exception) and connections it could not
+serve, as errors. It logs nothing when all is well.
 
 ## See also
 

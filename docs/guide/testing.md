@@ -196,7 +196,7 @@ final class CountServiceTest extends TestCase
 }
 ```
 
-Called directly, the method throws Amp's `CancelledException`; through a worker call, the caller gets
+Called directly, the method throws `Raphp\Async\CancelledException`; through a worker call, the caller gets
 `RequestCancelledException` instead ([Calling Workers](calling-workers.md)).
 
 ### Through a real supervisor

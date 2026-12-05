@@ -86,7 +86,7 @@ final class HttpClientTest extends AsyncTestCase
         try {
             $response->getBody()->buffer();
             self::fail('a body over the limit was read');
-        } catch (\Amp\ByteStream\StreamException $error) { // Amp's HTTP client, until P10.9
+        } catch (\Raphp\Stream\StreamException $error) {
             self::assertInstanceOf(ParseException::class, $error->getPrevious());
             self::assertStringContainsString('body size exceeded', $error->getMessage());
         }

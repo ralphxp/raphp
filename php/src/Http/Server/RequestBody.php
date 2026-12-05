@@ -23,15 +23,15 @@ final class RequestBody implements ReadableStream, \IteratorAggregate
 {
     use ReadsInChunks;
 
-    private readonly \Amp\ByteStream\ReadableStream $stream;
+    private readonly ReadableStream $stream;
 
     /** @param ?Closure(int): void $upgradeSize raises the limit (given by the server) */
-    public function __construct(\Amp\ByteStream\ReadableStream|string $stream = '', private readonly ?Closure $upgradeSize = null)
+    public function __construct(ReadableStream|string $stream = '', private readonly ?Closure $upgradeSize = null)
     {
         $this->stream = is_string($stream) ? new ReadableBuffer($stream) : $stream;
     }
 
-    public function read(?\Amp\Cancellation $cancellation = null): ?string
+    public function read(?Cancellation $cancellation = null): ?string
     {
         return $this->stream->read($cancellation);
     }

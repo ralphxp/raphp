@@ -11,11 +11,8 @@ use Closure;
  *
  * Callbacks run from the event loop, never inside {@see self::subscribe()}; a callback for a cancellation already
  * requested is queued at once. The ids subscribe() returns are only meaningful to the same cancellation.
- *
- * **Bridge (until P10.12):** this interface extends Amp's, so a Raphp cancellation can be handed to the Amp packages
- * not yet replaced. Removing `extends` is all the bridge's end needs here.
  */
-interface Cancellation extends \Amp\Cancellation
+interface Cancellation
 {
     /**
      * @param Closure(CancelledException): void $callback run once, from the event loop, when cancellation is requested

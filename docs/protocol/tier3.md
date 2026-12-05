@@ -4,7 +4,7 @@ Plan P8.1. What each piece guarantees, its limits, and where it differs from the
 
 ## TLS (`Raphp\Network\Tls`, `SelfSignedCertificate`)
 
-The contexts are Amp's own (`ServerTlsContext`, `ClientTlsContext`, O13); `Tls` builds them with checks and defaults.
+The contexts are Raphp's own (`Raphp\Socket\ServerTlsContext`, `ClientTlsContext`, since P10.3b; Amp's before); `Tls` builds them with checks and defaults.
 
 ```php
 $certificate = SelfSignedCertificate::create('/run/myapp/tls');                    // or a real one
@@ -31,10 +31,10 @@ $socket = (new AmpNetwork())->connect('tcp://db.internal:5433', tls: Tls::client
 
 ## DNS (`Raphp\Network\Dns`, `Network::resolve()`)
 
-Names are resolved by amphp/dns without blocking: the hosts file first, then UDP (TCP for long answers) to the nameservers of `/etc/resolv.conf`, answers cached for their TTL. `Network::resolve($name, $timeout, $cancellation)` returns the IPv4 and IPv6 addresses (an IP address is returned as it is); a name with no address, a name that is not valid, or no answer within the timeout is a `NetworkException` naming the name (`no answer within 0.2 s`); cancelling throws Amp's `CancelledException`.
+Names are resolved by Raphp's own resolver (`Raphp\Dns\Resolver`, since P10.3c; amphp/dns before) without blocking: the hosts file first, then UDP (TCP for long answers) to the nameservers of `/etc/resolv.conf`, answers cached for their TTL. `Network::resolve($name, $timeout, $cancellation)` returns the IPv4 and IPv6 addresses (an IP address is returned as it is); a name with no address, a name that is not valid, or no answer within the timeout is a `NetworkException` naming the name (`no answer within 0.2 s`); cancelling throws `Raphp\Async\CancelledException`.
 
 - **No blocking fallback (F87):** Amp's resolver, when `resolv.conf` is missing or names no nameserver, marks its configuration as failed and from then on resolves every name through PHP's blocking `gethostbynamel()`, for the life of the process, without the hosts file. That happens in a container without a network (CentOS 7 with `--network=none` has no `resolv.conf`) and on minimal images. Raphp's resolver does what glibc does instead: it asks `127.0.0.1:53` and still reads the hosts file. A usable `resolv.conf` is taken as it is.
-- **Installed once per event loop** by the classes that connect (`AmpNetwork`, `HttpClient`, `WebSocketConnector`) as Amp's resolver (`Amp\Dns\dnsResolver()`), so every Amp connection uses it. A resolver of your own set afterwards with `Amp\Dns\dnsResolver($yours)` stays.
+- **One per event loop** (`Network\Dns::resolver()`), shared by everything that connects, so its cache is shared too.
 - Measured with a nameserver of the test's own that answers after 300 ms: the loop's longest pause between 1 ms ticks stayed under 50 ms, for `resolve()` and for a `connect()` by name.
 
 ## Compression (`Raphp\Stream\CompressingStream`, `DecompressingStream`)

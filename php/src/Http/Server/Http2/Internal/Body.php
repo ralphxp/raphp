@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace Raphp\Http\Server\Http2\Internal;
 
 use Closure;
+use Raphp\Async\Cancellation;
 use Raphp\Async\CancelledException;
 use Raphp\Async\DeferredFuture;
-use Raphp\Async\Internal\AmpBridge;
 use Raphp\Stream\PendingReadError;
 use Raphp\Stream\ReadableStream;
 use Raphp\Stream\ReadsInChunks;
@@ -75,7 +75,7 @@ final class Body implements ReadableStream, \IteratorAggregate
         $this->finish();
     }
 
-    public function read(?\Amp\Cancellation $cancellation = null): ?string
+    public function read(?Cancellation $cancellation = null): ?string
     {
         if ($this->reader !== null) {
             throw new PendingReadError();
@@ -87,7 +87,6 @@ final class Body implements ReadableStream, \IteratorAggregate
             if ($this->ended || $this->closed) {
                 return null;
             }
-            $cancellation = AmpBridge::optional($cancellation);
             $cancellation?->throwIfRequested();
             /** @var Suspension<null> $reader */
             $reader = EventLoop::getSuspension();

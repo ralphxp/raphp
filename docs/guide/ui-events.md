@@ -173,8 +173,8 @@ exit($app->run());
 
 - **Progress.** `onProgress` runs as each report arrives, with the report's fields. Keep it quick: update the state
   and let the render do the rest. If it throws, the failure is logged and the call goes on.
-- **Cancel.** Cancelling the `DeferredCancellation` makes the call throw `RequestCancelledException` (not Amp's
-  `CancelledException`), and the worker's method sees its `Cancellation` fire.
+- **Cancel.** Cancelling the `DeferredCancellation` makes the call throw `RequestCancelledException` (not
+  `Raphp\Async\CancelledException`), and the worker's method sees its `Cancellation` fire.
 - **Crash.** If the worker dies during the call, the call throws `WorkerCrashedException`. The supervisor starts a
   new worker; the window never closes, and the next call goes to the new worker.
 - **Other failures** are `RpcException`s: the worker's own error, `RequestTimeoutException` when you passed a

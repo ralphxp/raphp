@@ -88,6 +88,13 @@ final class BuildCommandTest extends TestCase
                 self::assertSame(2, $code, $output);
                 self::assertStringContainsString($message, $output, "include {$path}");
             }
+            // build.json "require": development packages only (D97); Raphp's own requirements are there already.
+            foreach ([['psr/log'], ['nobody/nothing'], 'league/commonmark'] as $required) {
+                file_put_contents("{$bad}/app/build.json", json_encode(['name' => 'app', 'entry' => 'main.php', 'require' => $required]));
+                [$code, $output] = $this->build(["--app={$relative}/app", '--layout=phar'], ['RAPHP_EMBED_SHIM' => 'none']);
+                self::assertSame(2, $code, $output);
+                self::assertStringContainsString('"require" holds development packages of composer.json', $output, 'require ' . json_encode($required));
+            }
             [$code, $output] = $this->build(['--app=examples/hello-gui', '--layout=single'], ['RAPHP_PHP_BUILD_DIR' => '']);
             self::assertNotSame(0, $code);
             self::assertStringContainsString('RAPHP_PHP_BUILD_DIR', $output);
@@ -119,6 +126,8 @@ final class BuildCommandTest extends TestCase
             self::assertFileEquals(self::ROOT . "/{$file}", "phar://{$phar}/{$file}");
         }
         self::assertFileDoesNotExist("phar://{$phar}/docs/PROGRESS.md");
+        self::assertFileExists("phar://{$phar}/vendor/league/commonmark/composer.json", 'build.json "require" brings in a development package (D97)');
+        self::assertFileDoesNotExist("phar://{$phar}/vendor/amphp", 'the benchmark\'s development packages stay out');
         self::assertFileDoesNotExist("phar://{$phar}/shim/lib/libraphp.so.sha256", 'RAPHP_EMBED_SHIM=none packs no shim');
     }
 

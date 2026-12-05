@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http\Server;
 
-use Amp\Http\Cookie\ResponseCookie;
 use PHPUnit\Framework\TestCase;
+use Raphp\Http\Cookie\ResponseCookie;
 use Raphp\Http\Server\Client;
 use Raphp\Http\Server\ClosureRequestHandler;
 use Raphp\Http\Server\HttpErrorException;

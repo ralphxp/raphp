@@ -8,6 +8,7 @@ use Closure;
 use LogicException;
 use Psr\Log\LoggerInterface;
 use Raphp\Core\Kernel;
+use Raphp\Http\Internal\CompressResponses;
 use Raphp\Http\Internal\ErrorBoundary;
 use Raphp\Http\Server\ClosureRequestHandler;
 use Raphp\Http\Server\Middleware;
@@ -165,7 +166,8 @@ final class HttpServer
             $server->adopt($listener, $tls);
         }
         try {
-            $server->start(stackMiddleware($this->router, ...[...$this->middleware, new ErrorBoundary($this->logger)]));
+            $outer = $this->limits->compression ? [new CompressResponses()] : []; // outermost: what the application's middleware made is compressed
+            $server->start(stackMiddleware($this->router, ...[...$outer, ...$this->middleware, new ErrorBoundary($this->logger)]));
         } catch (Throwable $error) {
             throw new NetworkException('the HTTP server cannot listen on ' . implode(', ', array_column($this->exposed, 0)) . ': ' . $error->getMessage(), 0, $error);
         }

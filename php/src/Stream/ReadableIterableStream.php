@@ -8,10 +8,10 @@ use Closure;
 
 use function Raphp\Async\async;
 
+use Raphp\Async\Cancellation;
 use Raphp\Async\CancelledException;
 use Raphp\Async\DeferredFuture;
 use Raphp\Async\Future;
-use Raphp\Async\Internal\AmpBridge;
 
 /**
  * Chunks from an array or a generator as a readable stream. A generator may wait (for a timer, another stream) between
@@ -51,7 +51,7 @@ final class ReadableIterableStream implements ReadableStream, \IteratorAggregate
      * @throws StreamException when a chunk is not a string
      * @throws CancelledException when the cancellation is requested while it waits
      */
-    public function read(?\Amp\Cancellation $cancellation = null): ?string
+    public function read(?Cancellation $cancellation = null): ?string
     {
         if ($this->failure !== null) {
             throw $this->failure;
@@ -65,7 +65,7 @@ final class ReadableIterableStream implements ReadableStream, \IteratorAggregate
         $this->reading = true;
         $next = $this->next ??= async($this->advance(...));
         try {
-            $chunk = $next->await(AmpBridge::optional($cancellation));
+            $chunk = $next->await($cancellation);
             $this->next = null;
             if ($chunk === null) {
                 $this->close();

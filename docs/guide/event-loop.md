@@ -76,7 +76,7 @@ Raphp's own services wait the same way: `HttpClient::request()`, `Supervisor::ca
 | `Amp\Future\await()`, `awaitAll()`, `awaitFirst()`, `awaitAny()`, `awaitAnyN()` | `Raphp\Async\await()` and the rest, same names |
 | `Amp\Cancellation`, `CancelledException`, `TimeoutCancellation`, `DeferredCancellation`, `CompositeCancellation`, `NullCancellation`, `SignalCancellation` | the same names under `Raphp\Async` |
 
-Raphp's methods take Raphp's cancellations: passing an `Amp\TimeoutCancellation` to `Supervisor::call()` is now a type error. The other way works: while Raphp still uses some Amp packages, Raphp's cancellations and `CancelledException` are also Amp's, so they can be passed to Amp's own functions, and an Amp `catch (CancelledException)` still catches them. An RPC method that declares an `Amp\Cancellation` parameter keeps working.
+Raphp's methods take Raphp's cancellations: passing an `Amp\TimeoutCancellation` to `Supervisor::call()` is a type error. Since P10.12 Raphp's types no longer extend Amp's (Raphp uses no Amp package), so an Amp `catch (CancelledException)` does not catch Raphp's, and an RPC method declares a `Raphp\Async\Cancellation` parameter.
 
 Two small differences: `async()` is typed for a closure without parameters (pass what it needs by `use`; arguments after the closure still work), and `Future::iterate()` reads a generator whole before waiting.
 

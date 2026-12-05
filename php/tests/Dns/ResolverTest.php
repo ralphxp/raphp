@@ -17,7 +17,6 @@ use Raphp\Dns\DnsConfig;
 use Raphp\Dns\DnsException;
 use Raphp\Dns\DnsTimeoutException;
 use Raphp\Dns\HostsFile;
-use Raphp\Dns\Internal\AmpResolver;
 use Raphp\Dns\Internal\Message;
 use Raphp\Dns\Record;
 use Raphp\Dns\RecordType;
@@ -224,17 +223,6 @@ final class ResolverTest extends AsyncTestCase
         self::assertSame(['10.0.0.1', '::1'], self::values($resolver->resolve('LOCAL.test')));
         self::assertSame(['::1'], self::values($resolver->resolve('local.test', RecordType::AAAA)));
         self::assertSame([], $this->asked);
-    }
-
-    public function testAmpClientsResolveThroughIt(): void
-    {
-        $amp = new AmpResolver($this->resolver($this->server(self::addresses(...))));
-        $records = $amp->resolve('www.raphp.test');
-
-        self::assertSame(['192.0.2.1', '2001:db8::1'], array_map(static fn(\Amp\Dns\DnsRecord $record): string => $record->getValue(), $records));
-        self::assertSame(\Amp\Dns\DnsRecord::AAAA, $amp->query('www.raphp.test', \Amp\Dns\DnsRecord::AAAA)[0]->getType());
-        $this->expectException(\Amp\Dns\DnsException::class);
-        $amp->query('www.raphp.test', \Amp\Dns\DnsRecord::MX);
     }
 
     public function testMalformedAnswersAreRefused(): void

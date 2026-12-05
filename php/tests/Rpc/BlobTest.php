@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Rpc;
 
-use Amp\ByteStream\ReadableStream;
 use InvalidArgumentException;
 use LogicException;
 use PHPUnit\Framework\Attributes\Group;
@@ -20,6 +19,7 @@ use Raphp\Process\SelfCommand;
 use Raphp\Rpc\Blob;
 use Raphp\Rpc\RpcPeerOptions;
 use Raphp\Stream\ReadableIterableStream;
+use Raphp\Stream\ReadableStream;
 use Raphp\Supervisor\RestartPolicy;
 use Raphp\Supervisor\Supervisor;
 use Raphp\Supervisor\WorkerDefinition;

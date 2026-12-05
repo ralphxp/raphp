@@ -170,6 +170,24 @@ final class HttpClientWireTest extends AsyncTestCase
         self::assertLessThan(2.0, (hrtime(true) - $started) / 1e9);
     }
 
+    public function testAReadOfABodyThatStallsCanBeCancelled(): void
+    {
+        $url = $this->serve(static function (Socket $socket): void {
+            $socket->write("HTTP/1.1 200 OK\r\ncontent-length: 100\r\n\r\n" . str_repeat('x', 10));
+            delay(5);
+        });
+        $response = (new HttpClient())->request(new Request($url));
+        self::assertSame(str_repeat('x', 10), $response->getBody()->read());
+
+        $started = hrtime(true);
+        try {
+            $response->getBody()->read(new TimeoutCancellation(0.1));
+            self::fail('the read should be cancelled');
+        } catch (CancelledException) {
+        }
+        self::assertLessThan(1.0, (hrtime(true) - $started) / 1e9, 'cancelled, not waiting for the server');
+    }
+
     public function testABodyDroppedBeforeItsEndClosesItsConnection(): void
     {
         $url = $this->serve(static function (Socket $socket): void {

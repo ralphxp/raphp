@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Examples\DocsSite;
 
-use Amp\Http\HttpStatus;
 use Psr\Log\LoggerInterface;
 use Raphp\Error\ApplicationException;
 use Raphp\Error\RequestTimeoutException;
@@ -12,6 +11,7 @@ use Raphp\Error\RpcException;
 use Raphp\Error\WorkerCrashedException;
 use Raphp\Error\WorkerUnavailableException;
 use Raphp\Http\HttpServer;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Router;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;

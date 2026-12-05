@@ -38,7 +38,7 @@ final readonly class LineReader
      * @throws LineTooLongException when a line is longer than the limit
      * @throws CancelledException
      */
-    public function lines(\Amp\ByteStream\ReadableStream $stream, ?Cancellation $cancellation = null): Generator
+    public function lines(ReadableStream $stream, ?Cancellation $cancellation = null): Generator
     {
         $buffer = new LineBuffer($this->maxLineBytes);
 

@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Http\Server\Http1;
 
-use Amp\Http\Cookie\ResponseCookie;
 use PHPUnit\Framework\TestCase;
+use Raphp\Http\Cookie\ResponseCookie;
 use Raphp\Http\Server\Http1\Writer;
 use Raphp\Http\Server\Response;
 

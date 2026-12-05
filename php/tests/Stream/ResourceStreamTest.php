@@ -269,6 +269,38 @@ final class ResourceStreamTest extends AsyncTestCase
         }
     }
 
+    /**
+     * F122: a queued write that fails in the watcher (the reader of a pipe gone mid-write, as a command that exits
+     * without reading its input) closed the pipe but left the watcher on, so the loop's next select met a closed stream.
+     */
+    public function testAPipeWhoseReaderGoesMidWriteLeavesNoWatcherOnAClosedStream(): void
+    {
+        $fifo = sys_get_temp_dir() . '/raphp-f122-' . bin2hex(random_bytes(6));
+        self::assertTrue(posix_mkfifo($fifo, 0o600));
+        try {
+            $reader = fopen($fifo, 'r+'); // read and write: opening does not wait for the other end
+            self::assertIsResource($reader);
+            $pipe = fopen($fifo, 'w');
+            self::assertIsResource($pipe);
+            $stream = new WritableResourceStream($pipe);
+            $write = async(static fn() => $stream->write(str_repeat('x', 1_000_000))); // fills the pipe, the rest queued
+
+            delay(0.02);
+            fclose($reader);
+            try {
+                $write->await();
+                self::fail('the write should fail');
+            } catch (StreamException) {
+            }
+            delay(0.05); // the loop runs on: no select over the closed pipe
+
+            self::assertTrue($stream->isClosed());
+            self::assertSame([], $this->loopErrors);
+        } finally {
+            unlink($fifo);
+        }
+    }
+
     public function testAStreamNobodyHoldsLeavesNoWatcherBehind(): void
     {
         [$a, $b] = $this->pair();

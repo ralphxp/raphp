@@ -184,6 +184,23 @@ $cookies = new Cookies(
   bytes. Keep large data on the server and put only an id in the cookie.
 - `Cookies` sets one cookie per name on a response; setting the same name again replaces it.
 
+## Cookies by hand
+
+`Cookies` is built on `Raphp\Http\Cookie\ResponseCookie`, which you can use directly for a cookie that is neither
+signed nor sealed, with attributes `Cookies` does not offer:
+
+```php
+use Raphp\Http\Cookie\CookieAttributes;
+use Raphp\Http\Cookie\ResponseCookie;
+
+$response->setCookie(new ResponseCookie('theme', 'dark', CookieAttributes::default()->withPath('/')->withMaxAge(86400)));
+$theme = $request->getCookie('theme')?->getValue();   // a RequestCookie, or null
+```
+
+`CookieAttributes::default()` is `HttpOnly` and nothing else; `empty()` has no attribute. A name or value that cannot
+be in a cookie (a space, a quote, a semicolon, a line break) throws `Raphp\Http\Cookie\InvalidCookieException`.
+These classes have the names and methods of amphp/http's, so code written for those moves by changing its imports.
+
 > **Note:** a signed or sealed cookie proves the server made it, not who sent it back. Anyone who copies the cookie
 > can replay it until it expires. Use a short `maxAge` for anything that grants access.
 

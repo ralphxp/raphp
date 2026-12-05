@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Raphp\Http\Internal;
 
-use Amp\Http\HttpStatus;
 use Psr\Log\LoggerInterface;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Server\ClientException;
 use Raphp\Http\Server\HttpErrorException;
 use Raphp\Http\Server\Middleware;
@@ -17,7 +17,7 @@ use Throwable;
 /**
  * The innermost layer around every handler: a handler that throws is logged and answered 500, and the server carries
  * on. An `HttpErrorException` keeps its status; a `ClientException` (the client broke the request, for example a
- * body over the limit) goes to Amp, which answers it.
+ * body over the limit) goes on to the server, which answers it.
  *
  * @internal
  */

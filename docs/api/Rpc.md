@@ -81,7 +81,7 @@ public static function fromString(string $bytes): Raphp\Rpc\Blob
 
 ```php
 public static function fromStream(
-    Amp\ByteStream\ReadableStream $source,
+    Raphp\Stream\ReadableStream $source,
     int $maxBytes,
     ?Raphp\Async\Cancellation $cancellation = NULL,
 ): Raphp\Rpc\Blob

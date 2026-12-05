@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Tests\Stream;
 
-use Amp\ByteStream\ReadableStream;
 use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\Group;
 
@@ -16,6 +15,7 @@ use Raphp\Stream\CompressionFormat;
 use Raphp\Stream\DecompressingStream;
 use Raphp\Stream\ReadableBuffer;
 use Raphp\Stream\ReadableIterableStream;
+use Raphp\Stream\ReadableStream;
 use Raphp\Tests\Support\AsyncTestCase;
 
 /**

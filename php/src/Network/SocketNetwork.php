@@ -40,7 +40,6 @@ final class SocketNetwork implements Network
     /** @param ?Resolver $resolver the one to resolve names with; the event loop's shared one by default ({@see Dns}) */
     public function __construct(?Resolver $resolver = null)
     {
-        Dns::install();   // Amp's clients resolve through Raphp's resolver too (F87)
         $this->resolver = $resolver ?? Dns::resolver();
     }
 

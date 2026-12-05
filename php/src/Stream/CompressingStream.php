@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Raphp\Stream;
 
-use Amp\Cancellation;
 use Closure;
 use DeflateContext;
 use InvalidArgumentException;
 use IteratorAggregate;
+use Raphp\Async\Cancellation;
 
 /**
  * Compresses a stream as it is read (plan P8.1), over ext-zlib: memory stays at about one source chunk and zlib's own
@@ -35,7 +35,7 @@ final class CompressingStream implements ReadableStream, IteratorAggregate
      * @throws InvalidArgumentException when the level is out of range
      */
     public function __construct(
-        private readonly \Amp\ByteStream\ReadableStream $source,
+        private readonly ReadableStream $source,
         CompressionFormat $format = CompressionFormat::Gzip,
         int $level = -1,
         private readonly bool $flushEachChunk = false,

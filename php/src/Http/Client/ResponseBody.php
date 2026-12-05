@@ -6,7 +6,6 @@ namespace Raphp\Http\Client;
 
 use Closure;
 use Raphp\Async\Cancellation;
-use Raphp\Async\Internal\AmpBridge;
 
 use function Raphp\Stream\buffer;
 
@@ -41,13 +40,13 @@ final class ResponseBody implements ReadableStream, \IteratorAggregate
      */
     public function __construct(private ?Closure $next, private ?Closure $abandon) {}
 
-    public function read(?\Amp\Cancellation $cancellation = null): ?string
+    public function read(?Cancellation $cancellation = null): ?string
     {
         if ($this->closed || $this->ended || $this->next === null) {
             return null;
         }
         try {
-            $piece = ($this->next)(AmpBridge::optional($cancellation));
+            $piece = ($this->next)($cancellation);
         } catch (\Throwable $error) {
             $this->close();
 

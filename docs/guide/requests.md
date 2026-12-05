@@ -146,7 +146,7 @@ the files end up.
 | `maxFileBytes` | 8 MiB | each file |
 
 `read()` raises the server's body limit (see [below](#a-larger-body-for-one-route)) to `maxBytes` for that request.
-What it cannot read is refused with Amp's `HttpErrorException`, which the server answers with its status and reason:
+What it cannot read is refused with an `HttpErrorException`, which the server answers with its status and reason:
 
 - **415** when the body is not a form (`not a form: send application/x-www-form-urlencoded or multipart/form-data`);
 - **400** when a multipart body is malformed (`malformed multipart form: it ends inside a part`);

@@ -85,6 +85,7 @@ final class WriteState
             [$bytes, $writer] = $this->queue->dequeue();
             $written = $this->writeNow($bytes);
             if ($written instanceof StreamException) {
+                EventLoop::cancel($watcher); // the resource is closed next: no select may see it again (F122)
                 $this->fail($written, $writer);
 
                 return;

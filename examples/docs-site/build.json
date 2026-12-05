@@ -4,6 +4,15 @@
     "autoload": {
         "Raphp\\Examples\\DocsSite\\": "src/"
     },
-    "include": ["docs/site.json", "docs/guide", "docs/api", "docs/protocol", "docs/BLOCKING_CALLS.md", "docs/FRAMEWORK.md"],
-    "exclude": ["amphp/websocket-server", "amphp/websocket-client"]
+    "include": [
+        "docs/site.json",
+        "docs/guide",
+        "docs/api",
+        "docs/protocol",
+        "docs/BLOCKING_CALLS.md",
+        "docs/FRAMEWORK.md"
+    ],
+    "require": [
+        "league/commonmark"
+    ]
 }

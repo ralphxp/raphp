@@ -18,7 +18,7 @@ The application's folder holds its code, an entry script that serves both roles 
 }
 ```
 
-`name` and `entry` are plain file names (a name that would write outside the output folder is refused); `autoload` is the application's PSR-4 namespaces, made real autoloads in the package; `exclude` (optional) lists Composer packages the application does not use, which are left out of the package (removed from the staging copy, the other locked versions kept). An installed package is carried by every package that does not exclude it, even if never loaded: hello-gui excludes the network packages of Phase 7 (3.6 MB).
+`name` and `entry` are plain file names (a name that would write outside the output folder is refused); `autoload` is the application's PSR-4 namespaces, made real autoloads in the package; `exclude` (optional) lists Composer packages the application does not use, which are left out of the package (removed from the staging copy, the other locked versions kept). An installed package is carried by every package that does not exclude it, even if never loaded. `require` (optional) lists **development** packages of the repository's `composer.json` that the application needs at run time; they are made requirements of the staging copy only, at their locked versions (D97: Raphp itself requires only Revolt and the PSR interfaces since P10.12; `docs-site` brings in `league/commonmark` this way). A package not in `require-dev` is refused.
 
 ## Layouts
 

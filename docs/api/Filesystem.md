@@ -69,7 +69,7 @@ public function list(string $path, ?Raphp\Async\Cancellation $cancellation = NUL
 
 ## CooperativeReadStream
 
-`final class Raphp\Filesystem\CooperativeReadStream` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Amp\Closable`, `Traversable`, `Amp\ByteStream\ReadableStream`
+`final class Raphp\Filesystem\CooperativeReadStream` implements `Raphp\Stream\ReadableStream`, `IteratorAggregate`, `Traversable`
 
 A file read in chunks, the way `CooperativeFilesystem` works: after each slice of work the
 event loop gets a turn. Unlike `Filesystem::read()` it never holds more than one chunk, so it is
@@ -94,7 +94,7 @@ public function __construct(
 ### CooperativeReadStream::read()
 
 ```php
-public function read(?Amp\Cancellation $cancellation = NULL): ?string
+public function read(?Raphp\Async\Cancellation $cancellation = NULL): ?string
 ```
 
 ### CooperativeReadStream::isReadable()

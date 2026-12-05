@@ -5,7 +5,7 @@ A handler returns a `Raphp\Http\Server\Response`: a status, headers and a body. 
 ## Building a response
 
 ```php
-use Amp\Http\HttpStatus;
+use Raphp\Http\HttpStatus;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 
@@ -151,10 +151,12 @@ Responses are compressed with gzip when all of these are true:
 
 - the client sent `accept-encoding: gzip` (browsers and `curl --compressed` do);
 - the `content-type` is text: `text/*`, `application/json`, JavaScript, or XML;
-- the body is at least 860 bytes.
+- the body is at least 860 bytes, or is a stream;
+- the response has no `content-encoding` already and no `cache-control: no-transform`, and the request is not `HEAD`.
 
-The server then adds `content-encoding: gzip` and `vary: accept-encoding`. A 13,000-byte text body was sent as 65
-bytes. Images, archives and `application/octet-stream` are sent as they are.
+The server then adds `content-encoding: gzip` and `vary: accept-encoding`. A 13,200-byte text body was sent as 76
+bytes. Images, archives and `application/octet-stream` are sent as they are. A streamed body is compressed piece by
+piece, each piece sent as soon as it is made, so a live feed still arrives as it happens.
 
 To turn it off for the whole server: `new ServerLimits(compression: false)`. Compressing streams yourself is in
 [compression](compression.md).
