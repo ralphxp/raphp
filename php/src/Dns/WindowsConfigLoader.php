@@ -57,9 +57,8 @@ final readonly class WindowsConfigLoader implements ConfigLoader
             '-NoProfile',
             '-Command',
             'Get-CimInstance Win32_NetworkAdapterConfiguration | Where-Object { $_.DNSServerSearchOrder } | ForEach-Object { $_.DNSServerSearchOrder }',
-        ], null, getenv());
+        ], null, getenv(), inputFile: ''); // no input: NUL, not a pipe
         try {
-            $process->stdin->close();
             $output = \Raphp\Stream\buffer($process->stdout);
             if ($process->join() !== 0) {
                 throw new DnsException('cannot read the nameservers from Windows: PowerShell failed');

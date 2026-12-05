@@ -123,7 +123,7 @@ final class ProcessRunner
         $cancellation?->throwIfRequested();
 
         try {
-            $process = CommandProcess::start([...$session, ...$command], $workingDirectory, $merged, ownGroup: PHP_OS_FAMILY === 'Windows');
+            $process = CommandProcess::start([...$session, ...$command], $workingDirectory, $merged, ownGroup: PHP_OS_FAMILY === 'Windows', inputFile: PHP_OS_FAMILY === 'Windows' ? ($input ?? '') : null);
         } catch (CommandException $exception) {
             throw new CommandException("cannot run {$command[0]}: {$exception->getMessage()}", 0, $exception);
         }
@@ -184,6 +184,9 @@ final class ProcessRunner
             async(static fn() => $drain($process->stdout, OutputStream::Stdout)),
             async(static fn() => $drain($process->stderr, OutputStream::Stderr)),
             async(static function () use ($process, $input): void {
+                if ($process->stdin === null) {
+                    return; // given as a file (Windows)
+                }
                 try {
                     if ($input !== null && $input !== '') {
                         $process->stdin->write($input);

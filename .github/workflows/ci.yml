@@ -65,6 +65,9 @@ jobs:
         # pcntl and posix do not exist on Windows; P10.13 decides how the requirement reads
         run: composer install --no-interaction --prefer-dist --no-progress --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
 
+      - name: How well the event loop keeps time here (report only)
+        run: php tools/ci/loop-timing.php
+
       - name: Run the PHP tests, one folder at a time
         # a crash in one folder must not lose the report of the others
         shell: bash

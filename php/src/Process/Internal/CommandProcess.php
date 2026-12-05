@@ -25,7 +25,8 @@ use Raphp\Stream\WritableResourceStream;
  */
 final class CommandProcess
 {
-    public readonly WritableResourceStream $stdin;
+    /** Null when the input was given as a file ({@see self::start()}'s `$inputFile`). */
+    public readonly ?WritableResourceStream $stdin;
 
     public readonly ReadableResourceStream $stdout;
 
@@ -36,13 +37,13 @@ final class CommandProcess
 
     /**
      * @param resource $process
-     * @param resource $stdin
+     * @param resource|null $stdin
      * @param resource $stdout
      * @param resource $stderr
      */
-    private function __construct(private $process, public readonly int $pid, mixed $stdin, mixed $stdout, mixed $stderr)
+    private function __construct(private $process, public readonly int $pid, mixed $stdin, mixed $stdout, mixed $stderr, private readonly ?string $inputPath = null)
     {
-        $this->stdin = new WritableResourceStream($stdin);
+        $this->stdin = $stdin === null ? null : new WritableResourceStream($stdin);
         $this->stdout = new ReadableResourceStream($stdout);
         $this->stderr = new ReadableResourceStream($stderr);
     }
@@ -51,10 +52,14 @@ final class CommandProcess
      * @param list<string> $command
      * @param array<string, string> $environment the whole environment of the command
      * @param bool $ownGroup Windows: start it in a process group of its own (Ctrl+C in the console does not reach it)
+     * @param string|null $inputFile the whole input, given as a file to read rather than through a pipe; there is then no
+     *                               `stdin` stream. Windows uses it: PHP cannot write to a pipe there without blocking,
+     *                               and a command that fills its output before it reads its input would wait forever
+     *                               for a master stuck in that write (F127)
      *
      * @throws CommandException when it cannot be started
      */
-    public static function start(array $command, ?string $workingDirectory, array $environment, bool $ownGroup = false): self
+    public static function start(array $command, ?string $workingDirectory, array $environment, bool $ownGroup = false, ?string $inputFile = null): self
     {
         // Pipes on every system, Windows too: a program of the MSYS or Cygwin runtime (sh, the coreutils, many ports)
         // cannot use a socket as a standard stream there (F126). Reading them without blocking is the stream's work.
@@ -62,14 +67,27 @@ final class CommandProcess
         foreach (PHP_OS_FAMILY === 'Windows' ? [] : self::openDescriptors() as $descriptor) {
             $descriptors[$descriptor] = ['file', '/dev/null', 'r'];
         }
+        $inputPath = null;
+        if ($inputFile !== null) {
+            if ($inputFile === '') {
+                $descriptors[0] = ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'];
+            } else {
+                $inputPath = self::inputFile($inputFile);
+                $descriptors[0] = ['file', $inputPath, 'r'];
+            }
+        }
         $pipes = [];
         error_clear_last();
         $process = @proc_open($command, $descriptors, $pipes, $workingDirectory, $environment, $ownGroup ? ['create_process_group' => true] : null);
         if ($process === false) {
+            if ($inputPath !== null) {
+                @unlink($inputPath);
+            }
+
             throw new CommandException(error_get_last()['message'] ?? 'proc_open failed');
         }
 
-        return new self($process, proc_get_status($process)['pid'], $pipes[0], $pipes[1], $pipes[2]);
+        return new self($process, proc_get_status($process)['pid'], $pipes[0] ?? null, $pipes[1], $pipes[2], $inputPath);
     }
 
     /**
@@ -93,12 +111,35 @@ final class CommandProcess
     /** Frees the process handle once it has ended. */
     public function close(): void
     {
-        $this->stdin->close();
+        $this->stdin?->close();
         $this->stdout->close();
         $this->stderr->close();
         if ($this->poll() !== null && is_resource($this->process)) {
             proc_close($this->process);
         }
+        if ($this->inputPath !== null) {
+            @unlink($this->inputPath); // after the command: Windows does not delete a file another process has open
+        }
+    }
+
+    /**
+     * Writes the input to a new file of this user's only.
+     *
+     * @throws CommandException when it cannot be written
+     */
+    private static function inputFile(string $input): string
+    {
+        $path = @tempnam(sys_get_temp_dir(), 'raphp-in-');
+        if ($path === false || @file_put_contents($path, $input) !== strlen($input)) {
+            if (is_string($path)) {
+                @unlink($path);
+            }
+
+            throw new CommandException('the input could not be written to a temporary file');
+        }
+        @chmod($path, 0o600);
+
+        return $path;
     }
 
     private function poll(): ?int
