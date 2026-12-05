@@ -57,6 +57,7 @@ apps/shop/
 ├── config/               the settings: each file returns an array (config/app.php is the "app" key)
 ├── app/                  your classes, namespace App\ (PSR-4, in composer.json)
 │   └── Http/Controllers/
+├── resources/errors/     the error pages: 404.php, 500.php (Error Handling)
 ├── .env                  this machine's values; not committed (.gitignore), not packed
 ├── .env.example          the keys .env holds, committed
 ├── composer.json         requires raphp/framework
@@ -98,6 +99,10 @@ return static function (Routes $routes): void {
 ```
 
 `get`, `post`, `put`, `patch`, `delete` and `match([...])` add routes. A group adds a path prefix, middleware (instances, or classes the container makes) and a name prefix; groups nest. A controller is `[Class::class, 'method']`: the container makes it once, when the route is declared, so a mistake shows at start. Raphp keeps no global state: there is no static `Route::` facade, only the registrar the file is given. [Routing](routing.md).
+
+### The error pages: `resources/errors/`
+
+`404.php` and `500.php` are the pages a browser gets for a path with no route and for an exception; add `403.php` or any other status the same way. A JSON client gets JSON instead. [Error Handling](errors.md#error-pages).
 
 ### The settings: `config/` and `.env`
 

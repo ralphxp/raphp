@@ -11,8 +11,8 @@ You do not need a try/catch in every handler. If a handler throws, the server ca
 $server->route('GET', '/boom', static fn(): Response => throw new RuntimeException('database is down'));
 ```
 
-- The client gets **500** with the plain-text body `Internal server error`. The exception message is not shown to
-  the client.
+- The client gets **500** with the plain-text body `Internal server error`, or an [error page](#error-pages) in an
+  application run by `raphp`. The exception message is not shown to the client.
 - The error is logged at `error` level, with the method, the path and the exception:
 
   ```
@@ -41,12 +41,65 @@ Both behaviours above come from the error boundary, a layer Raphp puts around th
 inside all of your [middleware](middleware.md#the-error-boundary), so:
 
 - it covers every handler;
-- it does **not** cover your middleware. An exception thrown by a middleware is answered 500 by Amp, with an HTML
-  page, and logged as `Unexpected ... when handling request`;
-- requests refused before routing (body or header too large, unknown method) are answered by Amp. See
+- without [error pages](#error-pages) it does **not** cover your middleware: an exception thrown by a middleware is
+  answered 500 by the server and logged. With error pages, a second boundary sits outside your middleware and gives
+  that exception a page too;
+- requests refused before routing (body or header too large, unknown method) are answered by the server. See
   [requests](requests.md#size-and-time-limits).
 
 A WebSocket handler that throws is logged and its connection closed with code 1011.
+
+## Error pages
+
+An application run by `raphp` answers errors with pages instead of plain text. So does a server you set up with
+`$server->useErrorPages(new ErrorPages($directory, debug: false, logger: $logger))`.
+
+The same answer covers three cases:
+
+- a handler or a middleware throws: **500**;
+- a handler throws `HttpErrorException`: its status, and its reason as the message;
+- no route matches the path: **404**, or **405** with its `allow` header.
+
+**HTML or JSON.** A client whose `Accept` header prefers `application/json` (or any `+json` type) to `text/html` gets
+JSON:
+
+```json
+{"error":{"status":500,"message":"Internal Server Error","request_id":"4bf92f3577b34da6a3ce929d0e0e4736"}}
+```
+
+Every other client, a browser included, gets an HTML page. Error answers carry `cache-control: no-store`.
+
+**Your own pages.** `resources/errors/404.php` answers a 404, `500.php` a 500, and so on for any status: the template
+has the first two. A page is PHP that prints HTML. It is given these variables:
+
+| Variable | What it holds |
+|---|---|
+| `$status` | the status code |
+| `$title` | the status's reason, such as `Not Found` |
+| `$message` | the `HttpErrorException`'s reason, or the title |
+| `$requestId` | the id in the log line |
+| `$details` | the exception, in debug only (below) |
+| `$e` | escapes a string for HTML: `<?= $e($message) ?>` |
+
+A status without a page gets Raphp's plain page. If your page itself throws, Raphp's page is sent instead, and the
+failure is logged.
+
+**The request id.** Every 500 is logged at `error` level with the request's id and the stack trace:
+
+```
+[...] raphp.ERROR: an HTTP handler failed {"method":"GET","path":"/boom","request_id":"4bf92f35...","exception":"[object] (RuntimeException(code: 0): ...)","trace":"#0 ..."}
+```
+
+The page shows the same id, so a user can quote it and you can find the line. With
+[`RequestTracing`](tracing.md) the id is the request's trace id: it is also in the `X-Request-Id` header and in every
+other log line of that request. Without it, a new id is made for the error.
+
+**Details only in debug.** When `app.debug` is true (`APP_DEBUG=true` in `.env`), the answer adds the exception's
+class, message, file, line and trace: `$details` in a page, `details` in JSON. Keep it false wherever clients you do
+not trust can reach the server, because a trace shows your code and its paths.
+
+An `HttpErrorException` is not a failure: it is not logged, and it never has details. Client mistakes the server
+catches before your code runs (a body over the limit, a malformed request) are answered by the server as before.
 
 ## Raphp's exceptions
 

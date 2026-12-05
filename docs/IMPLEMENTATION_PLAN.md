@@ -972,9 +972,10 @@ The same endpoint in Raphp and in PHP-FPM with PDO on this machine: read rows fr
 **Done when:** the table has both columns from the same session, and the findings, if any, are recorded.
 **Result (2026-12-05): done.** `http-compare.php --endpoints=db` (with `hello` and `wait`), one session: Raphp (one HTTP process, four database workers) 2,778 requests/s, p99 31 ms, 653 µs of CPU a request; four FPM processes with persistent PDO 2,723, p99 43 ms, 402 µs; one FPM process 1,678. The CPU gap is F135. HTML waits for P11.5. [BENCHMARKS](BENCHMARKS.md#the-read-only-benchmark-postgresql-rows-as-json-plan-p113-2026-12-05).
 
-#### P11.4 Errors and error pages. Size S
+#### P11.4 Errors and error pages. Size S ✅
 An error middleware for applications: an exception becomes a response (HTML or JSON as the request accepts), `HttpErrorException` keeps its status, details only when `app.debug` is true, every error logged with its request id; the application's own 404 and 500 pages (`resources/errors/404.php`). In the template.
 **Done when:** a thrown exception gives a 500 page without details unless debug, a JSON client gets JSON, the log has the trace; tests, mutation, `make check` green.
+**Result (2026-12-05): done.** `ErrorPages` and `HttpServer::useErrorPages()`, on in every application `raphp` runs: HTML or JSON by `Accept`, `resources/errors/{status}.php` (404 and 500 in the template), details only with `app.debug`, the request id on the page and in the log line with the trace, middleware covered by a second boundary, the router's 404 and 405 too. `ErrorPagesTest`, `AppErrorPagesTest`.
 
 #### P11.5 Templates. Size M
 Plain PHP templates with escaping on by default: `$view->render('notes/list', ['notes' => $notes])` from `resources/views/`, `<?= $e($text) ?>` escaping and `$raw()` for what is already safe, layouts and sections, partials. Read once and kept (no file read while a request waits). In the template.

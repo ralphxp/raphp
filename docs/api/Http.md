@@ -229,6 +229,63 @@ A hidden form input carrying the token: `<input type="hidden" name="_csrf" value
 public function handleRequest(Raphp\Http\Server\Request $request, Raphp\Http\Server\RequestHandler $requestHandler): Raphp\Http\Server\Response
 ```
 
+## ErrorPages
+
+`final readonly class Raphp\Http\ErrorPages`
+
+An application's error answers (plan P11.4): what a client gets for an exception, an `HttpErrorException`, or a
+path with no route. Given to `HttpServer::useErrorPages()`; an application run by `raphp` has them.
+
+- **HTML or JSON, as the request asks.** A client whose `Accept` prefers `application/json` (or a `+json` type) to
+  `text/html` gets `{"error": {"status": 500, "message": "Internal Server Error", "request_id": "..."}}`. Every
+  other client gets an HTML page.
+- **The application's own pages.** `{$directory}/404.php` for a 404, `500.php` for a 500, and so on, when the file is
+  there; Raphp's plain page otherwise. A page is PHP that prints HTML, given `$status`, `$title` (the status's
+  reason), `$message`, `$requestId`, `$details` (null unless debug) and `$e` (escapes a string for HTML).
+- **Details only in debug.** With `$debug` true, the exception's class, message, file, line and trace are added
+  (`details` in JSON). Never turn it on where clients you do not trust can reach the server.
+
+### ErrorPages::__construct()
+
+```php
+public function __construct(
+    private ?string $directory = NULL,
+    private bool $debug = false,
+    private ?Psr\Log\LoggerInterface $logger = NULL,
+)
+```
+
+- `@param` string|null $directory the application's pages (`resources/errors`); null for Raphp's only
+- `@param` bool $debug add the exception's details to the answer
+- `@param` LoggerInterface|null $logger told when one of the application's pages fails (Raphp's page is sent instead)
+
+### ErrorPages::render()
+
+```php
+public function render(
+    Raphp\Http\Server\Request $request,
+    int $status,
+    ?string $message,
+    ?Throwable $error,
+    string $requestId,
+    array $headers = [],
+): Raphp\Http\Server\Response
+```
+
+The answer for an error status.
+
+- `@param` string|null $message what the client is told (an `HttpErrorException`'s reason); the status's reason when null
+- `@param` Throwable|null $error the exception, shown only in debug
+- `@param` array<string, string> $headers headers to keep (a 405's `allow`)
+
+### ErrorPages::wantsJson()
+
+```php
+public static function wantsJson(string $accept): bool
+```
+
+Whether an `Accept` header prefers JSON to HTML (by quality, then by order).
+
 ## Form
 
 `final readonly class Raphp\Http\Form`
@@ -589,6 +646,16 @@ Mounts a WebSocket endpoint at a GET route. Before `start()`; an endpoint is mou
 
 - `@throws` \InvalidArgumentException when the pattern is not valid, or the route exists
 
+### HttpServer::useErrorPages()
+
+```php
+public function useErrorPages(Raphp\Http\ErrorPages $pages): void
+```
+
+Answers errors with `$pages` (plan P11.4): exceptions, `HttpErrorException`s and paths with no route, as HTML or
+JSON, the application's own pages if it has them, from handlers and middleware alike. Without it, errors are
+answered in plain text. Before `start()`.
+
 ### HttpServer::addMiddleware()
 
 ```php
@@ -863,6 +930,7 @@ for `self::path()` and `UrlGenerator`.
 Constants:
 
 - `PARAMETERS = 'raphp.route.parameters'`: The request attribute that holds the matched parameters.
+- `UNMATCHED = 'raphp.route.unmatched'`: The request attribute set when no route matched: the 404 or 405 is the router's own (error pages replace it).
 
 ### Router::add()
 

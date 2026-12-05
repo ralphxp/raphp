@@ -23,6 +23,9 @@ final class Router implements RequestHandler
     /** The request attribute that holds the matched parameters. */
     public const string PARAMETERS = 'raphp.route.parameters';
 
+    /** The request attribute set when no route matched: the 404 or 405 is the router's own (error pages replace it). */
+    public const string UNMATCHED = 'raphp.route.unmatched';
+
     /** @var list<array{method: string, pattern: string, segments: list<array{string, bool}>, handler: RequestHandler}> segments: [text, is a parameter] */
     private array $routes = [];
 
@@ -99,6 +102,7 @@ final class Router implements RequestHandler
             }
         }
 
+        $request->setAttribute(self::UNMATCHED, true);
         if ($allowed === []) {
             return new Response(HttpStatus::NOT_FOUND, ['content-type' => 'text/plain; charset=utf-8'], "Not found\n");
         }

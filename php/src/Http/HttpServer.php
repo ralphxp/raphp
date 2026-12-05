@@ -59,6 +59,8 @@ final class HttpServer
 
     private ?Server $server = null;
 
+    private ?ErrorPages $errorPages = null;
+
     public function __construct(
         private readonly LoggerInterface $logger,
         private readonly ServerLimits $limits = new ServerLimits(),
@@ -106,6 +108,17 @@ final class HttpServer
         }
         $this->router->add('GET', $pattern, $endpoint);
         $this->websockets[] = $endpoint;
+    }
+
+    /**
+     * Answers errors with `$pages` (plan P11.4): exceptions, `HttpErrorException`s and paths with no route, as HTML or
+     * JSON, the application's own pages if it has them, from handlers and middleware alike. Without it, errors are
+     * answered in plain text. Before `start()`.
+     */
+    public function useErrorPages(ErrorPages $pages): void
+    {
+        $this->notStarted();
+        $this->errorPages = $pages;
     }
 
     /** Adds a middleware around every route; the first added is the outermost. Before `start()`. */
@@ -167,7 +180,10 @@ final class HttpServer
         }
         try {
             $outer = $this->limits->compression ? [new CompressResponses()] : []; // outermost: what the application's middleware made is compressed
-            $server->start(stackMiddleware($this->router, ...[...$outer, ...$this->middleware, new ErrorBoundary($this->logger)]));
+            if ($this->errorPages !== null && $this->middleware !== []) {
+                $outer[] = new ErrorBoundary($this->logger, $this->errorPages); // what the application's middleware throws
+            }
+            $server->start(stackMiddleware($this->router, ...[...$outer, ...$this->middleware, new ErrorBoundary($this->logger, $this->errorPages)]));
         } catch (Throwable $error) {
             throw new NetworkException('the HTTP server cannot listen on ' . implode(', ', array_column($this->exposed, 0)) . ': ' . $error->getMessage(), 0, $error);
         }

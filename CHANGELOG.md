@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- Error pages (plan P11.4): `Raphp\Http\ErrorPages` and `HttpServer::useErrorPages()`. Exceptions, `HttpErrorException`s and paths with no route are answered as HTML or JSON as the client asks, with the application's own `resources/errors/{status}.php`; the details of an exception only when `app.debug` is true; each 500 logged with the request's id and the stack trace. On in every application `raphp` runs; the template has a 404 and a 500 page.
 - The read-only benchmark (plan P11.3): `tools/bench/http-compare.php --endpoints=db` serves 20 rows of a PostgreSQL table as JSON from Raphp (with database workers) and from nginx + PHP-FPM (PDO), against a private PostgreSQL the script starts. Results in [BENCHMARKS](docs/BENCHMARKS.md).
 - `withDatabase()` (plan P11.2c): an application turns PostgreSQL on in `bootstrap/app.php` and gives `DATABASE_URL`; the template has `config/database.php`, and the guide a [Databases](docs/guide/databases.md) page.
 - `Raphp\Database` (plan P11.2b, D102 proposed): PostgreSQL through a pool of database workers. `Database::query()`, `first()`, `value()`, `execute()` and `transaction(Closure)` in the master; `PdoHandlers` in the workers (prepared statements kept, a lost connection opened again); `DatabaseException` with the SQLSTATE and no values.

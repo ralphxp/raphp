@@ -51,6 +51,7 @@ apps/hello/
 ├── config/app.php        the settings, read as $settings->get('app.name')
 ├── config/database.php   the database, once bootstrap/app.php calls ->withDatabase() (Databases)
 ├── app/                  your classes, namespace App\ (app/Http/Controllers/HomeController.php)
+├── resources/errors/     the pages for a 404 and a 500 (Error Handling)
 ├── .env                  this machine's values (made from .env.example; not committed, not packed)
 ├── .env.example
 ├── composer.json         requires raphp/framework

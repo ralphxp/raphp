@@ -42,7 +42,7 @@ final class TemplateDatabaseTest extends TestCase
         $bootstrap = str_replace('// ->withDatabase()', '->withDatabase()', $bootstrap);
         $bootstrap = str_replace('    ->create();', "    ->withCommand('db-check', 'use the database through the routes', \\App\\DbCheck::run(...))\n    ->create();", $bootstrap);
         file_put_contents("{$this->folder}/bootstrap/app.php", $bootstrap);
-        file_put_contents("{$this->folder}/.env", "\nDATABASE_URL=\"postgresql://raphp@/postgres?host={$this->server->folder}\"\n", FILE_APPEND);
+        $this->setDatabaseUrl("postgresql://raphp@/postgres?host={$this->server->folder}");
         copy(__DIR__ . '/../Fixtures/db-app/routes.php', "{$this->folder}/routes/web.php");
         copy(__DIR__ . '/../Fixtures/db-app/DbCheck.php', "{$this->folder}/app/DbCheck.php");
 
@@ -70,10 +70,21 @@ final class TemplateDatabaseTest extends TestCase
         (new NewProject())->create('web', $this->folder);
         $bootstrap = str_replace('// ->withDatabase()', '->withDatabase()', (string) file_get_contents("{$this->folder}/bootstrap/app.php"));
         file_put_contents("{$this->folder}/bootstrap/app.php", $bootstrap);
+        $this->setDatabaseUrl(null); // whatever the template's .env.example gives
 
         $result = (new ChildProcess())->run(self::RAPHP, ['serve', "--app={$this->folder}", '--listen=127.0.0.1:0'], timeout: 30.0, readyMarker: '');
         self::assertNotSame(0, $result->exitCode);
         self::assertStringContainsString('Invalid configuration (database.url)', $result->stderr);
         self::assertStringContainsString('set DATABASE_URL', $result->stderr);
+    }
+
+    /** Sets DATABASE_URL in the application's `.env` (null: removes it), whatever the template put there. */
+    private function setDatabaseUrl(?string $url): void
+    {
+        $lines = array_filter(explode("\n", (string) file_get_contents("{$this->folder}/.env")), static fn(string $line): bool => !str_starts_with(ltrim($line), 'DATABASE_URL='));
+        if ($url !== null) {
+            $lines[] = "DATABASE_URL=\"{$url}\"";
+        }
+        file_put_contents("{$this->folder}/.env", implode("\n", $lines) . "\n");
     }
 }

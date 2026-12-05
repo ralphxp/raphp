@@ -15,6 +15,7 @@ use Raphp\Core\App\Settings;
 use Raphp\Core\Container\Container;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
+use Raphp\Http\ErrorPages;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Routes;
 use Raphp\Http\ServerLimits;
@@ -94,6 +95,8 @@ final class App
         }
         $limits = $this->services[ServerLimits::class] ?? null;
         $server = new HttpServer($logger, $limits instanceof ServerLimits ? $limits : new ServerLimits());
+        // errors as pages (P11.4): resources/errors/{status}.php when there, HTML or JSON, details only with app.debug
+        $server->useErrorPages(new ErrorPages($this->basePath . '/resources/errors', $this->settings->get('app.debug') === true, $logger));
         $kernel = new Kernel($logger);
         $container = $this->container($logger, [HttpServer::class => $server, Supervisor::class => $supervisor, Kernel::class => $kernel]);
         foreach ($this->routes as $file) {
