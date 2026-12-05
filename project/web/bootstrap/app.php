@@ -1,0 +1,18 @@
+<?php
+
+/**
+ * The application: what `vendor/bin/raphp` loads, in the server and in every worker. It returns the application
+ * rather than running it.
+ */
+
+declare(strict_types=1);
+
+use Raphp\Core\App;
+
+return App::configure(dirname(__DIR__))
+    ->withRoutes('routes/web.php')
+    // Work that would hold up the server (hashing, images, reports) goes to a pool of workers:
+    // ->withWorkers(new Raphp\Core\App\AppWorker('reports', static function (Raphp\Rpc\HandlerRegistry $handlers): void {
+    //     $handlers->register('report.build', static fn(Raphp\Rpc\RpcRequest $request): array => [...]);
+    // }, pool: 2))
+    ->create();

@@ -1,0 +1,20 @@
+{
+    "name": "raphp/project",
+    "description": "A new web application on Raphp: start one with `raphp new NAME --web`.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.5",
+        "raphp/framework": "^0.2"
+    },
+    "autoload": {
+        "psr-4": {
+            "App\\": "app/"
+        }
+    },
+    "scripts": {
+        "post-root-package-install": [
+            "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
+        ]
+    }
+}

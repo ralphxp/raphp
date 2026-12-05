@@ -1,0 +1,6 @@
+{
+    "name": "app",
+    "autoload": {
+        "App\\": "app/"
+    }
+}

@@ -129,7 +129,7 @@ git config user.signingkey ~/.ssh/raphp_release.pub
 11. **Packagist.** The first time only, submit the repository at packagist.org. After that, Packagist reads new tags through GitHub's hook.
 12. **Check from outside.**
     - Download the files from the release page and check them as in [Checking a download](#checking-a-download).
-    - Install the package in an empty folder: `composer require raphp/raphp:<version>`.
+    - Install the package in an empty folder: `composer require raphp/framework:<version>` (the package was `raphp/raphp` before D101).
 
 ### Rehearsing without commits
 

@@ -15,6 +15,7 @@ use Raphp\Worker\WorkerArguments;
  * master and workers load the application the same way.
  *
  *   raphp serve [--listen=HOST:PORT]   serve the application (the address: `app.listen` in the settings, or 127.0.0.1:8080)
+ *   raphp new NAME [--web]             a new application from the project template (D101; --gui and --mobile: not yet)
  *   raphp help                         the commands, the application's own included
  *   raphp NAME [arguments]             one of the application's own commands
  *
@@ -24,7 +25,7 @@ use Raphp\Worker\WorkerArguments;
 final class Launcher
 {
     /** Raphp's own commands; an application's cannot take these names. */
-    public const array COMMANDS = ['serve', 'help'];
+    public const array COMMANDS = ['serve', 'help', 'new'];
 
     public const int EXIT_USAGE = 2;
 
@@ -68,6 +69,9 @@ final class Launcher
 
         $command = $arguments[0] ?? 'help';
         $rest = \array_slice($arguments, 1);
+        if ($command === 'new') {
+            return $this->newProject($rest, $cwd);
+        }
         if ($command === 'help' || $command === '--help' || $command === '-h') {
             return $this->help(is_file("{$directory}/bootstrap/app.php") ? $this->load($directory) : null);
         }
@@ -107,12 +111,41 @@ final class Launcher
         }
     }
 
+    /** @param list<string> $arguments */
+    private function newProject(array $arguments, string $cwd): int
+    {
+        $kind = 'web';
+        $name = null;
+        foreach ($arguments as $argument) {
+            if (str_starts_with($argument, '--') && \array_key_exists(substr($argument, 2), NewProject::KINDS)) {
+                $kind = substr($argument, 2);
+            } elseif ($name === null && !str_starts_with($argument, '-') && $argument !== '') {
+                $name = $argument;
+            } else {
+                $name = null;
+
+                break;
+            }
+        }
+        if ($name === null) {
+            return $this->fail('usage: raphp new NAME [--' . implode('|--', array_keys(NewProject::KINDS)) . ']', self::EXIT_USAGE);
+        }
+        try {
+            fwrite($this->out, (new NewProject())->create($kind, self::absolute($name, $cwd)));
+        } catch (AppException $e) {
+            return $this->fail('raphp new: ' . $e->getMessage(), 1);
+        }
+
+        return 0;
+    }
+
     private function help(?App $app): int
     {
         $lines = [
             'usage: raphp [--app=PATH] COMMAND [arguments]',
             '',
             '  serve [--listen=HOST:PORT]   serve the application',
+            '  new NAME [--web]             a new application from the template (gui and mobile: not yet)',
             '  help                         this list',
         ];
         foreach ($app?->commands() ?? [] as $name => [$summary]) {

@@ -162,6 +162,7 @@ The `raphp` command (D99, D101): finds the application (`--app=PATH`, or the cur
 master and workers load the application the same way.
 
   raphp serve [--listen=HOST:PORT]   serve the application (the address: `app.listen` in the settings, or 127.0.0.1:8080)
+  raphp new NAME [--web]             a new application from the project template (D101; --gui and --mobile: not yet)
   raphp help                         the commands, the application's own included
   raphp NAME [arguments]             one of the application's own commands
 
@@ -199,6 +200,33 @@ public function load(string $directory): ?Raphp\Core\App
 
 The application of a folder, as the commands load it (its autoload map registered when it has no `vendor/`), or
 null after saying why there is none.
+
+## NewProject
+
+`final readonly class Raphp\Core\App\NewProject`
+
+`raphp new NAME [--web]` (D101): a new application from one of Raphp's project templates, the folders of `project/`
+(`raphp/project`). The kinds: `web` now; `gui` and `mobile` are planned and say so.
+
+Constants:
+
+- `KINDS = array`: The kinds of project, and why one has no template yet.
+
+### NewProject::__construct()
+
+```php
+public function __construct(private string $templates = '/mnt/data/Cod_dev/niphy/php/src/Core/App/../../../../project')
+```
+
+### NewProject::create()
+
+```php
+public function create(string $kind, string $target): string
+```
+
+Makes the application; returns what to tell the developer, or throws with why it could not.
+
+- `@throws` AppException when the kind has no template, or the folder exists and is not empty
 
 ## Settings
 

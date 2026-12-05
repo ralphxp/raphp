@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- The project template (D101): `project/web` (`raphp/project`), a new web application in the skeleton's shape; `raphp new NAME --web` makes one. `--gui` and `--mobile` are planned and say so.
 - The `raphp` command (plan P11.1, D99): `vendor/bin/raphp serve` runs an application made of `bootstrap/app.php` (which returns `App::configure(...)->create()`), `routes/web.php`, `config/*.php` and `.env`, with no entry script and no `require` of the autoloader; workers declared with `withWorkers(new AppWorker(...))` are started through the same command. `raphp help` lists the commands, the application's own (`withCommand()`) included.
 - `Raphp\Http\Routes` (plan P11.1, D99): routes declared with `get()`, `post()`, `put()`, `patch()`, `delete()` and `match()`, groups with a path prefix, middleware and a name prefix, and controllers written `[Class::class, 'method']`, made by the container when the route is declared.
 - An application's settings and `.env` (plan P11.1, D99): `Raphp\Core\App\Settings` loads `config/*.php` (each returns an array; read as `$settings->get('app.name')`), and `Raphp\Core\App\DotEnv` reads `.env` strictly (`KEY=value`, quotes, comments; no `export`, no interpolation, no command). Inside a settings file `$env('KEY', default)` reads the process's environment first, then `.env`.
@@ -29,6 +30,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- **Breaking:** the Composer package is `raphp/framework` (it was `raphp/raphp`, D101): `composer require raphp/framework`. The framework is the library; an application starts from the template, `raphp/project`.
 - `ext-pcntl` and `ext-posix` are suggested, not required (D100): `composer install` works on Windows without flags. On Linux and macOS the kernel logs a warning at start for each one missing, with what is lost.
 - A worker started on Windows that never connects to its master fails its start after `WorkerSpec::$connectTimeout` (plan P10.13); the supervisor gives the definition's handshake timeout, so a hung worker no longer holds the start for ten seconds.
 - `HttpProcesses` refuses `reusePort: true` off Linux (plan P10.13): macOS accepts `SO_REUSEPORT` but gives every connection to one listener. The default (`null`) already chose an inherited listener there.

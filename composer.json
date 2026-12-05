@@ -1,6 +1,6 @@
 {
-  "name": "raphp/raphp",
-  "description": "Raphp: an async PHP runtime with an optional native GUI. Placeholder package name until publishing.",
+  "name": "raphp/framework",
+  "description": "Raphp, the framework: an async PHP runtime with an optional native GUI. Start an application from raphp/project (raphp new).",
   "type": "library",
   "license": "MIT",
   "authors": [

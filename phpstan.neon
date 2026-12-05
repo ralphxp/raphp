@@ -10,6 +10,7 @@ parameters:
     - php/src
     - php/tests
     - examples
+    - project
     - tools/bench
     - tools/apiref
     - tools/release
