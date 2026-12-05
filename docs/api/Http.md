@@ -906,6 +906,142 @@ The parameters of the route that matched this request (`/files/{id}` gives `['id
 
 - `@return` array<string, string>
 
+## Routes
+
+`final class Raphp\Http\Routes`
+
+Where an application's routes are declared (D99): what `routes/web.php` is given. It adds to an
+`HttpServer`'s router, with what the router alone does not have: groups with a path prefix, middleware of
+their own and a name prefix, and controllers written as `[Class::class, 'method']`, made by the container.
+
+```php
+return static function (Routes $routes): void {
+    $routes->get('/', [HomeController::class, 'index'], name: 'home');
+    $routes->group(prefix: '/notes', middleware: [RequireLogin::class], name: 'notes.', routes: static function (Routes $notes): void {
+        $notes->get('', [NoteController::class, 'list'], name: 'list');        // GET /notes, "notes.list"
+        $notes->post('/{id}', [NoteController::class, 'save'], name: 'save');  // POST /notes/{id}
+    });
+};
+```
+
+A route's middleware runs inside the server's own (added with `HttpServer::addMiddleware()` or
+`self::middleware()`), the group's outermost first. A middleware or a controller given by its class is taken
+from the container when the route is declared, so a mistake shows at start rather than at the first request; like
+any service it is made once and shared, so it keeps no state of one request.
+Raphp keeps no global state: there is no static `Route::` facade, only the registrar each file is given.
+
+### Routes::__construct()
+
+```php
+public function __construct(
+    private readonly Raphp\Http\HttpServer $server,
+    private readonly Psr\Container\ContainerInterface $container,
+    private readonly string $prefix = '',
+    private readonly array $middleware = [],
+    private readonly string $namePrefix = '',
+)
+```
+
+- `@param` list<Middleware> $middleware the middleware of the groups this registrar is inside, outermost first
+
+### Routes::get()
+
+```php
+public function get(
+    string $path,
+    Raphp\Http\Server\RequestHandler|Closure|array $handler,
+    ?string $name = NULL,
+): void
+```
+
+- `@param` RequestHandler|Closure(Request): Response|array{class-string, string} $handler
+
+### Routes::post()
+
+```php
+public function post(
+    string $path,
+    Raphp\Http\Server\RequestHandler|Closure|array $handler,
+    ?string $name = NULL,
+): void
+```
+
+- `@param` RequestHandler|Closure(Request): Response|array{class-string, string} $handler
+
+### Routes::put()
+
+```php
+public function put(
+    string $path,
+    Raphp\Http\Server\RequestHandler|Closure|array $handler,
+    ?string $name = NULL,
+): void
+```
+
+- `@param` RequestHandler|Closure(Request): Response|array{class-string, string} $handler
+
+### Routes::patch()
+
+```php
+public function patch(
+    string $path,
+    Raphp\Http\Server\RequestHandler|Closure|array $handler,
+    ?string $name = NULL,
+): void
+```
+
+- `@param` RequestHandler|Closure(Request): Response|array{class-string, string} $handler
+
+### Routes::delete()
+
+```php
+public function delete(
+    string $path,
+    Raphp\Http\Server\RequestHandler|Closure|array $handler,
+    ?string $name = NULL,
+): void
+```
+
+- `@param` RequestHandler|Closure(Request): Response|array{class-string, string} $handler
+
+### Routes::match()
+
+```php
+public function match(
+    array $methods,
+    string $path,
+    Raphp\Http\Server\RequestHandler|Closure|array $handler,
+    ?string $name = NULL,
+): void
+```
+
+One handler for several methods; the name, if any, goes to the first.
+
+- `@param` non-empty-list<string> $methods
+- `@param` RequestHandler|Closure(Request): Response|array{class-string, string} $handler
+
+### Routes::group()
+
+```php
+public function group(Closure $routes, string $prefix = '', array $middleware = [], string $name = ''): void
+```
+
+Routes that share a path prefix, middleware and a name prefix. Groups nest: the prefixes add up, and an inner
+group's middleware runs inside the outer's.
+
+- `@param` Closure(self): void $routes
+- `@param` list<Middleware|class-string<Middleware>> $middleware
+
+### Routes::middleware()
+
+```php
+public function middleware(Raphp\Http\Server\Middleware|string $middleware): void
+```
+
+Middleware for every route of the server, as `HttpServer::addMiddleware()`; outside any group's.
+
+- `@param` Middleware|class-string<Middleware> $middleware
+
 ## ServerLimits
 
 `final readonly class Raphp\Http\ServerLimits`
