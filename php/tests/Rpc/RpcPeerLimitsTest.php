@@ -496,7 +496,9 @@ final class RpcPeerLimitsTest extends AsyncTestCase
         $connection->handlers->register('echo', static function () use ($handled): string {
             $handled->add();
 
-            return 'x';
+            // 1 KiB: the socket fills by bytes on every system. Tiny answers filled Linux's buffers by their count
+            // alone, and Windows, which counts bytes only, held all 1,500 of them (P10.13).
+            return str_repeat('x', 1024);
         });
         $before = memory_get_usage();
 
@@ -515,7 +517,7 @@ final class RpcPeerLimitsTest extends AsyncTestCase
         delay(0.1);
 
         self::assertTrue($connection->peer->isClosed(), 'a peer that sends without reading must be cut off');
-        self::assertLessThan(700, $handled->count(), 'the number of requests accepted must stay bounded (about 280 fit in the socket, then a few more in the queue)');
+        self::assertLessThan(700, $handled->count(), 'the number of requests accepted must stay bounded (a few hundred fit in the socket, then a few more in the queue)');
         self::assertLessThan(16 * 1024 * 1024, memory_get_usage() - $before);
         self::assertTrue($connection->logs->hasWarningThatContains('does not read what is sent to it'));
     }
