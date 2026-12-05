@@ -29,6 +29,12 @@ final class WriteState
     /** @var DeferredFuture<null> */
     public readonly DeferredFuture $closed;
 
+    /** The most a write hands over in one call where writes are sliced ({@see self::writeSliced()}). */
+    public const int SLICE = 65_536;
+
+    /** Whether writes are sliced: on Windows (F132). Tests turn it on elsewhere to run the same code. */
+    public static bool $sliced = PHP_OS_FAMILY === 'Windows';
+
     /** The last write's warning, kept by one shared handler (a closure made per write cost a little on every request). */
     private static ?string $error = null;
 
@@ -59,7 +65,7 @@ final class WriteState
             return true;
         });
         try {
-            $written = fwrite($this->resource, $bytes);
+            $written = self::$sliced && strlen($bytes) > self::SLICE ? $this->writeSliced($bytes) : fwrite($this->resource, $bytes);
         } finally {
             restore_error_handler();
         }
@@ -68,6 +74,30 @@ final class WriteState
         if ($written === 0 && ($error !== null || feof($this->resource))) {
             return new StreamException($error === null ? 'the other side closed the stream' : "writing failed: {$error}");
         }
+
+        return $written;
+    }
+
+    /**
+     * Hands the bytes over a slice at a time, stopping at the first slice not taken whole. Windows takes a whole
+     * non-blocking write of any size whenever the socket's buffer is not full when it is made (measured: 16 MiB writes
+     * were taken whole with a 64 KiB buffer and nobody reading), so a write in one piece would never wait for the
+     * reader. A slice at a time, it holds at most about a slice beyond the buffer (F132).
+     *
+     * @return int|false the bytes taken; false when the first slice failed
+     */
+    private function writeSliced(string $bytes): int|false
+    {
+        \assert(is_resource($this->resource));
+        $written = 0;
+        $length = strlen($bytes);
+        do {
+            $taken = fwrite($this->resource, substr($bytes, $written, self::SLICE));
+            if ($taken === false) {
+                return $written === 0 ? false : $written;
+            }
+            $written += $taken;
+        } while ($taken === self::SLICE && $written < $length);
 
         return $written;
     }

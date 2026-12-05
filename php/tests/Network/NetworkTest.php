@@ -157,6 +157,7 @@ final class NetworkTest extends AsyncTestCase
         $b->close();
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testSixteenMegabytesWithBackPressureWhileTheLoopKeepsTicking(): void
     {
         $payload = random_bytes(16 * 1024 * 1024);

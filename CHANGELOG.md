@@ -49,6 +49,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- On Windows a write to a socket or pipe waits for the reader again (F132): Windows took a whole write of any size into its own memory, so a writer never waited and a peer that did not read was never noticed.
 - A cookie name or value ending in a line feed is refused; amphp/http's check let it through into the response head (F121).
 - Input written to a command that exits without reading it could leave the event loop watching a closed pipe (`TypeError` from `stream_select`; F122).
 - A streamed response body is sent as its pieces come: the HTTP/1.1 server held the first piece until the second, the HTTP/2 server until 16 KiB had gathered (F120).

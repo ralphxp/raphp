@@ -107,6 +107,7 @@ final class RpcPeerHeartbeatTest extends AsyncTestCase
         self::assertFalse($connection->peer->isClosed(), 'a peer that answers is alive');
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testPingsWaitingBehindAStuckWriterAreCoalescedSoTheyNeverFillTheQueue(): void
     {
         // A queue with room for two messages. The far end sends a little every 1.5 intervals, so it is
@@ -138,6 +139,7 @@ final class RpcPeerHeartbeatTest extends AsyncTestCase
         self::assertFalse($connection->peer->isClosed(), 'messages other than pong count as proof of life');
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testNoPingIsSentWhileTheConnectionIsBusy(): void
     {
         $connection = RawConnection::open($this->options());
