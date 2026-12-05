@@ -5,6 +5,7 @@ The developer documentation, one topic per page. Read it as a website with `php 
 ## Getting Started
 
 - [Installation](installation.md)
+- [Linux, macOS and Windows](systems.md)
 - [Your First Application](first-application.md)
 - [Configuration](configuration.md)
 - [Directory Structure](structure.md)

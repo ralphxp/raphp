@@ -39,12 +39,11 @@ jobs:
       - name: Run every check
         run: make check
 
-  # The headless server on macOS and Windows (plan P10.13, D94; added on your word, 2026-12-05). Report-only while
-  # P10.13 makes each layer portable: a failure here shows what is left, it does not fail the run.
+  # The headless server on macOS and Windows (plan P10.13, D94; added on your word, 2026-12-05). Blocking since
+  # P10.13 passed on both; only the timing tests below report without failing the run (F128).
   headless:
     name: PHP tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
-    continue-on-error: true
     strategy:
       fail-fast: false
       matrix:
@@ -62,7 +61,7 @@ jobs:
           tools: composer
 
       - name: Install PHP dependencies
-        # pcntl and posix do not exist on Windows; P10.13 decides how the requirement reads
+        # pcntl and posix do not exist on Windows (see docs/guide/systems.md); how composer.json words it is open (3bk)
         run: composer install --no-interaction --prefer-dist --no-progress --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
 
       - name: How well the event loop keeps time here (report only)

@@ -8,9 +8,11 @@ Raphp is an async PHP runtime: one long-running PHP process (the **master**) tha
 
 | You need | For | Check with |
 |---|---|---|
-| Linux on x86_64 | everything; no other system is supported | `uname -sm` |
+| Linux, macOS or Windows | programs without a window; [what differs per system](systems.md) | `uname -sm`, or `ver` on Windows |
+| Linux on x86_64 | programs that open a window, and the packaged executables | `uname -sm` |
 | PHP 8.5 (the `php` command) | everything | `php -v` |
-| PHP extensions `ffi`, `json`, `mbstring`, `openssl`, `pcntl`, `posix`, `sockets`, `sodium`, `zlib` | everything (`mbstring` for the Markdown library) | `php -m` |
+| PHP extensions `ffi`, `json`, `mbstring`, `openssl`, `sockets`, `sodium`, `zlib` | everything (`mbstring` for the Markdown library) | `php -m` |
+| PHP extensions `pcntl` and `posix` | Linux and macOS (they do not exist on Windows: see [Installing on Windows](systems.md#installing-on-windows)) | `php -m` |
 | PHP extension `phar` | packaging an application | `php -m` |
 | Composer 2 | installing the PHP packages | `composer --version` |
 | Rust 1.95 or newer, with `cargo` ([rustup](https://rustup.rs)) | building the shim; only for programs that open a window | `cargo --version` |

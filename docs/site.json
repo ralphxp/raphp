@@ -3,6 +3,7 @@
     "sections": [
         {"title": "Getting Started", "pages": [
             ["guide/installation.md", "Installation"],
+            ["guide/systems.md", "Linux, macOS and Windows"],
             ["guide/first-application.md", "Your First Application"],
             ["guide/configuration.md", "Configuration"],
             ["guide/structure.md", "Directory Structure"],

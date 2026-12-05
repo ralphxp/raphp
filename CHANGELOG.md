@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- The headless server runs on macOS and Windows (plan P10.13, D94): workers, HTTP and WebSockets, commands, blobs and the soak, tested on all three systems in CI. The guide's [Linux, macOS and Windows](docs/guide/systems.md) lists what differs.
 - Blobs work on macOS, Windows and Linux off x86_64 (plan P10.13, D98): there the bytes wait in a file of the master's own folder in the temporary folder, readable by the user only and deleted when the blob is let go; x86_64 Linux keeps sealed memory files.
 - Workers start on Windows (plan P10.13): the channel is a loopback connection with a one-time token, the worker's output comes through socket pairs, and a job object ends the workers with the master. CI runs the PHP tests on macOS and Windows too (report-only until they pass).
 - Response compression works again (plan P10.11; it was off since P10.4): gzip for text the client accepts it for, over HTTP/1.1 and HTTP/2, a streamed body compressed piece by piece so it still arrives as it is made. `ServerLimits(compression: false)` turns it off.
