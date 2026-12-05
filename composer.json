@@ -14,8 +14,6 @@
     "ext-ffi": "*",
     "ext-json": "*",
     "ext-openssl": "*",
-    "ext-pcntl": "*",
-    "ext-posix": "*",
     "ext-sockets": "*",
     "ext-sodium": "*",
     "ext-zlib": "*",
@@ -25,6 +23,10 @@
     "psr/http-message": "^2.0",
     "psr/log": "^3.0",
     "revolt/event-loop": "^1"
+  },
+  "suggest": {
+    "ext-pcntl": "Linux and macOS: watches SIGINT and SIGTERM so the master stops cleanly (Windows has no signals)",
+    "ext-posix": "Linux and macOS: lets a worker check that its parent is its master (Windows uses the channel's token)"
   },
   "autoload": {
     "psr-4": {

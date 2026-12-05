@@ -61,8 +61,8 @@ jobs:
           tools: composer
 
       - name: Install PHP dependencies
-        # pcntl and posix do not exist on Windows (see docs/guide/systems.md); how composer.json words it is open (3bk)
-        run: composer install --no-interaction --prefer-dist --no-progress --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
+        # pcntl and posix are suggested, not required: they do not exist on Windows (3bk, docs/guide/systems.md)
+        run: composer install --no-interaction --prefer-dist --no-progress
 
       - name: How well the event loop keeps time here (report only)
         run: php tools/ci/loop-timing.php

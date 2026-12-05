@@ -39,6 +39,10 @@ Constants:
 - `EXIT_SIGINT = 130`
 - `EXIT_SIGTERM = 143`
 
+Properties:
+
+- `?Closure $extensionLoaded`: How `self::run()` asks whether an extension is loaded; a test sets it to run without one.
+
 ### Kernel::__construct()
 
 ```php

@@ -119,7 +119,11 @@ final class Kernel
         $this->finished = $finished;
 
         EventLoop::setErrorHandler($this->onUncaught(...));
-        $watchers = $this->watchSignals();
+        $missing = self::missingExtensions(PHP_OS_FAMILY, self::$extensionLoaded ?? extension_loaded(...));
+        foreach ($missing as $extension => $lost) {
+            $this->logger->warning("ext-{$extension} is not loaded: {$lost}", ['extension' => $extension]);
+        }
+        $watchers = isset($missing['pcntl']) ? [] : $this->watchSignals();
 
         $run = ++$this->runs;
 
@@ -216,6 +220,38 @@ final class Kernel
     {
         $this->logger->error('uncaught exception in an event-loop callback', ['exception' => $exception]);
         $this->stop(self::EXIT_ERROR);
+    }
+
+    /**
+     * How {@see self::run()} asks whether an extension is loaded; a test sets it to run without one.
+     *
+     * @internal
+     *
+     * @var (Closure(string): bool)|null
+     */
+    public static ?Closure $extensionLoaded = null;
+
+    /**
+     * The extensions Linux and macOS use that `composer.json` only suggests, since Windows has neither (3bk), each
+     * missing one with what is lost without it. None on Windows, which has its own ways.
+     *
+     * @internal public for its test
+     *
+     * @param Closure(string): bool $loaded
+     *
+     * @return array<string, string>
+     */
+    public static function missingExtensions(string $osFamily, Closure $loaded): array
+    {
+        if ($osFamily === 'Windows') {
+            return [];
+        }
+        $lost = [
+            'pcntl' => 'SIGINT and SIGTERM are not watched, so Ctrl+C or a stop ends the process without its shutdown hooks',
+            'posix' => 'a worker cannot check that its parent is its master, and blobs are taken without that check',
+        ];
+
+        return array_filter($lost, static fn(string $extension): bool => !$loaded($extension), ARRAY_FILTER_USE_KEY);
     }
 
     /** @return list<string> the signal watchers to cancel when the run ends (none on Windows) */

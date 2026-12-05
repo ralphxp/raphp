@@ -6,7 +6,7 @@ A program with no window (an HTTP server, a worker pool, a command-line tool) ru
 
 | | Linux | macOS | Windows |
 |---|---|---|---|
-| PHP extensions `pcntl` and `posix` | required | required | do not exist; Raphp works without them |
+| PHP extensions `pcntl` and `posix` | suggested; Raphp warns at start without them | suggested; Raphp warns at start without them | do not exist; Raphp works without them |
 | A worker's channel to its master | a socket pair on descriptor 3 | a socket pair on descriptor 3 | a loopback connection with a one-time token |
 | A worker whose master dies | ends: end of input and the kernel's parent-death signal | ends: end of input and a `kqueue` watch on the parent (`SIGTERM`) | ends: the master's job object closes and Windows ends it |
 | Stopping a worker | `SIGTERM`, then `SIGKILL` after the grace | `SIGTERM`, then `SIGKILL` after the grace | ended at once (`TerminateProcess`); no grace to clean up in |
@@ -17,15 +17,11 @@ A program with no window (an HTTP server, a worker pool, a command-line tool) ru
 | Unix sockets (`unix://`) | yes | yes | no |
 | The event loop's timer tick | about 1 ms | about 1 ms | 15.6 ms |
 
-## Installing on Windows
+## Installing
 
-Composer checks the extensions `composer.json` requires, and `pcntl` and `posix` do not exist on Windows. Until the requirement is worded for both kinds of system, install with:
+`composer install` works the same on every system. `composer.json` requires the extensions every system has and only suggests `pcntl` and `posix`, which Windows does not have.
 
-```sh
-composer install --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
-```
-
-Everything Raphp uses them for has a Windows way of its own (below), so nothing is lost.
+On Linux and macOS, install them: without `pcntl` the master cannot watch `SIGINT` and `SIGTERM`, so Ctrl+C or a stop ends it without its shutdown hooks; without `posix` a worker cannot check that its parent is its master. Raphp says so at start, as a warning in the log, for each one missing. On Windows nothing is lost: everything Raphp uses them for has a Windows way of its own (below).
 
 ## Workers
 

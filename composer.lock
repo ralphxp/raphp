@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "ddfa3873240b423ed5c12ec51a5c15c6",
+    "content-hash": "c52135158aa384de90484d9d69d21b08",
     "packages": [
         {
             "name": "psr/clock",
@@ -6960,8 +6960,6 @@
         "ext-ffi": "*",
         "ext-json": "*",
         "ext-openssl": "*",
-        "ext-pcntl": "*",
-        "ext-posix": "*",
         "ext-sockets": "*",
         "ext-sodium": "*",
         "ext-zlib": "*"
