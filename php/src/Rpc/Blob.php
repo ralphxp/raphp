@@ -35,7 +35,9 @@ use Raphp\Stream\StreamException;
  *   (the reference names the file, and the name is checked).
  * - Its memory is the kernel's (shared memory of the master), not PHP's: it does not count against `memory_limit`.
  * - Not in a worker restricted by Landlock: it may not look into its parent's descriptors (F91).
- * - x86_64 Linux with ext-ffi, like {@see MemoryFile}.
+ * - On x86_64 Linux a memory file (ext-ffi, like {@see MemoryFile}). Elsewhere, on macOS, Windows and other Linux
+ *   machines (D98, plan P10.13), a file in a folder of the master's own in the temporary folder, readable by this user
+ *   only, deleted when the blob is let go: there it is not sealed, and its bytes are on disk rather than in memory.
  */
 final class Blob implements JsonSerializable
 {
@@ -43,9 +45,9 @@ final class Blob implements JsonSerializable
     public const string MARKER = '$raphp.blob';
 
     /**
-     * @param array{pid: int, fd: int, name: string} $where
+     * @param array{pid: int, fd?: int, name: string} $where without `fd`, a blob file ({@see Internal\BlobFile})
      */
-    private function __construct(private ?MemoryFile $file, private readonly int $size, private readonly array $where) {}
+    private function __construct(private MemoryFile|Internal\BlobFile|null $file, private readonly int $size, private readonly array $where) {}
 
     /**
      * @throws LibcException when memory files cannot be made here
@@ -53,11 +55,11 @@ final class Blob implements JsonSerializable
     public static function fromString(string $bytes): self
     {
         $name = self::newName();
-        $file = MemoryFile::createEmpty($name);
+        $file = self::store($name);
         $file->append($bytes);
         $file->seal();
 
-        return new self($file, $file->size(), ['pid' => \Raphp\Process\Internal\Pid::current(), 'fd' => $file->descriptor(), 'name' => $name]);
+        return self::made($file, $name);
     }
 
     /**
@@ -70,7 +72,7 @@ final class Blob implements JsonSerializable
     public static function fromStream(ReadableStream $source, int $maxBytes, ?Cancellation $cancellation = null): self
     {
         $name = self::newName();
-        $file = MemoryFile::createEmpty($name);
+        $file = self::store($name);
         while (($chunk = $source->read($cancellation)) !== null) {
             if ($file->size() + strlen($chunk) > $maxBytes) {
                 $file->close();
@@ -81,7 +83,7 @@ final class Blob implements JsonSerializable
         }
         $file->seal();
 
-        return new self($file, $file->size(), ['pid' => \Raphp\Process\Internal\Pid::current(), 'fd' => $file->descriptor(), 'name' => $name]);
+        return self::made($file, $name);
     }
 
     /**
@@ -93,14 +95,17 @@ final class Blob implements JsonSerializable
     public static function fromParam(mixed $value): self
     {
         $where = is_array($value) ? ($value[self::MARKER] ?? null) : null;
-        if (!is_array($where) || !is_int($where['pid'] ?? null) || !is_int($where['fd'] ?? null) || !is_string($where['name'] ?? null) || !is_int($where['size'] ?? null)
+        if (!is_array($where) || !is_int($where['pid'] ?? null) || (array_key_exists('fd', $where) && !is_int($where['fd'])) || !is_string($where['name'] ?? null) || !is_int($where['size'] ?? null)
             || $where['size'] < 0 || preg_match('/\Araphp-blob-[0-9a-f]{16}\z/', $where['name']) !== 1) {
             throw new InvalidParamsException('not a blob reference');
         }
-        if ($where['pid'] !== posix_getppid()) {
+        // Windows cannot tell the parent: there the channel's one-time token has proven the master (OrphanGuard).
+        if (\function_exists('posix_getppid') && $where['pid'] !== posix_getppid()) {
             throw new InvalidParamsException('a blob is taken only from the parent process');
         }
-        $blob = new self(null, $where['size'], ['pid' => $where['pid'], 'fd' => $where['fd'], 'name' => $where['name']]);
+        $blob = new self(null, $where['size'], is_int($where['fd'] ?? null)
+            ? ['pid' => $where['pid'], 'fd' => $where['fd'], 'name' => $where['name']]
+            : ['pid' => $where['pid'], 'name' => $where['name']]);
         try {
             $stream = $blob->open();
         } catch (LibcException $error) {
@@ -148,7 +153,7 @@ final class Blob implements JsonSerializable
         return $bytes;
     }
 
-    /** Lets the memory file go (the master's side; nothing in a worker). */
+    /** Lets the memory file or the blob file go (the master's side; nothing in a worker). */
     public function close(): void
     {
         $this->file?->close();
@@ -158,7 +163,7 @@ final class Blob implements JsonSerializable
     /**
      * The reference a call carries.
      *
-     * @return array{'$raphp.blob': array{pid: int, fd: int, name: string, size: int}}
+     * @return array{'$raphp.blob': array{pid: int, fd?: int, name: string, size: int}}
      *
      * @throws LogicException for a blob that was received, or closed: only the process that made it can send it
      */
@@ -178,7 +183,33 @@ final class Blob implements JsonSerializable
      */
     private function open()
     {
-        return MemoryFile::openOf($this->where['pid'], $this->where['fd'], $this->where['name']);
+        return isset($this->where['fd'])
+            ? MemoryFile::openOf($this->where['pid'], $this->where['fd'], $this->where['name'])
+            : Internal\BlobFile::openOf($this->where['pid'], $this->where['name']);
+    }
+
+    /**
+     * A memory file on x86_64 Linux, a blob file elsewhere (D98).
+     *
+     * @throws LibcException
+     */
+    private static function store(string $name): MemoryFile|Internal\BlobFile
+    {
+        return PHP_OS_FAMILY === 'Linux' && php_uname('m') === 'x86_64'
+            ? MemoryFile::createEmpty($name)
+            : Internal\BlobFile::create($name, \Raphp\Process\Internal\Pid::current());
+    }
+
+    /**
+     * @throws LibcException
+     */
+    private static function made(MemoryFile|Internal\BlobFile $file, string $name): self
+    {
+        $pid = \Raphp\Process\Internal\Pid::current();
+
+        return new self($file, $file->size(), $file instanceof MemoryFile
+            ? ['pid' => $pid, 'fd' => $file->descriptor(), 'name' => $name]
+            : ['pid' => $pid, 'name' => $name]);
     }
 
     private static function newName(): string

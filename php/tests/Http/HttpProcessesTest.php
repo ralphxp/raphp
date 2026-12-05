@@ -131,6 +131,9 @@ final class HttpProcessesTest extends AsyncTestCase
 
     private function start(int $processes, bool $reusePort): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('several HTTP processes are not on Windows yet: one process serves there');
+        }
         $spawner = new ProcessSpawner(new ChannelFactory(), new NullLogger());
         $this->workers = new Supervisor($spawner, new NullLogger());
         $this->workers->register(new WorkerDefinition('compute', (new SelfCommand())->resolve(WorkerFixture::script('worker.php'))));

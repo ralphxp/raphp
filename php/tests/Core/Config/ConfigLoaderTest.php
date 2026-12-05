@@ -173,7 +173,7 @@ final class ConfigLoaderTest extends TestCase
         }
 
         self::assertSame(realpath($this->directory), $config->basePath);
-        self::assertStringStartsWith('/', $config->basePath);
+        self::assertMatchesRegularExpression(PHP_OS_FAMILY === 'Windows' ? '#\\A[A-Za-z]:[\\\\/]#' : '#\\A/#', $config->basePath, 'an absolute path');
     }
 
     public function testBasePathFollowsASymlinkToTheRealDirectory(): void
@@ -181,8 +181,11 @@ final class ConfigLoaderTest extends TestCase
         $real = $this->directory . '/real';
         mkdir($real);
         file_put_contents($real . '/raphp.json', json_encode(self::minimal(), JSON_THROW_ON_ERROR));
+        $expected = realpath($real);
         $link = $this->directory . '/link.json';
-        symlink($real . '/raphp.json', $link);
+        if (!@symlink($real . '/raphp.json', $link)) {
+            self::markTestSkipped('no symbolic links here (Windows needs a privilege for them)');
+        }
 
         try {
             $config = (new ConfigLoader())->load($link);
@@ -191,7 +194,7 @@ final class ConfigLoaderTest extends TestCase
             rmdir($real);
         }
 
-        self::assertSame(realpath($this->directory) . '/real', $config->basePath);
+        self::assertSame($expected, $config->basePath);
     }
 
     public function testAMissingFileIsReported(): void

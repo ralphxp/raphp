@@ -8,6 +8,7 @@ use Raphp\Rpc\Blob;
 use Raphp\Rpc\Internal\BlobStream;
 use Raphp\Stream\StreamException;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\ShimFixture;
 
 final class BlobStreamTest extends AsyncTestCase
 {
@@ -73,9 +74,10 @@ final class BlobStreamTest extends AsyncTestCase
 
     private static function openDescriptors(): int
     {
-        $entries = scandir('/proc/self/fd');
-        self::assertIsArray($entries);
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Windows has no descriptor table to count');
+        }
 
-        return count($entries);
+        return count(ShimFixture::descriptors()); // /proc/self/fd, or /dev/fd on macOS
     }
 }

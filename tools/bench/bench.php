@@ -232,7 +232,7 @@ EventLoop::queue(static function () use ($scale, $quick, $largeMode, &$report, &
             }
         }
 
-        $load = sys_getloadavg();
+        $load = \function_exists('sys_getloadavg') ? sys_getloadavg() : false; // not on Windows
         $machine = [
             'cpu' => $cpu,
             'logical_cpus' => (int) match (PHP_OS_FAMILY) {

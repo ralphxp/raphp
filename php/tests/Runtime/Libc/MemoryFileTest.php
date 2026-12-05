@@ -12,6 +12,13 @@ use Raphp\Tests\Support\Platform;
 /** A file in memory (plan P6.5): what is written is what is read, the descriptor never reaches a started process. */
 final class MemoryFileTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        if (PHP_OS_FAMILY !== 'Linux' || php_uname('m') !== 'x86_64') {
+            self::markTestSkipped('memory files are x86_64 Linux only; elsewhere a blob uses a file (D98)');
+        }
+    }
+
     public function testItHoldsTheBytesIsCloseOnExecAndGoesAwayWhenClosed(): void
     {
         Platform::requireProc();

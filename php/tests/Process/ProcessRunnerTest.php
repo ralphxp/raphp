@@ -426,6 +426,9 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testABackgroundProcessHoldingThePipesDoesNotHangTheRun(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('it hangs on Windows: a background process that keeps the output open is open there (F125)');
+        }
         $started = hrtime(true);
 
         $result = $this->runner()->run(['sh', '-c', 'sleep 40 & echo $!; echo done']);

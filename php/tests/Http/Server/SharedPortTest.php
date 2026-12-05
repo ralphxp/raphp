@@ -25,6 +25,13 @@ use Raphp\Tests\Support\WorkerFixture;
 /** Several servers on one port (plan P10.5a): `SO_REUSEPORT`, and a listening socket inherited by a child process. */
 final class SharedPortTest extends AsyncTestCase
 {
+    protected function setUp(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('a listener is not handed to a child on Windows yet: one process serves there');
+        }
+    }
+
     /** @var list<Server> */
     private array $servers = [];
 

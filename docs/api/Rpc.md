@@ -63,7 +63,9 @@ public function ingest(Blob $file): string { foreach ($file->stream() as $chunk)
   (the reference names the file, and the name is checked).
 - Its memory is the kernel's (shared memory of the master), not PHP's: it does not count against `memory_limit`.
 - Not in a worker restricted by Landlock: it may not look into its parent's descriptors (F91).
-- x86_64 Linux with ext-ffi, like `MemoryFile`.
+- On x86_64 Linux a memory file (ext-ffi, like `MemoryFile`). Elsewhere, on macOS, Windows and other Linux
+  machines (D98, plan P10.13), a file in a folder of the master's own in the temporary folder, readable by this user
+  only, deleted when the blob is let go: there it is not sealed, and its bytes are on disk rather than in memory.
 
 Constants:
 
@@ -137,7 +139,7 @@ The bytes as one string: the whole payload in memory, once. Prefer `self::stream
 public function close(): void
 ```
 
-Lets the memory file go (the master's side; nothing in a worker).
+Lets the memory file or the blob file go (the master's side; nothing in a worker).
 
 ### Blob::jsonSerialize()
 
@@ -147,7 +149,7 @@ public function jsonSerialize(): array
 
 The reference a call carries.
 
-- `@return` array{'$raphp.blob': array{pid: int, fd: int, name: string, size: int}}
+- `@return` array{'$raphp.blob': array{pid: int, fd?: int, name: string, size: int}}
 - `@throws` LogicException for a blob that was received, or closed: only the process that made it can send it
 
 ## HandlerRegistry

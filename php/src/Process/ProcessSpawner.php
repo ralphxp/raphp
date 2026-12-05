@@ -6,6 +6,8 @@ namespace Raphp\Process;
 
 use Psr\Log\LoggerInterface;
 use Psr\Log\LogLevel;
+use Raphp\Async\CancelledException;
+use Raphp\Async\TimeoutCancellation;
 use Raphp\Ipc\Transport\StreamTransport;
 use Raphp\Runtime\Libc\DescriptorGuard;
 use Raphp\Runtime\Libc\LibcException;
@@ -118,9 +120,18 @@ final readonly class ProcessSpawner
                 $transport = $loopback->accept(static fn(): bool => proc_get_status($process)['running']);
             } catch (SpawnException $exception) {
                 proc_terminate($process);
+                // What the worker said on its way out, read before the streams go: proc_close() closes them, and a
+                // watcher left on a closed stream breaks the event loop's next wait.
+                try {
+                    $stderr->await(new TimeoutCancellation(0.5));
+                } catch (CancelledException) {
+                }
+                $said = trim($stderr->recent());
+                $stdout->close();
+                $stderr->close();
                 proc_close($process);
 
-                throw new SpawnException("could not start the worker \"{$spec->name}\": {$exception->getMessage()}", 0, $exception);
+                throw new SpawnException("could not start the worker \"{$spec->name}\": {$exception->getMessage()}" . ($said === '' ? '' : "; it wrote: {$said}"), 0, $exception);
             } finally {
                 $loopback->close();
             }

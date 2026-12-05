@@ -19,6 +19,13 @@ use ReflectionClass;
  */
 final class MemoryFileSecurityTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        if (PHP_OS_FAMILY !== 'Linux' || php_uname('m') !== 'x86_64') {
+            self::markTestSkipped('memory files are x86_64 Linux only; elsewhere a blob uses a file (D98)');
+        }
+    }
+
     public function testWhatHoldsANativeResourceCannotBeCopied(): void
     {
         foreach ([MemoryFile::class, Blob::class, Shim::class] as $class) {
