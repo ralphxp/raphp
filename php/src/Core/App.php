@@ -16,7 +16,6 @@ use Raphp\Core\Config\InvalidConfigException;
 use Raphp\Core\Container\Container;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
-use Raphp\Filesystem\Path;
 use Raphp\Http\ErrorPages;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Routes;
@@ -176,7 +175,9 @@ final class App
             throw InvalidConfigException::because('app.views', ['the folder of the views is a path, relative to the application or absolute (APP_VIEWS)']);
         }
 
-        return [Views::class => Views::load(Path::isAbsolute($setting) ? $setting : $this->basePath . '/' . $setting)];
+        $absolute = str_starts_with($setting, '/') || preg_match('#\A([A-Za-z]:[\\\\/]|\\\\|phar://)#', $setting) === 1;
+
+        return [Views::class => Views::load($absolute ? $setting : $this->basePath . '/' . $setting)];
     }
 
     /** @param array<string, mixed> $made */

@@ -68,7 +68,14 @@ final class AppViewsTest extends TestCase
     {
         putenv('APP_VIEWS=nowhere');
 
-        self::assertSame("{$this->folder}/nowhere is not a folder of views", $this->failedStart(ViewException::class));
+        self::assertSame($this->real('nowhere') . ' is not a folder of views', self::slashes($this->failedStart(ViewException::class)));
+    }
+
+    public function testAWindowsPathIsAbsoluteToo(): void
+    {
+        putenv('APP_VIEWS=Q:\\no\\views');
+
+        self::assertSame('Q:\\no\\views is not a folder of views', $this->failedStart(ViewException::class), 'not joined to the application\'s folder');
     }
 
     public function testAnEmptySettingStopsTheStart(): void
@@ -82,7 +89,7 @@ final class AppViewsTest extends TestCase
     {
         file_put_contents("{$this->folder}/resources/views/broken.php", "<p>one</p>\n<?php if (: ?>\n");
 
-        self::assertStringStartsWith("{$this->folder}/resources/views/broken.php:2: syntax error", $this->failedStart(ViewException::class));
+        self::assertStringStartsWith($this->real('resources/views/broken.php') . ':2: syntax error', self::slashes($this->failedStart(ViewException::class)));
     }
 
     public function testAnApplicationWithoutViewsStarts(): void
@@ -94,6 +101,17 @@ final class AppViewsTest extends TestCase
         file_put_contents("{$this->folder}/routes/web.php", str_replace("[HomeController::class, 'index']", "static fn(): Response => new Response(body: 'no views')", $routes));
 
         self::assertSame('no views', $this->home());
+    }
+
+    /** The path in the application's folder as the application sees it (macOS's /private/var, Windows' long names), with / */
+    private function real(string $path): string
+    {
+        return self::slashes((string) realpath($this->folder) . '/' . $path);
+    }
+
+    private static function slashes(string $path): string
+    {
+        return str_replace('\\', '/', $path);
     }
 
     private function home(): string
