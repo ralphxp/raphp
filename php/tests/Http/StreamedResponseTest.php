@@ -59,6 +59,7 @@ final class StreamedResponseTest extends AsyncTestCase
         $client = new HttpClient(tls: Tls::client($certificate->getCertFile()));
 
         foreach (["http://{$plain}/ticks" => '1.1', 'https://localhost:' . substr($secure, (int) strrpos($secure, ':') + 1) . '/ticks' => '2'] as $url => $version) {
+            $client->request(new ClientRequest($url))->getBody()->buffer(); // the connection and its handshake first (F134)
             $started = hrtime(true);
             $response = $client->request(new ClientRequest($url));
             self::assertSame($version, $response->getProtocolVersion());

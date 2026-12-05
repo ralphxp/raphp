@@ -121,8 +121,11 @@ final class CompressResponsesTest extends AsyncTestCase
         $this->start();
 
         foreach ([$this->plain, $this->secure] as $base) {
+            // the connection (and the TLS handshake) first: the time below is the flush's alone (F134)
+            $client = new HttpClient(tls: Tls::client($this->directory . '/certificate.pem'));
+            $client->request(new ClientRequest("{$base}/small"))->getBody()->buffer();
             $started = hrtime(true);
-            $response = $this->get("{$base}/stream", 'gzip');
+            $response = $client->request(self::withAccept(new ClientRequest("{$base}/stream"), 'gzip'));
             self::assertSame('gzip', $response->getHeader('content-encoding'));
             $inflate = inflate_init(ZLIB_ENCODING_GZIP);
             self::assertNotFalse($inflate);
