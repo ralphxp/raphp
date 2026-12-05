@@ -7,7 +7,9 @@
 #            {"name": "...", "entry": "main.php", "autoload": {"Vendor\\App\\": "src/"}, "exclude": ["vendor/package"],
 #             "require": ["vendor/package"], "include": ["docs/guide"]}
 #            ("require": development packages of the repository the application needs at run time, D97)
-#            and its entry serves both roles (WorkerArguments::isWorker, P6.4)
+#            and its entry serves both roles (WorkerArguments::isWorker, P6.4). An application in the skeleton's shape
+#            (bootstrap/app.php, D99) names no entry: the raphp launcher is its entry, and running the package with no
+#            command serves it. Its .env is left out unless build.json says "env": true (it holds this machine's values).
 # --layout   single  one executable: PHP, the application and the shim (default)
 #            bundle  a folder <name>/ with the executable and libraphp.so beside it (the shim not inside)
 #            phar    <name>.phar with the shim inside, for an installed PHP
@@ -38,13 +40,18 @@ app="${app%/}"
 # The application's description.
 description="$(php -r '
     $j = json_decode(file_get_contents($argv[1]), true, 16, JSON_THROW_ON_ERROR);
+    $skeleton = is_file(dirname($argv[1]) . "/bootstrap/app.php");
+    if ($skeleton && !array_key_exists("entry", $j)) { $j["entry"] = "-"; }
     foreach (["name", "entry"] as $k) {
+        if ($k === "entry" && $j[$k] === "-" && $skeleton) { continue; }
         if (!is_string($j[$k] ?? null) || preg_match("/\A[A-Za-z0-9._-]+\z/", $j[$k]) !== 1 || trim($j[$k], ".") === "") { fwrite(STDERR, "build.json: \"$k\" must be a plain file name\n"); exit(2); }
     }
-    echo $j["name"], " ", $j["entry"], "\n";
+    if (array_key_exists("env", $j) && !is_bool($j["env"])) { fwrite(STDERR, "build.json: \"env\" is true or false\n"); exit(2); }
+    echo $j["name"], " ", $j["entry"], " ", ($j["env"] ?? false) ? "yes" : "no", "\n";
 ' "$root/$app/build.json")" # a failure here stops the script with its own code (set -e)
-read -r name entry <<< "$description"
-[ -f "$root/$app/$entry" ] || { echo "the entry $app/$entry does not exist" >&2; exit 2; }
+read -r name entry keep_env <<< "$description"
+# "-": the raphp launcher is the entry (the application has bootstrap/app.php and names no entry of its own).
+[ "$entry" = "-" ] || [ -f "$root/$app/$entry" ] || { echo "the entry $app/$entry does not exist" >&2; exit 2; }
 
 # Tools: Box always; spc and micro.sfx for an executable.
 box="$root/build/cache/box.phar"
@@ -93,6 +100,30 @@ rm -rf "$stage"
 mkdir -p "$stage/php" "$stage/shim/include" "$stage/$(dirname "$app")"
 cp -r "$root/php/src" "$stage/php/src"
 cp -r "$root/$app" "$stage/$app"
+# An application's .env holds this machine's values, often secrets: never packed unless build.json asks (D99). Box
+# leaves out files whose name starts with a dot, so an .env that is asked for is named to it below.
+if [ "$keep_env" != "yes" ]; then rm -f "$stage/$app/.env"; fi
+if [ "$entry" = "-" ]; then
+    cat > "$stage/raphp-main.php" <<'MAIN'
+<?php
+
+// The entry of a packed application (D99): the raphp launcher, pointed at the application inside the package.
+// With no command it serves; the supervisor starts workers as this same package with --role=worker.
+
+declare(strict_types=1);
+
+require __DIR__ . '/vendor/autoload.php';
+
+$arguments = $argv ?? ['app'];
+if (count($arguments) === 1) {
+    $arguments[] = 'serve';
+}
+$arguments[] = '--app=' . __DIR__ . '/' . RAPHP_APP;
+
+exit((new Raphp\Core\App\Launcher())->run($arguments, (string) getcwd()));
+MAIN
+    sed -i "s|RAPHP_APP|'$app'|" "$stage/raphp-main.php"
+fi
 cp "$root/shim/include/raphp.h" "$stage/shim/include/raphp.h"
 cp "$root/composer.json" "$root/composer.lock" "$stage/"
 for path in $include; do
@@ -201,13 +232,13 @@ fi
 
 echo "== box compile"
 php -r '
-    [, $file, $name, $entry, $app, $embedded, $include] = $argv;
+    [, $file, $name, $entry, $app, $embedded, $include, $keepEnv] = $argv;
     $included = array_values(array_filter(explode(" ", $include)));
     $config = [
-        "main" => "$app/$entry",
+        "main" => $entry === "-" ? "raphp-main.php" : "$app/$entry",
         "output" => "$name.phar",
         "directories" => array_values(array_filter(["php/src", $app, "vendor", $embedded === "yes" ? "shim/lib" : null, ...array_filter($included, static fn ($p) => is_dir(dirname($file) . "/$p"))])),
-        "files" => ["shim/include/raphp.h", ...array_values(array_filter($included, static fn ($p) => is_file(dirname($file) . "/$p")))],
+        "files" => ["shim/include/raphp.h", ...($entry === "-" ? ["raphp-main.php"] : []), ...($keepEnv === "yes" && is_file(dirname($file) . "/$app/.env") ? ["$app/.env"] : []), ...array_values(array_filter($included, static fn ($p) => is_file(dirname($file) . "/$p")))],
         "check-requirements" => false,
         "dump-autoload" => false,
         "exclude-composer-files" => false,
@@ -215,7 +246,7 @@ php -r '
         "banner" => "$name, built with Raphp.",
     ];
     file_put_contents($file, json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
-' "$stage/box.json" "$name" "$entry" "$app" "$embedded" "$include"
+' "$stage/box.json" "$name" "$entry" "$app" "$embedded" "$include" "$keep_env"
 (cd "$stage" && php "$box" compile --no-interaction --quiet)
 
 mkdir -p "$out"

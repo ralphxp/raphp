@@ -10,13 +10,15 @@ use Raphp\Tests\Support\ChildProcess;
 use Raphp\Tests\Support\Platform;
 
 /**
- * `examples/web-app` (plan P9.8) from source: its self-check (sign-up, login, a validated form with CSRF, a session
+ * `examples/web-app` (plan P9.8; in the skeleton since P11.1, run by `bin/raphp`) from source: its self-check (sign-up, login, a validated form with CSRF, a session
  * message, signed links, API tokens, request ids), Ctrl-C while serving, and a bad command line or key.
  */
 #[Group('slow')]
 final class WebAppExampleTest extends TestCase
 {
-    private const string MAIN = __DIR__ . '/../../../examples/web-app/main.php';
+    private const string RAPHP = __DIR__ . '/../../../bin/raphp';
+
+    private const string APP = '--app=' . __DIR__ . '/../../../examples/web-app';
 
     protected function tearDown(): void
     {
@@ -25,7 +27,7 @@ final class WebAppExampleTest extends TestCase
 
     public function testTheSelfCheckPasses(): void
     {
-        $result = (new ChildProcess())->run(self::MAIN, ['--self-check'], timeout: 60.0, readyMarker: '');
+        $result = (new ChildProcess())->run(self::RAPHP, ['self-check', self::APP], timeout: 60.0, readyMarker: '');
 
         self::assertFalse($result->timedOut);
         self::assertSame(0, $result->exitCode, $result->stdout . $result->stderr);
@@ -49,7 +51,7 @@ final class WebAppExampleTest extends TestCase
     {
         Platform::requireSignals();
         putenv('APP_KEY=' . sodium_bin2base64(random_bytes(32), SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING));
-        $result = (new ChildProcess())->run(self::MAIN, ['--listen=127.0.0.1:0'], [SIGINT], 30.0, 'listening on http://127.0.0.1:');
+        $result = (new ChildProcess())->run(self::RAPHP, ['serve', self::APP, '--listen=127.0.0.1:0'], [SIGINT], 30.0, 'listening on http://127.0.0.1:');
 
         self::assertSame(130, $result->exitCode, $result->stderr);
         self::assertMatchesRegularExpression('/"type":"exited","worker":"passwords-1"/', $result->stderr);
@@ -60,16 +62,17 @@ final class WebAppExampleTest extends TestCase
 
     public function testABadCommandLineOrKeyIsRefused(): void
     {
-        foreach ([['--workers=2'], ['--self-check', 'extra']] as $arguments) {
-            $result = (new ChildProcess())->run(self::MAIN, $arguments, readyMarker: '');
+        foreach ([[['serve', '--workers=2'], "usage: raphp serve [--listen=HOST:PORT]\n"], [['self-check', 'extra'], "usage: raphp self-check\n"]] as [$arguments, $usage]) {
+            $result = (new ChildProcess())->run(self::RAPHP, [...$arguments, self::APP], readyMarker: '');
             self::assertSame(2, $result->exitCode, implode(' ', $arguments));
-            self::assertSame("usage: main.php [--listen=HOST:PORT] [--self-check]\n", $result->stderr);
+            self::assertSame($usage, $result->stderr);
         }
         foreach (['short', 'not base64 !!!'] as $key) {
             putenv("APP_KEY={$key}");
-            $result = (new ChildProcess())->run(self::MAIN, ['--self-check'], readyMarker: '');
-            self::assertSame(2, $result->exitCode, $key);
-            self::assertStringStartsWith('APP_KEY is 32 bytes in base64url', $result->stderr);
+            $result = (new ChildProcess())->run(self::RAPHP, ['self-check', self::APP], readyMarker: '');
+            self::assertSame(1, $result->exitCode, $key);
+            self::assertStringStartsWith("raphp: Invalid configuration (APP_KEY):\n  - it is 32 bytes in base64url", $result->stderr);
+            self::assertStringNotContainsString($key, $result->stderr, 'the key itself is not shown');
         }
     }
 }

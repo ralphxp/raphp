@@ -30,6 +30,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
+- `examples/web-app` is laid out as an application made from the template (P11.1): `bin/raphp serve --app=examples/web-app`, `bin/raphp self-check --app=examples/web-app`; `main.php` and `worker.php` are gone. The build packs such an application with the `raphp` launcher as its entry (`build.json` needs no `entry`) and leaves its `.env` out unless `"env": true`.
 - **Breaking:** the Composer package is `raphp/framework` (it was `raphp/raphp`, D101): `composer require raphp/framework`. The framework is the library; an application starts from the template, `raphp/project`.
 - `ext-pcntl` and `ext-posix` are suggested, not required (D100): `composer install` works on Windows without flags. On Linux and macOS the kernel logs a warning at start for each one missing, with what is lost.
 - A worker started on Windows that never connects to its master fails its start after `WorkerSpec::$connectTimeout` (plan P10.13); the supervisor gives the definition's handshake timeout, so a hung worker no longer holds the start for ten seconds.

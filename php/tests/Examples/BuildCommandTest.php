@@ -132,6 +132,71 @@ final class BuildCommandTest extends TestCase
         self::assertFileDoesNotExist("phar://{$phar}/shim/lib/libraphp.so.sha256", 'RAPHP_EMBED_SHIM=none packs no shim');
     }
 
+    public function testASkeletonApplicationIsPackedWithTheLauncherAndWithoutItsDotEnv(): void
+    {
+        Platform::requireSignals();
+        $relative = 'build/cache/test-skeleton-' . bin2hex(random_bytes(4));
+        $folder = self::ROOT . "/{$relative}";
+        mkdir($folder, 0o755, true);
+        try {
+            exec('cp -r ' . escapeshellarg(self::ROOT . '/project/web') . ' ' . escapeshellarg("{$folder}/app"));
+            file_put_contents("{$folder}/app/.env", "APP_NAME=secret-machine-value\n");
+            file_put_contents("{$folder}/app/build.json", '{"name": "with-env", "env": true}');
+            [$code, $output] = $this->build(["--app={$relative}/app", '--layout=phar', "--out={$this->out}"], ['RAPHP_EMBED_SHIM' => 'none']);
+            self::assertSame(0, $code, $output);
+            self::assertStringEqualsFile("phar://{$this->out}/with-env.phar/{$relative}/app/.env", "APP_NAME=secret-machine-value\n", 'packed when build.json asks');
+            file_put_contents("{$folder}/app/build.json", '{"name": "app", "env": "yes"}');
+            [$code, $output] = $this->build(["--app={$relative}/app", '--layout=phar', "--out={$this->out}"], ['RAPHP_EMBED_SHIM' => 'none']);
+            self::assertSame([2, 'build.json: "env" is true or false'], [$code, $output]);
+            exec('cp ' . escapeshellarg(self::ROOT . '/project/web/build.json') . ' ' . escapeshellarg("{$folder}/app/build.json"));
+            [$code, $output] = $this->build(["--app={$relative}/app", '--layout=phar', "--out={$this->out}"], ['RAPHP_EMBED_SHIM' => 'none']);
+            self::assertSame(0, $code, $output);
+        } finally {
+            exec('rm -rf ' . escapeshellarg($folder));
+        }
+        $phar = "{$this->out}/app.phar";
+        self::assertFileExists("phar://{$phar}/raphp-main.php", 'the launcher is the entry');
+        self::assertFileExists("phar://{$phar}/{$relative}/app/routes/web.php");
+        self::assertFileDoesNotExist("phar://{$phar}/{$relative}/app/.env", '.env is left out unless build.json asks');
+
+        $help = (new ChildProcess())->run($phar, ['help'], readyMarker: '');
+        self::assertSame(0, $help->exitCode, $help->stderr);
+        self::assertStringStartsWith('usage: raphp', $help->stdout);
+        putenv('APP_LISTEN=127.0.0.1:0');
+        try {
+            $served = (new ChildProcess())->run($phar, [], [SIGINT], 30.0, 'listening on http://127.0.0.1:');
+        } finally {
+            putenv('APP_LISTEN');
+        }
+        self::assertSame(130, $served->exitCode, 'with no command the package serves: ' . $served->stderr);
+    }
+
+    public function testTheWebAppPharPassesItsSelfCheckWithItsWorkers(): void
+    {
+        [$code, $output] = $this->build(['--app=examples/web-app', '--layout=phar', "--out={$this->out}"], ['RAPHP_EMBED_SHIM' => 'none']);
+        self::assertSame(0, $code, $output);
+
+        $result = (new ChildProcess())->run("{$this->out}/web-app.phar", ['self-check'], timeout: 60.0, readyMarker: '');
+        self::assertSame(0, $result->exitCode, $result->stdout . $result->stderr);
+        self::assertStringContainsString('"passed": true', $result->stdout);
+        self::assertMatchesRegularExpression('/"type":"started","worker":"passwords-2"/', $result->stderr, 'the workers are the phar started again');
+    }
+
+    public function testTheWebAppAsOneExecutablePassesItsSelfCheck(): void
+    {
+        $work = getenv('RAPHP_PHP_BUILD_DIR');
+        if (!is_string($work) || $work === '' || !is_dir($work)) {
+            self::markTestSkipped('RAPHP_PHP_BUILD_DIR is not set: an executable needs the PHP build (docs/build/build.md)');
+        }
+        $this->out = "{$work}/test-single-" . bin2hex(random_bytes(4)); // somewhere programs can run
+        [$code, $output] = $this->build(['--app=examples/web-app', '--layout=single', "--out={$this->out}"], ['RAPHP_EMBED_SHIM' => 'none']);
+        self::assertSame(0, $code, $output);
+
+        exec(escapeshellarg("{$this->out}/web-app") . ' self-check 2>&1', $lines, $exit);
+        self::assertSame(0, $exit, implode("\n", $lines));
+        self::assertStringContainsString('"passed": true', implode("\n", $lines));
+    }
+
     public function testTheBundleLayoutRunsWithItsShimBesideIt(): void
     {
         Platform::requireSignals();

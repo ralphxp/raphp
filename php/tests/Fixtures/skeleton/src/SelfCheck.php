@@ -28,6 +28,8 @@ final class SelfCheck
                 $response = $client->request(new Request("http://{$address}{$path}"));
                 $report[$path] = [$response->getStatus(), $response->getBody()->buffer()];
             }
+            $large = $client->request(new Request("http://{$address}/echo", 'POST', str_repeat('x', 2048)));
+            $report['POST /echo 2 KiB'] = $large->getStatus();
             fwrite(STDOUT, json_encode($report, JSON_UNESCAPED_SLASHES) . "\n");
             $kernel->stop(0);
         });

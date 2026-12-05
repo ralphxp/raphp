@@ -1,6 +1,5 @@
 {
     "name": "web-app",
-    "entry": "main.php",
     "autoload": {
         "Raphp\\Examples\\WebApp\\": "src/"
     }

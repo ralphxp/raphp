@@ -29,6 +29,18 @@ repository's `composer.json` ([Directory Structure](structure.md#classes-src)):
 {"name": "hello", "entry": "main.php", "autoload": {"Acme\\Hello\\": "src/"}}
 ```
 
+An application made from the project template (`raphp new`, with `bootstrap/app.php`) names no entry: the `raphp`
+launcher becomes the package's entry, and running the package with no command serves the application
+(`./app`, or `php app.phar`; `./app help` lists the commands). The template's `build.json` is only:
+
+```json
+{"name": "app", "autoload": {"App\\": "app/"}}
+```
+
+Its `.env` is left out of the package: it holds the values of the machine it was written on, often secrets. Give the
+values to the packed program in its environment (`APP_KEY=... ./app`), which wins over a `.env` anyway, or add
+`"env": true` to pack the file.
+
 ### Every key
 
 For reference, a `build.json` that uses every key:
@@ -48,7 +60,8 @@ For reference, a `build.json` that uses every key:
 | Key | Required | What it does |
 |---|---|---|
 | `name` | yes | the output's file name; a plain file name (letters, digits, `.`, `_`, `-`) |
-| `entry` | yes | the entry script, a plain file name in the folder |
+| `entry` | yes, unless the folder has `bootstrap/app.php` | the entry script, a plain file name in the folder; without it, the `raphp` launcher is the entry |
+| `env` | no | `true` packs the folder's `.env`; left out otherwise |
 | `autoload` | no | your PSR-4 namespaces, relative to the folder; they become real autoloads in the package |
 | `exclude` | no | Composer packages your application does not use; they are left out. Every installed package is packed unless you exclude it |
 | `require` | no | development packages (`require-dev` of `composer.json`) your application needs at run time; they are packed too. Raphp itself needs only Revolt and the PSR interfaces |

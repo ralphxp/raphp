@@ -5,14 +5,19 @@ declare(strict_types=1);
 namespace Raphp\Examples\WebApp;
 
 use Closure;
+use Psr\Container\ContainerInterface;
+use Psr\Log\LoggerInterface;
+use Raphp\Core\App;
+use Raphp\Core\Kernel;
 use Raphp\Http\Client\Request;
 use Raphp\Http\Client\Response;
 use Raphp\Http\ClientLimits;
 use Raphp\Http\HttpClient;
+use Raphp\Supervisor\Supervisor;
 use Throwable;
 
 /**
- * `--self-check`: the program uses its own site over loopback, as a browser (keeping the session cookie, posting the
+ * `raphp self-check`: the program uses its own site over loopback, as a browser (keeping the session cookie, posting the
  * forms' CSRF tokens) and a script (a bearer token) would, and reports what it saw.
  */
 final class SelfCheck
@@ -24,6 +29,35 @@ final class SelfCheck
 
     /** The browser's session cookie value, or null when it has none. */
     private ?string $session = null;
+
+    /**
+     * The `self-check` command: serves on a free port, waits for the password workers, uses the site, prints the
+     * report as JSON and exits 0 if every check passed, 1 if not.
+     *
+     * @param list<string> $arguments none
+     */
+    public static function command(App $app, array $arguments): int
+    {
+        if ($arguments !== []) {
+            fwrite(STDERR, "usage: raphp self-check\n");
+
+            return 2;
+        }
+
+        return $app->serve('127.0.0.1:0', static function (string $address, Kernel $kernel, ContainerInterface $container): void {
+            $supervisor = $container->get(Supervisor::class);
+            $logger = $container->get(LoggerInterface::class);
+            if (!$supervisor instanceof Supervisor || !$logger instanceof LoggerInterface) {
+                throw new \LogicException('the container holds the supervisor and the logger');
+            }
+            fwrite(STDOUT, "listening on http://{$address}\n");
+            $supervisor->awaitReady('passwords');
+            $report = (new self("http://{$address}"))->run();
+            fwrite(STDOUT, json_encode($report, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
+            $logger->info('self-check ' . ($report['passed'] ? 'passed' : 'FAILED'));
+            $kernel->stop($report['passed'] ? 0 : Kernel::EXIT_ERROR);
+        });
+    }
 
     public function __construct(private readonly string $base)
     {

@@ -29,9 +29,9 @@ final class LauncherTest extends TestCase
 
         self::assertSame(0, $result->exitCode, $result->stdout . $result->stderr);
         self::assertSame(
-            ['arguments' => ['one'], '/' => [200, 'Skeleton fixture'], '/greet/ada' => [200, 'HELLO ADA']],
+            ['arguments' => ['one'], '/' => [200, 'Skeleton fixture'], '/greet/ada' => [200, 'HELLO ADA'], 'POST /echo 2 KiB' => 413],
             json_decode(trim($result->stdout), true),
-            'the name from .env, a controller from the container, a call to a worker started by the same launcher',
+            'the name from .env, a controller from the container, a call to a worker started by the same launcher, the server limits given as a service',
         );
         self::assertStringNotContainsString('ERROR', $result->stderr);
     }

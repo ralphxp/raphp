@@ -17,6 +17,7 @@ use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Routes;
+use Raphp\Http\ServerLimits;
 use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;
 use Raphp\Process\SelfCommand;
@@ -43,6 +44,8 @@ use ReflectionFunction;
  * costs little and the same file serves both roles. Routes files and worker handlers are closures whose first
  * parameter is given (the {@see Routes}, the {@see HandlerRegistry}); their other parameters come from the container,
  * by type, which holds the settings, the logger, the server, the supervisor and the application's own services.
+ * A {@see ServerLimits} among the services (`withServices([ServerLimits::class => new ServerLimits(...)])`) sets the
+ * server's limits.
  */
 final class App
 {
@@ -89,7 +92,8 @@ final class App
         foreach ($this->workers as $worker) {
             $supervisor->register(new WorkerDefinition($worker->name, $self, pool: $worker->pool, restart: $worker->restart, extraArguments: ['--app=' . $this->basePath, '--pool=' . $worker->name]));
         }
-        $server = new HttpServer($logger);
+        $limits = $this->services[ServerLimits::class] ?? null;
+        $server = new HttpServer($logger, $limits instanceof ServerLimits ? $limits : new ServerLimits());
         $kernel = new Kernel($logger);
         $container = $this->container($logger, [HttpServer::class => $server, Supervisor::class => $supervisor, Kernel::class => $kernel]);
         foreach ($this->routes as $file) {

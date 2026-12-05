@@ -10,9 +10,9 @@ use Raphp\Auth\Authenticator;
 use Raphp\Auth\PasswordHasher;
 use Raphp\Http\CsrfProtection;
 use Raphp\Http\FormReader;
-use Raphp\Http\HttpServer;
 use Raphp\Http\RequestTracing;
 use Raphp\Http\Router;
+use Raphp\Http\Routes;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 use Raphp\Http\Session;
@@ -50,29 +50,31 @@ final readonly class Site
         $this->tracer = new Tracer($logger);
     }
 
-    /** Adds the middleware and the routes to the server. */
-    public function routes(HttpServer $server): void
+    /** Adds the middleware and the routes (from `routes/web.php`). */
+    public function routes(Routes $routes): void
     {
-        $server->addMiddleware(new RequestTracing($this->tracer));   // first: every log line of a request has its id
-        $server->addMiddleware(new Sessions());
-        $server->addMiddleware(new CsrfProtection(
+        $routes->middleware(new RequestTracing($this->tracer));   // first: every log line of a request has its id
+        $routes->middleware(new Sessions());
+        $routes->middleware(new CsrfProtection(
             forms: $this->forms,
             // a program with a token and no cookie cannot be made to send a request by another site
             exempt: static fn(Request $request): bool => $request->hasHeader('authorization') && !$request->hasHeader('cookie'),
         ));
 
-        $server->route('GET', '/', $this->home(...), name: 'home');
-        $server->route('GET', '/signup', fn(Request $request): Response => $this->signupPage($request), name: 'signup');
-        $server->route('POST', '/signup', $this->signup(...));
-        $server->route('GET', '/login', fn(Request $request): Response => $this->loginPage($request), name: 'login');
-        $server->route('POST', '/login', $this->login(...));
-        $server->route('POST', '/logout', $this->logout(...), name: 'logout');
-        $server->route('GET', '/notes', $this->auth->protect(fn(Request $request): Response => $this->notesPage($request), loginPath: '/login'), name: 'notes');
-        $server->route('POST', '/notes', $this->auth->protect($this->addNote(...)));
-        $server->route('GET', '/shared/{id}', $this->signer->protect($this->shared(...)), name: 'shared');
-        $server->route('GET', '/account', $this->auth->protect(fn(Request $request): Response => $this->accountPage($request), loginPath: '/login'), name: 'account');
-        $server->route('POST', '/account/token', $this->auth->protect($this->newToken(...)));
-        $server->route('GET', '/api/notes', $this->auth->protect($this->apiNotes(...)), name: 'api.notes');
+        $routes->get('/', $this->home(...), name: 'home');
+        $routes->get('/signup', fn(Request $request): Response => $this->signupPage($request), name: 'signup');
+        $routes->post('/signup', $this->signup(...));
+        $routes->get('/login', fn(Request $request): Response => $this->loginPage($request), name: 'login');
+        $routes->post('/login', $this->login(...));
+        $routes->post('/logout', $this->logout(...), name: 'logout');
+        $routes->get('/notes', $this->auth->protect(fn(Request $request): Response => $this->notesPage($request), loginPath: '/login'), name: 'notes');
+        $routes->post('/notes', $this->auth->protect($this->addNote(...)));
+        $routes->get('/shared/{id}', $this->signer->protect($this->shared(...)), name: 'shared');
+        $routes->get('/account', $this->auth->protect(fn(Request $request): Response => $this->accountPage($request), loginPath: '/login'), name: 'account');
+        $routes->post('/account/token', $this->auth->protect($this->newToken(...)));
+        $routes->group(prefix: '/api', name: 'api.', routes: function (Routes $api): void {
+            $api->get('/notes', $this->auth->protect($this->apiNotes(...)), name: 'notes');
+        });
     }
 
     private function home(Request $request): Response

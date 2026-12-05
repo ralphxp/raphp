@@ -21,6 +21,8 @@ container are made by `self::serve()` in the master and by `self::work()` in a w
 costs little and the same file serves both roles. Routes files and worker handlers are closures whose first
 parameter is given (the `Routes`, the `HandlerRegistry`); their other parameters come from the container,
 by type, which holds the settings, the logger, the server, the supervisor and the application's own services.
+A `ServerLimits` among the services (`withServices([ServerLimits::class => new ServerLimits(...)])`) sets the
+server's limits.
 
 ### App::__construct()
 
