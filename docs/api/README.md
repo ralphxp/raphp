@@ -34,7 +34,7 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Runtime\Libc`](Runtime-Libc.md) | `DescriptorGuard`, `LibcException`, `MemoryFile`, `ParentDeathSignal` |
 | [`Raphp\Socket`](Socket.md) | `Certificate`, `ClientTlsContext`, `InheritedListener`, `InternetAddress`, `PendingAcceptError`, `ResourceServerSocket`, `ResourceSocket`, `ResourceUdpSocket`, `ServerSocket`, `ServerTlsContext`, `Socket`, `SocketAddress`, `SocketException`, `TlsException`, `TlsInfo`, `TlsVersion`, `UdpSocket`, `UnixAddress` |
 | [`Raphp\Stream`](Stream.md) | `BufferException`, `ClosedException`, `CompressingStream`, `CompressionException`, `CompressionFormat`, `DecompressingStream`, `LineBuffer`, `LineReader`, `LineTooLongException`, `PendingReadError`, `ProgressStream`, `ReadableBuffer`, `ReadableIterableStream`, `ReadableResourceStream`, `ReadableStream`, `ReadsInChunks`, `StreamException`, `WritableBuffer`, `WritableResourceStream`, `WritableStream` |
-| [`Raphp\Supervisor`](Supervisor.md) | `RecyclePolicy`, `RestartPolicy`, `Routing`, `Supervisor`, `WorkerDefinition`, `WorkerEvent`, `WorkerEventType`, `WorkerState` |
+| [`Raphp\Supervisor`](Supervisor.md) | `Lease`, `RecyclePolicy`, `RestartPolicy`, `Routing`, `Supervisor`, `WorkerDefinition`, `WorkerEvent`, `WorkerEventType`, `WorkerState` |
 | [`Raphp\Tracing`](Tracing.md) | `Span`, `Trace`, `TraceContext`, `TraceProcessor`, `Tracer` |
 | [`Raphp\Ui`](Ui.md) | `Application`, `Window`, `WorkerClient` |
 | [`Raphp\Ui\Batch`](Ui-Batch.md) | `CommandBatcher`, `CommandSink`, `InvalidBatchException`, `SentCommand` |

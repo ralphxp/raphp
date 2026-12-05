@@ -176,6 +176,23 @@ final class Supervisor
     }
 
     /**
+     * Holds one member of the pool for a run of calls that must reach the same process (a transaction): waits for a
+     * ready member with no call in flight, then routes nothing else to it until the lease is released.
+     *
+     * @param float|null $timeout seconds to wait for a free member; null for the definition's `readyTimeout`
+     *
+     * @throws WorkerUnavailableException when no member is free in time, or the pool is stopping or degraded
+     * @throws InvalidArgumentException when no worker has that name
+     */
+    public function lease(string $worker, ?float $timeout = null, ?Cancellation $cancellation = null): Lease
+    {
+        $pool = $this->pool($worker);
+        $member = $this->pick($pool, $cancellation, $timeout, free: true);
+
+        return new Lease($member, $member->lease());
+    }
+
+    /**
      * Stops every worker in order and waits until they have ended: no new calls, the calls in flight
      * finish (for up to `$grace` seconds), `bye`, then up to `$grace` seconds to end, then SIGTERM
      * and SIGKILL (the definition says how long after SIGTERM).
@@ -245,14 +262,15 @@ final class Supervisor
      *
      * @throws WorkerUnavailableException
      */
-    private function pick(Pool $pool, ?Cancellation $cancellation): Member
+    private function pick(Pool $pool, ?Cancellation $cancellation, ?float $timeout = null, bool $free = false): Member
     {
         $definition = $pool->definition;
-        $deadline = new TimeoutCancellation($definition->readyTimeout);
+        $seconds = $timeout ?? $definition->readyTimeout;
+        $deadline = new TimeoutCancellation($seconds);
         $combined = $cancellation === null ? $deadline : new CompositeCancellation($deadline, $cancellation);
 
         while (true) {
-            $member = $this->choose($pool);
+            $member = $free ? self::free($pool) : $this->choose($pool);
             if ($member !== null) {
                 return $member;
             }
@@ -268,9 +286,27 @@ final class Supervisor
             try {
                 $pool->changed->wait($combined);
             } catch (CancelledException $exception) {
-                throw new WorkerUnavailableException("no \"{$definition->name}\" worker was ready within {$definition->readyTimeout} seconds", null, $exception);
+                throw new WorkerUnavailableException($free
+                    ? "no \"{$definition->name}\" worker was free to lease within {$seconds} seconds"
+                    : "no \"{$definition->name}\" worker was ready within {$seconds} seconds", null, $exception);
             }
         }
+    }
+
+    /** A member to lease: ready, not leased, nothing in flight; the least recently chosen first. */
+    private static function free(Pool $pool): ?Member
+    {
+        $count = \count($pool->members);
+        for ($step = 0; $step < $count; $step++) {
+            $member = $pool->members[($pool->cursor + $step) % $count];
+            if ($member->isFree()) {
+                $pool->cursor = ($pool->cursor + $step + 1) % $count;
+
+                return $member;
+            }
+        }
+
+        return null;
     }
 
     private function choose(Pool $pool): ?Member

@@ -57,6 +57,9 @@ final class Member
 
     private int $inFlight = 0;
 
+    /** Held by a lease (one caller's run of calls, a transaction): no other call is routed here until it ends. */
+    private bool $leased = false;
+
     private int $served = 0;
 
     private float $memoryCheckedAt = 0.0;
@@ -115,7 +118,40 @@ final class Member
 
     public function isRoutable(): bool
     {
-        return $this->state === WorkerState::Ready && $this->peer !== null && !$this->peer->isClosed();
+        return $this->state === WorkerState::Ready && !$this->leased && $this->peer !== null && !$this->peer->isClosed();
+    }
+
+    /** Ready, and nothing in flight: what a lease takes. */
+    public function isFree(): bool
+    {
+        return $this->isRoutable() && $this->inFlight === 0;
+    }
+
+    /**
+     * Holds this member for one caller until {@see self::unlease()}: it counts as a call in flight, so a drain, a
+     * recycling or a stop waits for its end, and no other call is routed here.
+     *
+     * @return int the incarnation it holds; a lease is over for good when the process is replaced
+     */
+    public function lease(): int
+    {
+        $this->leased = true;
+
+        return $this->begin();
+    }
+
+    public function unlease(int $incarnation): void
+    {
+        if ($incarnation === $this->incarnation) {
+            $this->leased = false;
+        }
+        $this->finish($incarnation); // at no call in flight, it wakes whoever waits for a member
+    }
+
+    /** Whether a lease taken on `$incarnation` can still send calls: the same process, connected, not ended. */
+    public function holds(int $incarnation): bool
+    {
+        return $incarnation === $this->incarnation && \in_array($this->state, [WorkerState::Ready, WorkerState::Draining], true) && $this->peer !== null && !$this->peer->isClosed();
     }
 
     public function peer(): ?RpcPeer
@@ -146,6 +182,7 @@ final class Member
         ++$this->served;
         if ($this->inFlight === 0) {
             $this->idle->wakeAll();
+            ($this->changed)(); // free again: a lease may be waiting for it
         }
 
         $this->considerRecycling();
@@ -198,6 +235,7 @@ final class Member
         $this->recycleReason = null;
         ++$this->incarnation;
         $this->inFlight = 0;
+        $this->leased = false;
         $this->served = 0;
         $this->peer = null;
         $this->handle = null;

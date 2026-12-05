@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- `Supervisor::lease()` (plan P11.2a): one member of a pool held for a run of calls that must reach the same process, such as a database transaction (`Raphp\Supervisor\Lease`: `call()`, `release()`).
 - The guides for an application made from the template (P11.1): [Your First Application](docs/guide/first-application.md) starts with `raphp new`; [Directory Structure](docs/guide/structure.md), [Configuration](docs/guide/configuration.md) (`config/` and `.env`) and [Routing](docs/guide/routing.md) (routes files, groups, controllers) describe it.
 - The project template (D101): `project/web` (`raphp/project`), a new web application in the skeleton's shape; `raphp new NAME --web` makes one. `--gui` and `--mobile` are planned and say so.
 - The `raphp` command (plan P11.1, D99): `vendor/bin/raphp serve` runs an application made of `bootstrap/app.php` (which returns `App::configure(...)->create()`), `routes/web.php`, `config/*.php` and `.env`, with no entry script and no `require` of the autoloader; workers declared with `withWorkers(new AppWorker(...))` are started through the same command. `raphp help` lists the commands, the application's own (`withCommand()`) included.

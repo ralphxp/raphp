@@ -2,6 +2,58 @@
 
 Generated from the code; do not edit by hand ([index](README.md)).
 
+## Lease
+
+`final class Raphp\Supervisor\Lease`
+
+One member of a pool, held for one caller's run of calls (plan P11.2, D102): a database transaction must reach the
+same connection from `BEGIN` to `COMMIT`. Taken with `Supervisor::lease()`; while it is held, no other call is
+routed to that member, and a drain, a recycling or a stop waits for it to end.
+
+Give it back with `self::release()` (a `finally`), or let it go: it is given back when it is destroyed. If the
+process ends while it is held, its calls fail with `WorkerUnavailableException` from then on; a new process does not
+take its place in the lease.
+
+### Lease::__destruct()
+
+```php
+public function __destruct()
+```
+
+### Lease::worker()
+
+```php
+public function worker(): string
+```
+
+The member held, such as `db-2`.
+
+### Lease::call()
+
+```php
+public function call(
+    string $method,
+    array $params = [],
+    ?float $timeout = NULL,
+    ?Closure $onProgress = NULL,
+    ?Raphp\Async\Cancellation $cancellation = NULL,
+): mixed
+```
+
+Calls a method on the held member, as `Supervisor::call()` does on any.
+
+- `@param` array<array-key, mixed> $params
+- `@param` (Closure(array<array-key, mixed>, string): void)|null $onProgress
+- `@throws` RpcException when the call fails; `WorkerUnavailableException` once the lease is released or its process has ended
+
+### Lease::release()
+
+```php
+public function release(): void
+```
+
+Gives the member back to the pool. Calling it again does nothing.
+
 ## RecyclePolicy
 
 `final readonly class Raphp\Supervisor\RecyclePolicy`
@@ -154,6 +206,19 @@ Calls a method on one member of the worker's pool and waits for the result.
 - `@param` float|null $timeout seconds to wait for the answer once a member has the call; null waits without limit
 - `@param` (Closure(array<array-key, mixed>, string): void)|null $onProgress
 - `@throws` RpcException when the call fails, including `E_WORKER_UNAVAILABLE` when no member is ready in time
+- `@throws` InvalidArgumentException when no worker has that name
+
+### Supervisor::lease()
+
+```php
+public function lease(string $worker, ?float $timeout = NULL, ?Raphp\Async\Cancellation $cancellation = NULL): Raphp\Supervisor\Lease
+```
+
+Holds one member of the pool for a run of calls that must reach the same process (a transaction): waits for a
+ready member with no call in flight, then routes nothing else to it until the lease is released.
+
+- `@param` float|null $timeout seconds to wait for a free member; null for the definition's `readyTimeout`
+- `@throws` WorkerUnavailableException when no member is free in time, or the pool is stopping or degraded
 - `@throws` InvalidArgumentException when no worker has that name
 
 ### Supervisor::stop()

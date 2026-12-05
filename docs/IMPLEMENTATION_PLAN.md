@@ -61,7 +61,7 @@ These come from Phase 0 findings. Each has a named step that tests it, and a lat
 | **8** | Tier 3 and hardening | TLS, crypto, zlib, DNS, security review, v0.1 release | Checkpoint 8 |
 | **9** | Web application layer | Cookies, sessions, forms and validation, CSRF, URL generation, authentication, tracing. **Runs between P8.5 and P8.6** (your order of 2026-12-02), so v0.1 ships with it | Checkpoint 9, then P8.6 |
 | **10** | A server of our own | The headless HTTP server and everything under it written in Raphp, so that the runtime needs no third-party package but Revolt and the PSR interfaces: our own futures and cancellation, streams, sockets, TLS, DNS, HTTP/1.1 and HTTP/2, WebSocket, sessions, container, logger, URLs, HTTP client; several server processes per port; each replacement measured; **Linux, macOS and Windows**. **Your choice of 2026-12-03** (D93, D94) | Checkpoint 10 |
-| **11** | Application services | PostgreSQL through workers, templates, errors, CORS and rate limits, commands, a scheduler and jobs, a cache, mail, an in-process test client (outline; detailed when Phase 10 ends) | Checkpoint 11 |
+| **11** | Application services | PostgreSQL through workers, templates, errors, CORS and rate limits, commands, a scheduler and jobs, a cache, mail, an in-process test client (detailed 2026-12-05: P11.1 to P11.12) | Checkpoint 11 |
 
 Phases 2 and 3 are independent of each other after Phase 1 (no GUI needed for IPC, no IPC needed for the shim). I will still run them in order, so that you review one thing at a time.
 
@@ -940,9 +940,9 @@ The headless steps of `docs/PLATFORMS.md` (D92), pulled in: everything under the
 
 **Result Checkpoint 10 (2026-12-05): passed** (on your word). The dependency list: Revolt and five PSR interfaces at run time, nothing else (`composer show --no-dev`). The tests green on Linux, macOS and Windows: CI run 47549263809, the macOS and Windows jobs blocking. The benchmark (`docs/BENCHMARKS.md`, Checkpoint 10): one Raphp process 9,046 requests/s at 103 µs of CPU (P10.1's baseline 4,196 at 215 µs), 1.55 times Amp's server side by side, more than nginx with four PHP-FPM processes (7,908); a 50 ms wait 974 requests/s against FPM's 15 and 74. `make check` green (2,329 PHP tests and the Rust tests). The soaks: HTTP bare and `--web` and the UI soak flat, no failure. h2spec over TLS: every case. The smuggling suite and 200,000 fuzzed requests: no failure.
 
-### Phase 11: Application services (outline; detailed when Phase 10 ends)
+### Phase 11: Application services (detailed 2026-12-05, after P11.1)
 
-PostgreSQL through a pool of workers running PDO (`pdo_pgsql` added to the managed PHP build: a rebuild, on your word), then the read-only benchmark of the comparison you shared; plain-PHP templates with escaping on by default; an error handler and error pages; CORS and general rate limiting; health and metrics endpoints; commands (`serve`, migrations, your own); a scheduler and a job queue on the workers; an in-memory cache, and a Redis client if wanted; an SMTP client; an in-process HTTP test client. An async PostgreSQL driver of our own is a later choice.
+The outline (2026-12-03), now the steps below: postgreSQL through a pool of workers running PDO (`pdo_pgsql` added to the managed PHP build: a rebuild, on your word), then the read-only benchmark of the comparison you shared; plain-PHP templates with escaping on by default; an error handler and error pages; CORS and general rate limiting; health and metrics endpoints; commands (`serve`, migrations, your own); a scheduler and a job queue on the workers; an in-memory cache, and a Redis client if wanted; an SMTP client; an in-process HTTP test client. An async PostgreSQL driver of our own is a later choice.
 
 #### P11.1 The application skeleton and the launcher (D99, D101; approved 2026-12-05). Size M ✅
 An application without an entry script of its own: `vendor/bin/raphp` (Composer's proxy says where the autoloader is) finds the application, loads `bootstrap/app.php` (which returns the application) and runs `serve`; the worker role goes through the same launcher. Routes in `routes/web.php` (a returned closure over a `Routes` registrar: methods, groups with prefix, middleware and names, controllers resolved by the container); settings in `config/*.php` read through an immutable `Config`; a strict `.env` reader, the real environment first; the build packs the launcher as the entry when `bootstrap/app.php` exists and leaves `.env` out unless asked. `examples/web-app` moved to the skeleton as the proof, its self-check unchanged; a plain `main.php` keeps working. Order: after Checkpoint 10 and the Packagist release (the launcher is most useful in a project that installs Raphp with Composer), or sooner if you say so.
@@ -957,6 +957,57 @@ An application without an entry script of its own: `vendor/bin/raphp` (Composer'
 - the build: the launcher as the entry of an application with `bootstrap/app.php`, `.env` left out unless `"env": true`; `examples/web-app` on the skeleton, its 15 checks passing from source, as a phar and as a single executable.
 
 The done-when: a new application (`raphp new`: `bootstrap/app.php`, `routes/web.php`, `config/app.php`, `.env`) serves with `raphp serve` (tested in `NewProjectTest`), with workers (`LauncherTest`, the guide's steps run by hand: a 10-million primes call in a worker took 0.55 s while `/api/hello` answered in 0.5 ms), as a phar and as a single executable (`BuildCommandTest`); no file of the application requires the autoloader; the guides (First Application, Directory Structure, Configuration, Routing, Installation, Deployment) show it. Mutation: 15, 18, 19, 9 and 3 of as many. Found and fixed on the way: a worker is started with its member's name, not its pool's; Box leaves out dot files; one order-dependent test. `vendor/bin/raphp` from an application with its own `vendor/` waits for the Packagist release to be tried for real (`composer install` of `raphp/framework`).
+
+#### P11.2 PostgreSQL through a pool of workers (D102, proposed). Size L
+The master never calls PDO: a pool of database workers does, each with one connection, and the master calls them like any worker. Built in three units:
+- **a.** `Supervisor::lease($pool)`: the exclusive use of one ready member for a run of calls (a transaction), given back by `release()` or when the lease is let go; a member that dies under a lease fails the lease's calls; leases wait their turn, with a timeout and a cancellation.
+- **b.** `Raphp\Database`: the worker's handlers (`PdoHandlers`: one PDO connection a worker, native types, real prepared statements cached per worker, the connection opened again when it is lost, every SQL error a `DatabaseException` with its SQLSTATE and never the parameters) and the master's `Database` (`query()` rows, `first()`, `value()`, `execute()` the rows changed, `transaction(Closure)` on a lease, committed when the closure returns and rolled back when it throws). Parameters are always bound; there is no call that takes a string to interpolate.
+- **c.** In the skeleton: `config/database.php` (`DATABASE_URL` or its parts, the pool size) and `Database::worker()` for `withWorkers()`; `Database` in the container; the template and its guide page ("Databases").
+Tests against a private PostgreSQL started by the tests themselves (`initdb` and `postgres` in a temporary folder, a Unix socket, no port), skipped when PostgreSQL is not installed; in CI on Linux. The managed PHP of single executables gets `pdo_pgsql` only on your word (a rebuild, D102); until then a database application runs from source or as a phar.
+**Done when:** the template's application reads and writes PostgreSQL through two workers, a transaction commits and rolls back, a slow query holds no other request (measured), a lost connection is opened again, and SQL errors are reported without the values; tests, mutation for each unit, `make check` green.
+
+#### P11.3 The read-only benchmark (the comparison you shared). Size M
+The same endpoint in Raphp and in PHP-FPM with PDO on this machine: read rows from PostgreSQL, answer JSON (and HTML once P11.5 is done). Load from `oha`, ramped to a fixed rate; the best 10-second window; p50, p95, p99; memory. Written to `docs/BENCHMARKS.md` with the commands to run it again.
+**Done when:** the table has both columns from the same session, and the findings, if any, are recorded.
+
+#### P11.4 Errors and error pages. Size S
+An error middleware for applications: an exception becomes a response (HTML or JSON as the request accepts), `HttpErrorException` keeps its status, details only when `app.debug` is true, every error logged with its request id; the application's own 404 and 500 pages (`resources/errors/404.php`). In the template.
+**Done when:** a thrown exception gives a 500 page without details unless debug, a JSON client gets JSON, the log has the trace; tests, mutation, `make check` green.
+
+#### P11.5 Templates. Size M
+Plain PHP templates with escaping on by default: `$view->render('notes/list', ['notes' => $notes])` from `resources/views/`, `<?= $e($text) ?>` escaping and `$raw()` for what is already safe, layouts and sections, partials. Read once and kept (no file read while a request waits). In the template.
+**Done when:** the template's home page and `examples/web-app`'s pages render through views, escaping is tested against the OWASP cases, a missing view is a clear error at start or at render; tests, mutation, `make check` green.
+
+#### P11.6 CORS and rate limits. Size S
+`Cors` middleware (origins, methods, headers, credentials, preflight cached) and a `RateLimit` middleware (per IP or per key, fixed window or token bucket, `429` with `Retry-After`), in memory per process.
+**Done when:** preflight and simple requests are answered by the standard's rules, a burst is cut at the limit; tests, mutation, `make check` green.
+
+#### P11.7 Health and metrics. Size S
+`/health` (live, and ready once the workers are) and `/metrics` in Prometheus' text format: requests by route and status, latency buckets, workers' states, the event loop's lag. Off unless the application turns them on.
+**Done when:** both answer from the template, the counts match a known load; tests, `make check` green.
+
+#### P11.8 Commands and migrations. Size M
+`raphp routes` (the route table), `raphp config` (the settings, secrets masked), `raphp migrate` / `migrate:status` / `migrate:rollback` over `database/migrations/*.sql` (up and down in one file, applied in a transaction, recorded in a table).
+**Done when:** the template's database has a migration applied and rolled back by the command; tests, mutation, `make check` green.
+
+#### P11.9 A scheduler and a job queue. Size M
+`withSchedule()` runs closures on a cron expression in the master; jobs are queued from a request and run on a worker pool, retried with back-off, in memory first (a PostgreSQL-backed queue as a later choice).
+**Done when:** a scheduled task runs on time across a minute boundary, a failed job is retried and then given up with a log; tests, mutation, `make check` green.
+
+#### P11.10 A cache. Size S
+An in-memory cache per process (TTL, a size bound, `remember()` that computes once for callers asking at once). A Redis client only if you want one (a decision).
+**Done when:** expiry, the bound and the single computation are tested; mutation; `make check` green.
+
+#### P11.11 Mail over SMTP. Size M
+Raphp's own SMTP client: STARTTLS, AUTH PLAIN and LOGIN, a message with text and HTML parts and attachments, header injection refused; sending from a worker or as a job.
+**Done when:** messages reach a local test server (written for the tests) byte for byte; tests, mutation, `make check` green.
+
+#### P11.12 An in-process test client. Size S
+`$app->testClient()->get('/notes')` runs a request through the routes and middleware without a socket, with cookies kept between requests; for applications' own tests (the template gets one).
+**Done when:** `examples/web-app`'s self-check passes through it too; tests, `make check` green.
+
+#### Checkpoint 11
+The template and `examples/web-app` on PostgreSQL, views, errors and migrations; the benchmark's table; `make check` and CI green on the three systems.
 
 ---
 
