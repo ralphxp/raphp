@@ -145,13 +145,10 @@ final class BlobTest extends AsyncTestCase
         $bounded = $this->peakGrowthForEchoes(new RpcPeerOptions(outboundBytes: 4 * self::MIB));
 
         self::assertGreaterThan(24 * self::MIB, $unbounded, sprintf('the baseline holds every line: %.1f MiB', $unbounded / self::MIB));
-        $detail = '';
-        if ($bounded >= 16 * self::MIB) {
-            // F129, open on Windows: does what the master holds follow the budget, or is it a fixed cost elsewhere?
-            $smaller = $this->peakGrowthForEchoes(new RpcPeerOptions(outboundBytes: self::MIB));
-            $detail = sprintf('; with a budget of 1 MiB: %.1f MiB', $smaller / self::MIB);
-        }
-        self::assertLessThan(16 * self::MIB, $bounded, sprintf('the budget holds the queue: %.1f MiB against %.1f MiB%s', $bounded / self::MIB, $unbounded / self::MIB, $detail));
+        // Against the baseline, not a fixed number of bytes: PHP on Windows gives an allocation of more than 2 MiB a whole
+        // multiple of 2 MiB, so a line of 2 MiB and a few bytes counts as 4 MiB there, and every figure is about 1.8
+        // times Linux's (F129). The share held is the same on both: 0.38 measured on each.
+        self::assertLessThan($unbounded / 2, $bounded, sprintf('the budget holds the queue: %.1f MiB against %.1f MiB', $bounded / self::MIB, $unbounded / self::MIB));
     }
 
     /** The master's PHP peak growth while 16 echo calls of 2 MiB are in flight at once. */

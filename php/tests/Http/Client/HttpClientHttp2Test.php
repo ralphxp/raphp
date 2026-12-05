@@ -331,7 +331,8 @@ final class HttpClientHttp2Test extends AsyncTestCase
             $bytes += strlen($piece);
         }
         self::assertSame(20 * 1024 * 1024, $bytes, 'more than the 16 MiB first allowed');
-        self::assertLessThan(3.0, (hrtime(true) - $started) / 1e9, 'F118: it took 12 s while the server copied the rest after every frame');
+        // Half of F118's 12 s: a shared CI runner took 3.2 s for this once (Windows), most machines take well under one.
+        self::assertLessThan(6.0, (hrtime(true) - $started) / 1e9, 'F118: it took 12 s while the server copied the rest after every frame');
     }
 
     private function client(): HttpClient

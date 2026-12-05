@@ -85,25 +85,28 @@ final class SharedPortTest extends AsyncTestCase
         $spawner = new ProcessSpawner(new ChannelFactory(), new NullLogger());
         $child = $spawner->spawn(new WorkerSpec('shared', (new SelfCommand())->resolve(WorkerFixture::script('shared-port-server.php')), inherit: [4 => $resource]));
         try {
-            $parent = new Server(new NullLogger());
-            $parent->adopt($listener);
-            $parent->start(new ClosureRequestHandler(static fn(): Response => new Response(200, [], 'parent')));
-            $this->servers[] = $parent;
-
-            // The child serves only once it has started: on a loaded machine the parent alone could answer every try.
+            // The child serves only once it has started.
             for ($wait = 0; $wait < 1000 && !str_contains($child->output(), 'READY'); $wait++) {
                 delay(0.01);
             }
             self::assertStringContainsString('READY', $child->output(), 'the child did not start serving within 10 s: ' . $child->output('stderr'));
 
+            // First the child alone: who wins an accept both wait for is the system's choice, and on a loaded machine
+            // the process that made the request won every one of 200 tries (Linux CI, twice).
+            self::assertStringStartsWith('child ', $this->get($address), 'the child serves on the listener it inherited');
+
+            $parent = new Server(new NullLogger());
+            $parent->adopt($listener);
+            $parent->start(new ClosureRequestHandler(static fn(): Response => new Response(200, [], 'parent')));
+            $this->servers[] = $parent;
+
             $seen = [];
-            for ($i = 0; $i < 200 && count($seen) < 2; $i++) {
+            for ($i = 0; $i < 200 && !isset($seen['parent']); $i++) {
                 $seen[explode(' ', $this->get($address))[0]] = true;
                 delay(0.005);
             }
-            ksort($seen);
 
-            self::assertSame(['child' => true, 'parent' => true], $seen, 'both processes accept from the one listener');
+            self::assertArrayHasKey('parent', $seen, 'and the parent accepts from the same listener');
         } finally {
             $child->stop(2.0);
         }
