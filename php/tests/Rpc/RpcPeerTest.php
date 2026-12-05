@@ -6,6 +6,7 @@ namespace Raphp\Tests\Rpc;
 
 use Closure;
 use InvalidArgumentException;
+use PHPUnit\Framework\Attributes\Group;
 
 use function Raphp\Async\async;
 use function Raphp\Async\await;
@@ -132,6 +133,7 @@ final class RpcPeerTest extends AsyncTestCase
         }
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testAnswersMayComeBackInADifferentOrderThanTheCalls(): void
     {
         $pair = $this->open();

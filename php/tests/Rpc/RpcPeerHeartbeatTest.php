@@ -88,6 +88,7 @@ final class RpcPeerHeartbeatTest extends AsyncTestCase
         self::assertTrue($connection->logs->hasWarningThatContains('declaring it dead'));
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testThePeerGetsPingsWhileItIsSilentAndOneAnswerPerPingKeepsItAlive(): void
     {
         $connection = RawConnection::open($this->options());

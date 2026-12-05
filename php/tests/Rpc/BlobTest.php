@@ -145,7 +145,13 @@ final class BlobTest extends AsyncTestCase
         $bounded = $this->peakGrowthForEchoes(new RpcPeerOptions(outboundBytes: 4 * self::MIB));
 
         self::assertGreaterThan(24 * self::MIB, $unbounded, sprintf('the baseline holds every line: %.1f MiB', $unbounded / self::MIB));
-        self::assertLessThan(16 * self::MIB, $bounded, sprintf('the budget holds the queue: %.1f MiB against %.1f MiB', $bounded / self::MIB, $unbounded / self::MIB));
+        $detail = '';
+        if ($bounded >= 16 * self::MIB) {
+            // F129, open on Windows: does what the master holds follow the budget, or is it a fixed cost elsewhere?
+            $smaller = $this->peakGrowthForEchoes(new RpcPeerOptions(outboundBytes: self::MIB));
+            $detail = sprintf('; with a budget of 1 MiB: %.1f MiB', $smaller / self::MIB);
+        }
+        self::assertLessThan(16 * self::MIB, $bounded, sprintf('the budget holds the queue: %.1f MiB against %.1f MiB%s', $bounded / self::MIB, $unbounded / self::MIB, $detail));
     }
 
     /** The master's PHP peak growth while 16 echo calls of 2 MiB are in flight at once. */
