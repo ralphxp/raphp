@@ -7,7 +7,9 @@ namespace Raphp\Process;
 use Raphp\Ipc\Transport\StreamTransport;
 
 /**
- * The worker's side of the channel: the socket its master handed over as descriptor 3.
+ * The worker's side of the channel: the socket its master handed over as descriptor 3, or, when the master said so
+ * in the environment (Windows, {@see LoopbackChannel}), a loopback connection to the master that starts with the
+ * one-time token.
  */
 final class InheritedChannel
 {
@@ -23,6 +25,11 @@ final class InheritedChannel
      */
     public function open(int $descriptor = 3): StreamTransport
     {
+        $address = getenv(LoopbackChannel::ADDRESS_VARIABLE);
+        if (is_string($address) && $address !== '') {
+            return self::connect($address, (string) getenv(LoopbackChannel::TOKEN_VARIABLE));
+        }
+
         $stream = @fopen("php://fd/{$descriptor}", 'r+');
         if ($stream === false) {
             throw new SpawnException("there is no channel on descriptor {$descriptor}: this process was not started by a Raphp master");
@@ -35,6 +42,32 @@ final class InheritedChannel
             fclose($stream);
 
             throw new SpawnException("descriptor {$descriptor} is not a socket: this process was not started by a Raphp master");
+        }
+
+        return StreamTransport::fromResource($stream);
+    }
+
+    /**
+     * @throws SpawnException when the master cannot be reached
+     */
+    private static function connect(string $address, string $token): StreamTransport
+    {
+        // Not for this process's own children: they get channels of their own.
+        putenv(LoopbackChannel::ADDRESS_VARIABLE);
+        putenv(LoopbackChannel::TOKEN_VARIABLE);
+        unset($_ENV[LoopbackChannel::TOKEN_VARIABLE], $_SERVER[LoopbackChannel::TOKEN_VARIABLE]);
+
+        if (preg_match('/\A127\.0\.0\.1:\d{1,5}\z/', $address) !== 1) {
+            throw new SpawnException("the master's address \"{$address}\" is not a loopback port");
+        }
+        $stream = @stream_socket_client("tcp://{$address}", $code, $message, 10.0);
+        if ($stream === false) {
+            throw new SpawnException("could not connect to the master at {$address}: {$message}");
+        }
+        if (@fwrite($stream, $token . "\n") !== strlen($token) + 1) {
+            fclose($stream);
+
+            throw new SpawnException('could not send the token to the master');
         }
 
         return StreamTransport::fromResource($stream);

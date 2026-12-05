@@ -23,6 +23,10 @@ use FFI\Exception as FfiException;
  * when it loads, so a declared `close_range` alone would fail there (F75). Where the kernel lacks it, one `fcntl` per
  * descriptor listed in `/proc/self/fd`. A descriptor
  * another thread opens during the sweep is missed; libraries that open close-on-exec, as they should, never need it.
+ *
+ * On macOS (plan P10.13) there is no `close_range`: one `fcntl` per descriptor listed in `/dev/fd`, through the C
+ * library the process already has. Windows has no descriptors to sweep: there it does nothing, and what a worker
+ * inherits is the handles the master made inheritable (F123).
  */
 final class DescriptorGuard
 {
@@ -45,7 +49,8 @@ final class DescriptorGuard
      */
     public function __construct(
         private readonly bool $useCloseRange = true,
-        private readonly string $library = 'libc.so.6',
+        private readonly ?string $library = PHP_OS_FAMILY === 'Linux' ? 'libc.so.6' : null,
+        private readonly string $system = PHP_OS_FAMILY,
     ) {}
 
     /**
@@ -55,16 +60,22 @@ final class DescriptorGuard
      */
     public function closeOnExecFrom(int $first = 3): void
     {
+        if ($this->system === 'Windows') {
+            return;
+        }
         $libc = $this->libc();
 
-        if ($this->useCloseRange && php_uname('m') === 'x86_64' && $libc->syscall(self::SYS_CLOSE_RANGE, $first, 0xFFFF_FFFF, self::CLOSE_RANGE_CLOEXEC) === 0) {
+        if ($this->system === 'Linux' && $this->useCloseRange && php_uname('m') === 'x86_64' && $libc->syscall(self::SYS_CLOSE_RANGE, $first, 0xFFFF_FFFF, self::CLOSE_RANGE_CLOEXEC) === 0) {
             return;
         }
 
-        // An older kernel: do it one descriptor at a time.
-        $entries = scandir('/proc/self/fd');
+        // An older kernel, or macOS: do it one descriptor at a time.
+        $entries = @scandir('/proc/self/fd');
         if ($entries === false) {
-            throw new LibcException('close_range is not available and /proc/self/fd cannot be read');
+            $entries = @scandir('/dev/fd'); // macOS and the BSDs
+        }
+        if ($entries === false) {
+            throw new LibcException('close_range is not available and neither /proc/self/fd nor /dev/fd can be read');
         }
 
         foreach ($entries as $entry) {
@@ -94,9 +105,13 @@ final class DescriptorGuard
         }
 
         try {
-            $this->libc = FFI::cdef('long syscall(long number, ...); int fcntl(int fd, int cmd, ...);', $this->library);
+            $this->libc = $this->system === 'Linux'
+                ? FFI::cdef('long syscall(long number, ...); int fcntl(int fd, int cmd, ...);', $this->library)
+                : FFI::cdef('int fcntl(int fd, int cmd, ...);', $this->library);
         } catch (FfiException $exception) {
-            throw new LibcException("{$this->library} could not be loaded: " . $exception->getMessage(), 0, $exception);
+            $library = $this->library ?? 'the C library';
+
+            throw new LibcException("{$library} could not be loaded: " . $exception->getMessage(), 0, $exception);
         }
 
         return $this->libc;

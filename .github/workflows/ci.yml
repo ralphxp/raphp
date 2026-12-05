@@ -65,12 +65,23 @@ jobs:
         # pcntl and posix do not exist on Windows; P10.13 decides how the requirement reads
         run: composer install --no-interaction --prefer-dist --no-progress --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
 
-      - name: Run the PHP tests
-        run: php vendor/bin/phpunit --log-junit junit.xml
+      - name: Run the PHP tests, one folder at a time
+        # a crash in one folder must not lose the report of the others
+        shell: bash
+        run: |
+          mkdir -p reports
+          status=0
+          for path in php/tests/*/ php/tests/*.php; do
+            name=$(basename "$path" .php)
+            [ "$name" = Support ] || [ "$name" = Fixtures ] && continue
+            php vendor/bin/phpunit "$path" --log-junit "reports/$name.xml" > "reports/$name.txt" 2>&1 || status=1
+            echo "$name: $(grep -E '^(OK|Tests:|FAILURES|ERRORS)' "reports/$name.txt" | tr '\n' ' ' | sed 's/\x1b\[[0-9;]*m//g')"
+          done
+          exit $status
 
-      - name: Keep the test report
+      - name: Keep the test reports
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: junit-${{ matrix.os }}
-          path: junit.xml
+          name: reports-${{ matrix.os }}
+          path: reports

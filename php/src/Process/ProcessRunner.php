@@ -118,12 +118,12 @@ final class ProcessRunner
             throw new CommandException("cannot run {$command[0]}: no such executable (searched " . (str_contains($command[0], '/') ? 'that path' : 'PATH') . ')');
         }
 
-        $setsid = ExecutableFinder::find('setsid', $merged) ?? throw new CommandException('cannot run commands: the setsid program (util-linux) was not found in PATH');
+        $session = $this->session($merged);
 
         $cancellation?->throwIfRequested();
 
         try {
-            $process = CommandProcess::start([$setsid, ...$command], $workingDirectory, $merged);
+            $process = CommandProcess::start([...$session, ...$command], $workingDirectory, $merged, ownGroup: PHP_OS_FAMILY === 'Windows');
         } catch (CommandException $exception) {
             throw new CommandException("cannot run {$command[0]}: {$exception->getMessage()}", 0, $exception);
         }
@@ -267,8 +267,43 @@ final class ProcessRunner
         return count($this->running);
     }
 
+    /**
+     * What puts a command in a session of its own: `setsid` (util-linux) on Linux; on macOS, which has no such
+     * program unless installed, the system's Perl calls `setsid()` and then runs the command (no shell: the block
+     * form of `exec`). Windows starts it in a process group of its own instead (plan P10.13).
+     *
+     * @param array<string, string> $environment
+     *
+     * @return list<string>
+     *
+     * @throws CommandException
+     */
+    private function session(array $environment): array
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            return [];
+        }
+        $setsid = ExecutableFinder::find('setsid', $environment);
+        if ($setsid !== null) {
+            return [$setsid];
+        }
+        $perl = PHP_OS_FAMILY === 'Darwin' ? ExecutableFinder::find('/usr/bin/perl', $environment) : null;
+        if ($perl !== null) {
+            return [$perl, '-MPOSIX', '-e', 'POSIX::setsid(); exec { $ARGV[0] } @ARGV or exit 127', '--'];
+        }
+
+        throw new CommandException('cannot run commands: the setsid program (util-linux) was not found in PATH');
+    }
+
     private function stopGroup(RunningCommand $command, float $grace): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            // No signals: the command and everything it started end at once.
+            $this->stopTree($command->pid);
+
+            return;
+        }
+
         $this->signalGroup($command->pid, SIGTERM);
 
         $deadline = hrtime(true) + (int) ($grace * 1e9);
@@ -289,6 +324,27 @@ final class ProcessRunner
     private function groupExists(int $pid): bool
     {
         return @posix_kill(-$pid, 0);
+    }
+
+    /** Windows: ends a process and every process it started (`taskkill /T /F`), waiting for that to be done. */
+    private function stopTree(int $pid): void
+    {
+        $taskkill = ExecutableFinder::find('taskkill', self::inheritedEnvironment());
+        if ($taskkill === null) {
+            return;
+        }
+        try {
+            $process = CommandProcess::start([$taskkill, '/T', '/F', '/PID', (string) $pid], null, self::inheritedEnvironment());
+        } catch (CommandException) {
+            return;
+        }
+        try {
+            $process->join(new \Raphp\Async\TimeoutCancellation(10.0));
+        } catch (\Raphp\Async\CancelledException) {
+            // it did what it could
+        } finally {
+            $process->close();
+        }
     }
 
     /**

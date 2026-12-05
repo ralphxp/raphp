@@ -40,7 +40,8 @@ use Throwable;
  * server that should keep running calls {@see self::awaitStop()} to wait until a stop is
  * requested.
  *
- * Signals need ext-pcntl (a required extension).
+ * Signals need ext-pcntl on Linux and macOS. On Windows, which has no signals, Ctrl+C and Ctrl+Break in the console
+ * count as SIGINT (`sapi_windows_set_ctrl_handler`, plan P10.13).
  */
 final class Kernel
 {
@@ -118,10 +119,7 @@ final class Kernel
         $this->finished = $finished;
 
         EventLoop::setErrorHandler($this->onUncaught(...));
-        $watchers = [];
-        foreach ([\SIGINT => self::EXIT_SIGINT, \SIGTERM => self::EXIT_SIGTERM] as $signal => $code) {
-            $watchers[] = EventLoop::onSignal($signal, fn() => $this->onSignal($signal, $code));
-        }
+        $watchers = $this->watchSignals();
 
         $run = ++$this->runs;
 
@@ -147,6 +145,9 @@ final class Kernel
 
         foreach ($watchers as $watcher) {
             EventLoop::cancel($watcher);
+        }
+        if (PHP_OS_FAMILY === 'Windows' && function_exists('sapi_windows_set_ctrl_handler')) {
+            sapi_windows_set_ctrl_handler(null, false);
         }
 
         EventLoop::setErrorHandler(null);
@@ -217,9 +218,28 @@ final class Kernel
         $this->stop(self::EXIT_ERROR);
     }
 
-    private function onSignal(int $signal, int $exitCode): void
+    /** @return list<string> the signal watchers to cancel when the run ends (none on Windows) */
+    private function watchSignals(): array
     {
-        $name = $signal === \SIGINT ? 'SIGINT' : 'SIGTERM';
+        if (PHP_OS_FAMILY === 'Windows') {
+            if (function_exists('sapi_windows_set_ctrl_handler')) {
+                sapi_windows_set_ctrl_handler(function (int $event): void {
+                    $name = $event === PHP_WINDOWS_EVENT_CTRL_BREAK ? 'Ctrl+Break' : 'Ctrl+C';
+                    EventLoop::queue(fn() => $this->onSignal($name, self::EXIT_SIGINT));
+                });
+            }
+
+            return [];
+        }
+
+        return [
+            EventLoop::onSignal(\SIGINT, fn() => $this->onSignal('SIGINT', self::EXIT_SIGINT)),
+            EventLoop::onSignal(\SIGTERM, fn() => $this->onSignal('SIGTERM', self::EXIT_SIGTERM)),
+        ];
+    }
+
+    private function onSignal(string $name, int $exitCode): void
+    {
         if ($this->stopping) {
             $this->logger->warning("received {$name} again while shutting down, ending now");
             ($this->forceExit)($exitCode);

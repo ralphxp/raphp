@@ -48,10 +48,7 @@ final readonly class PeerPair
         ?Hello $clientHello = null,
         ?Hello $serverHello = null,
     ): self {
-        $sockets = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
-        if ($sockets === false) {
-            throw new \RuntimeException('no socket pair');
-        }
+        $sockets = SocketPairs::create();
 
         $clientLogs = new MemoryHandler();
         $serverLogs = new MemoryHandler();

@@ -17,6 +17,7 @@ use Raphp\Stream\ReadableResourceStream;
 use Raphp\Stream\StreamException;
 use Raphp\Stream\WritableResourceStream;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\SocketPairs;
 use Revolt\EventLoop;
 
 /** Raphp's own readable and writable resource streams (plan P10.3), on a pair of connected sockets. */
@@ -345,9 +346,8 @@ final class ResourceStreamTest extends AsyncTestCase
     /** @return array{resource, resource} */
     private function pair(): array
     {
-        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
-        self::assertIsArray($pair);
-        $this->open = [...$this->open, ...array_values($pair)];
+        $pair = SocketPairs::create();
+        $this->open = [...$this->open, ...$pair];
 
         return [$pair[0], $pair[1]];
     }

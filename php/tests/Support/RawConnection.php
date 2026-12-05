@@ -40,10 +40,7 @@ final readonly class RawConnection
         ?Closure $onEvent = null,
         ?Hello $hello = null,
     ): self {
-        $sockets = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
-        if ($sockets === false) {
-            throw new \RuntimeException('no socket pair');
-        }
+        $sockets = SocketPairs::create();
 
         $logs = new MemoryHandler();
         $handlers = new HandlerRegistry();

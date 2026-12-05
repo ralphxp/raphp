@@ -58,7 +58,7 @@ final class SelfCommandTest extends TestCase
         $command = (new SelfCommand())->resolve('/app/main.php');
 
         self::assertSame('/app/main.php', $command[1]);
-        self::assertStringStartsWith('/', $command[0]);
         self::assertFileExists($command[0]);
+        self::assertSame(realpath(PHP_BINARY), realpath($command[0]), 'under plain PHP the program is the interpreter');
     }
 }

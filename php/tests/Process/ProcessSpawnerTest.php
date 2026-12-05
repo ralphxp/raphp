@@ -23,6 +23,7 @@ use Raphp\Ipc\Message\EnvelopeReader;
 use Raphp\Ipc\Message\Hello;
 use Raphp\Ipc\Protocol;
 use Raphp\Process\ChannelFactory;
+use Raphp\Process\LoopbackChannel;
 use Raphp\Process\OrphanGuard;
 use Raphp\Process\OutputCapture;
 use Raphp\Process\ProcessSpawner;
@@ -144,6 +145,66 @@ final class ProcessSpawnerTest extends AsyncTestCase
         self::assertSame($handle->pid, $hello->pid);
         self::assertSame(['a' => 1], $peer->call('echo', ['a' => 1], timeout: 5.0));
         self::assertSame($handle->pid, $peer->call('pid', timeout: 5.0));
+    }
+
+    // ------------------------------------------------------------ the loopback channel (Windows; forced on here)
+
+    public function testOverTheLoopbackChannelAWorkerSaysHelloAnswersCallsAndSeesTheEnd(): void
+    {
+        $spawner = new ProcessSpawner(new ChannelFactory(loopback: true), new NullLogger());
+        [$handle, $peer] = $this->start(WorkerFixture::spec('lo', armDeathSignal: false), $spawner);
+
+        self::assertSame($handle->pid, $peer->remote()?->pid);
+        self::assertSame(['a' => 1], $peer->call('echo', ['a' => 1], timeout: 5.0));
+        self::assertNull($peer->call('env', ['name' => LoopbackChannel::TOKEN_VARIABLE], timeout: 5.0), 'the token is not left for its own children');
+        self::assertNull($peer->call('env', ['name' => LoopbackChannel::ADDRESS_VARIABLE], timeout: 5.0));
+
+        $peer->close();
+        self::assertTrue($handle->waitForExit(new TimeoutCancellation(5.0))->isSuccess(), 'the worker saw the end of its channel');
+    }
+
+    public function testALoopbackWorkerThatEndsBeforeItConnectsFailsTheStartAtOnce(): void
+    {
+        $spawner = new ProcessSpawner(new ChannelFactory(loopback: true), new NullLogger());
+        $started = hrtime(true);
+        try {
+            $spawner->spawn(new WorkerSpec('gone', [PHP_BINARY, '-r', 'exit(3);']));
+            self::fail('the start should fail');
+        } catch (SpawnException $exception) {
+            self::assertStringContainsString('ended before it connected', $exception->getMessage());
+        }
+        self::assertLessThan(2.0, (hrtime(true) - $started) / 1e9, 'not the whole connect timeout');
+    }
+
+    public function testTheLoopbackChannelTakesOnlyTheConnectionWithTheToken(): void
+    {
+        $channel = LoopbackChannel::open();
+        self::assertMatchesRegularExpression('/\A127\.0\.0\.1:\d+\z/', $channel->address);
+        self::assertMatchesRegularExpression('/\A[0-9a-f]{64}\z/', $channel->token);
+        self::assertNotSame($channel->token, LoopbackChannel::open()->token, 'one token per channel');
+
+        $strangers = [];
+        foreach (['wrong', str_repeat('0', 64), ''] as $guess) {
+            $stranger = stream_socket_client("tcp://{$channel->address}");
+            self::assertIsResource($stranger);
+            if ($guess !== '') {
+                fwrite($stranger, $guess . "\n");
+            } else {
+                fclose($stranger); // connects and leaves
+            }
+            $strangers[] = $stranger;
+        }
+        $worker = stream_socket_client("tcp://{$channel->address}");
+        self::assertIsResource($worker);
+        fwrite($worker, $channel->token . "\nafter the token");
+
+        $transport = $channel->accept(static fn(): bool => true, 5.0);
+        self::assertSame('after the token', $transport->read(new TimeoutCancellation(5.0)), 'nothing past the token was taken');
+        $channel->close();
+        foreach (array_slice($strangers, 0, 2) as $stranger) {
+            stream_set_blocking($stranger, true);
+            self::assertSame('', fread($stranger, 1), 'a stranger is closed');
+        }
     }
 
     public function testTheWorkerGetsTheStandardCommandLineAndTheExtraArguments(): void

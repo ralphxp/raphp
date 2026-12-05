@@ -23,6 +23,7 @@ use Raphp\Process\ProcessResult;
 use Raphp\Process\ProcessRunner;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\ShimFixture;
+use Raphp\Tests\Support\SocketPairs;
 use RuntimeException;
 use Throwable;
 
@@ -246,8 +247,7 @@ final class ProcessRunnerTest extends AsyncTestCase
     {
         $server = stream_socket_server('tcp://127.0.0.1:0');
         self::assertNotFalse($server);
-        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
-        self::assertNotFalse($pair);
+        $pair = SocketPairs::create();
 
         // Every descriptor the command has, and what it points to: the runner points all but 0, 1 and 2 at /dev/null.
         $result = $this->runner()->run(['sh', '-c', 'for f in /proc/$$/fd/*; do readlink "$f"; done; exit 0']); // dash fails the last readlink of the descriptor its glob used (F119)

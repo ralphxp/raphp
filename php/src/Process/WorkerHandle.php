@@ -79,11 +79,12 @@ final class WorkerHandle
     }
 
     /**
-     * Asks the worker to end (SIGTERM).
+     * Asks the worker to end (SIGTERM). Windows has no signals: there the process is ended at once
+     * (`TerminateProcess`), so a worker is asked with `bye` first ({@see \Raphp\Supervisor\Supervisor}).
      */
     public function terminate(): bool
     {
-        return $this->signal(SIGTERM);
+        return $this->signal(\defined('SIGTERM') ? \SIGTERM : 15);
     }
 
     /**
@@ -91,7 +92,7 @@ final class WorkerHandle
      */
     public function kill(): bool
     {
-        return $this->signal(SIGKILL);
+        return $this->signal(\defined('SIGKILL') ? \SIGKILL : 9);
     }
 
     /**

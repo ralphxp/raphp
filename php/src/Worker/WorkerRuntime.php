@@ -85,7 +85,12 @@ final readonly class WorkerRuntime
             return self::EXIT_PARENT_MISMATCH;
         }
 
-        pcntl_signal(SIGINT, SIG_IGN);
+        // Ctrl+C in a terminal reaches every process in it; the master decides how its workers end.
+        if (\function_exists('pcntl_signal')) {
+            pcntl_signal(\SIGINT, \SIG_IGN);
+        } elseif (\function_exists('sapi_windows_set_ctrl_handler')) {
+            sapi_windows_set_ctrl_handler(static function (): void {}, true);
+        }
 
         try {
             $transport = $this->channel->open();
@@ -95,7 +100,7 @@ final readonly class WorkerRuntime
             return self::EXIT_NO_CHANNEL;
         }
 
-        $peer = new RpcPeer($transport, $this->codec, $this->reader, $this->logger, $handler, $this->options, hello: new Hello(Protocol::VERSION, 'worker', $arguments->name, posix_getpid()));
+        $peer = new RpcPeer($transport, $this->codec, $this->reader, $this->logger, $handler, $this->options, hello: new Hello(Protocol::VERSION, 'worker', $arguments->name, \Raphp\Process\Internal\Pid::current()));
         $peer->start();
 
         try {

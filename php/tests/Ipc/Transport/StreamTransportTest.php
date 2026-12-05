@@ -19,6 +19,7 @@ use Raphp\Stream\PendingReadError;
 use Raphp\Stream\StreamException;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\Recorder;
+use Raphp\Tests\Support\SocketPairs;
 use Revolt\EventLoop;
 
 /**
@@ -50,8 +51,7 @@ final class StreamTransportTest extends AsyncTestCase
      */
     private function pair(int $chunkSize = StreamTransport::DEFAULT_CHUNK_SIZE): array
     {
-        $sockets = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
-        self::assertIsArray($sockets);
+        $sockets = SocketPairs::create();
         [$first, $second] = $sockets;
         $a = StreamTransport::fromResource($first, $chunkSize);
         $b = StreamTransport::fromResource($second, $chunkSize);
@@ -590,8 +590,7 @@ final class StreamTransportTest extends AsyncTestCase
 
     public function testAChunkSizeThatIsNotPositiveIsRefused(): void
     {
-        $sockets = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
-        self::assertIsArray($sockets);
+        $sockets = SocketPairs::create();
 
         foreach ([0, -1] as $size) {
             try {

@@ -50,18 +50,19 @@ final class CommandProcess
     /**
      * @param list<string> $command
      * @param array<string, string> $environment the whole environment of the command
+     * @param bool $ownGroup Windows: start it in a process group of its own (Ctrl+C in the console does not reach it)
      *
      * @throws CommandException when it cannot be started
      */
-    public static function start(array $command, ?string $workingDirectory, array $environment): self
+    public static function start(array $command, ?string $workingDirectory, array $environment, bool $ownGroup = false): self
     {
         $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
-        foreach (self::openDescriptors() as $descriptor) {
+        foreach (PHP_OS_FAMILY === 'Windows' ? [] : self::openDescriptors() as $descriptor) {
             $descriptors[$descriptor] = ['file', '/dev/null', 'r'];
         }
         $pipes = [];
         error_clear_last();
-        $process = @proc_open($command, $descriptors, $pipes, $workingDirectory, $environment);
+        $process = @proc_open($command, $descriptors, $pipes, $workingDirectory, $environment, $ownGroup ? ['create_process_group' => true] : null);
         if ($process === false) {
             throw new CommandException(error_get_last()['message'] ?? 'proc_open failed');
         }

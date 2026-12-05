@@ -216,7 +216,7 @@ final class Member
 
         // One handshake timeout, the definition's: the connection's own timer must not cut it short (P8.4).
         $options = $definition->rpc->withHandshakeTimeout($definition->handshakeTimeout);
-        $peer = new RpcPeer($handle->transport, $this->codec, $this->reader, $this->logger, $definition->handler, $options, hello: new Hello(Protocol::VERSION, 'master', 'master', posix_getpid()));
+        $peer = new RpcPeer($handle->transport, $this->codec, $this->reader, $this->logger, $definition->handler, $options, hello: new Hello(Protocol::VERSION, 'master', 'master', \Raphp\Process\Internal\Pid::current()));
         $this->handle = $handle;
         $this->peer = $peer;
         $peer->start();

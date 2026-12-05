@@ -57,7 +57,7 @@ final class Blob implements JsonSerializable
         $file->append($bytes);
         $file->seal();
 
-        return new self($file, $file->size(), ['pid' => posix_getpid(), 'fd' => $file->descriptor(), 'name' => $name]);
+        return new self($file, $file->size(), ['pid' => \Raphp\Process\Internal\Pid::current(), 'fd' => $file->descriptor(), 'name' => $name]);
     }
 
     /**
@@ -81,7 +81,7 @@ final class Blob implements JsonSerializable
         }
         $file->seal();
 
-        return new self($file, $file->size(), ['pid' => posix_getpid(), 'fd' => $file->descriptor(), 'name' => $name]);
+        return new self($file, $file->size(), ['pid' => \Raphp\Process\Internal\Pid::current(), 'fd' => $file->descriptor(), 'name' => $name]);
     }
 
     /**

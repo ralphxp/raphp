@@ -45,6 +45,22 @@ parameters:
       message: '#^Call to an undefined method FFI::(open|write|ftruncate|close)\(\)\.$#'
       path: php/tests/Runtime/Libc/MemoryFileSecurityTest.php
       count: 5
+    # The system calls for the running program's path and a process's memory on macOS and Windows (P10.13).
+    -
+      message: '#^Call to an undefined method FFI::(_NSGetExecutablePath|GetModuleFileNameW)\(\)\.$#'
+      path: php/src/Process/Internal/ExecutablePath.php
+      count: 2
+    -
+      message: '#^Call to an undefined method FFI::(proc_pidinfo|OpenProcess|K32GetProcessMemoryInfo|CloseHandle)\(\)\.$#'
+      path: php/src/Supervisor/Internal/ProcessMemory.php
+      count: 4
+    # Windows' job object, and macOS's kqueue watch of the parent (P10.13): C functions and C structures through FFI.
+    -
+      message: '#^(Call to an undefined method FFI::(CreateJobObjectW|SetInformationJobObject|CloseHandle|OpenProcess|AssignProcessToJobObject)\(\)|Access to an undefined property FFI\\CData::\$basic|Cannot access property \$limitFlags on mixed)\.$#'
+      path: php/src/Process/Internal/WindowsJob.php
+    -
+      message: '#^(Call to an undefined method FFI::(kqueue|kevent|close)\(\)|Access to an undefined property FFI\\CData::\$(ident|filter|flags|fflags))\.$#'
+      path: php/src/Runtime/Libc/ParentDeathSignal.php
     # The shim's C functions and the status constants of its header are created by FFI at load time, so
     # static analysis cannot know them. Only the files that talk to the shim may use them, and only names
     # that start with raphp_ or RAPHP_.
