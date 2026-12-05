@@ -225,6 +225,23 @@ final class ResolverTest extends AsyncTestCase
         self::assertSame([], $this->asked);
     }
 
+    public function testLocalhostIsTheLoopbackWithoutAskingANameserver(): void
+    {
+        $server = $this->server(self::addresses(...));
+        $resolver = new Resolver(new StaticConfigLoader(new DnsConfig([$server]))); // no hosts file, as on Windows (F133)
+
+        self::assertSame(['127.0.0.1', '::1'], self::values($resolver->resolve('localhost')));
+        self::assertSame(['127.0.0.1', '::1'], self::values($resolver->resolve('LocalHost.')));
+        self::assertSame(['::1'], self::values($resolver->resolve('app.localhost', RecordType::AAAA)));
+        self::assertSame(['127.0.0.1'], self::values($resolver->resolve('app.localhost', RecordType::A)));
+        self::assertSame([], $this->asked, 'never asked of a nameserver (RFC 6761)');
+
+        $pinned = new Resolver(new StaticConfigLoader(new DnsConfig([$server], HostsFile::parse('127.0.0.2 localhost'))));
+        self::assertSame(['127.0.0.2'], self::values($pinned->resolve('localhost')), 'the hosts file still answers first');
+        $pinned->resolve('notlocalhost');
+        self::assertNotSame([], $this->asked, 'a name that only ends in localhost is asked as any other');
+    }
+
     public function testMalformedAnswersAreRefused(): void
     {
         $query = Message::query(7, 'a.test', RecordType::A);

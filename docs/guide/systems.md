@@ -41,6 +41,8 @@ Everything Raphp uses them for has a Windows way of its own (below), so nothing 
 
 **Several processes on one port** ([Several HTTP processes on one port](http-processes.md)): Linux balances connections between listeners with `SO_REUSEPORT`; macOS accepts the option but gives every connection to one listener, so there the master listens once and every process accepts from that listener. Windows serves with one process for now.
 
+**`localhost`** is the loopback on every system (`127.0.0.1`, then `::1`), and Raphp's resolver never asks a nameserver for it, even on Windows, whose hosts file leaves it out (F133). A hosts file that names it still decides.
+
 **Listening ports.** On Windows a TCP listener takes its port exclusively (`SO_EXCLUSIVEADDRUSE`): another program cannot bind the same port and take its connections, as PHP's own listeners would let it (F131). Linux and macOS refuse such a bind already.
 
 ## Streams and back-pressure

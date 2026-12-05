@@ -75,6 +75,14 @@ final class Resolver
                 return $records;
             }
         }
+        // `localhost` is the loopback, whatever the hosts file says or omits, and is never asked of a nameserver
+        // (RFC 6761, 6.3). Windows ships a hosts file with its `localhost` lines commented out and answers the name in
+        // its own resolver, so without this a lookup went to the network's nameservers and could wait seconds (F133).
+        if ($name === 'localhost' || str_ends_with($name, '.localhost')) {
+            $loopback = [RecordType::A->name => '127.0.0.1', RecordType::AAAA->name => '::1'];
+
+            return array_map(static fn(RecordType $wanted): Record => new Record($loopback[$wanted->name], $wanted, 0), $types);
+        }
 
         foreach ($this->candidates($name, $config) as $candidate) {
             $lookups = array_map(fn(RecordType $wanted): Future => $this->lookup($candidate, $wanted, $config), $types);
