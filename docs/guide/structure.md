@@ -1,20 +1,23 @@
 # Directory Structure
 
-Where the framework, the examples, the docs and the build scripts live in the repository, and how to lay out an application folder.
+Where the framework, the project template, the examples, the docs and the build scripts live in the repository, and how an application is laid out.
 
-> **Note:** applications currently live inside the repository. Raphp is not a Composer package you install into your own project ([Installation](installation.md)), and the build script only packs a folder of the repository. Put your application in a folder such as `apps/<name>/`, next to `examples/`.
+Raphp is two parts (D101): **the framework** (`raphp/framework`, this repository: the library and the `raphp` command) and **the project** (`raphp/project`, the template in `project/web/` that `raphp new` copies). Until Raphp is on Packagist, applications live inside the repository, in a folder such as `apps/<name>/`, and the repository's `bin/raphp` runs them; the build script packs a folder of the repository.
 
 ## The repository
 
 ```
 raphp/
+├── bin/raphp             the raphp command: serve, new, help (vendor/bin/raphp in an application)
 ├── php/
 │   ├── src/              the framework: namespace Raphp\ (PSR-4)
 │   └── tests/            the PHPUnit tests: namespace Raphp\Tests\
+├── project/
+│   └── web/              the project template (raphp/project) that raphp new copies; gui and mobile: planned
 ├── examples/             complete applications to read and copy
 │   ├── headless-worker/  a master and a worker, no window
 │   ├── http-server/      JSON API, static files, WebSocket feed, workers
-│   ├── web-app/          sign-up, login, forms, sessions, signed links, traces
+│   ├── web-app/          sign-up, login, forms, sessions, signed links, traces (in the template's layout)
 │   ├── hello-gui/        a window that scans a folder in a worker
 │   └── docs-site/        these docs as a website
 ├── docs/
@@ -43,9 +46,70 @@ raphp/
 
 The namespaces in `php/src` match the topics of this guide: `Core` (kernel, config, container, logging, clock), `Http`, `WebSocket`, `Supervisor`, `Worker`, `Rpc`, `Process`, `Filesystem`, `Network`, `Stream`, `Crypto`, `Async`, `Ui`, `Error`. Folders named `Internal` are not part of the public API; do not use their classes.
 
-## An application folder
+## An application
 
-The examples share one layout. `examples/http-server` is the fullest:
+`raphp new apps/shop` makes this (the `web` template, `project/web`):
+
+```
+apps/shop/
+├── bootstrap/app.php     the application: returns App::configure(...)->create()
+├── routes/web.php        the routes: returns a closure over the Routes registrar
+├── config/               the settings: each file returns an array (config/app.php is the "app" key)
+├── app/                  your classes, namespace App\ (PSR-4, in composer.json)
+│   └── Http/Controllers/
+├── .env                  this machine's values; not committed (.gitignore), not packed
+├── .env.example          the keys .env holds, committed
+├── composer.json         requires raphp/framework
+├── build.json            how to pack it (Deployment)
+└── README.md
+```
+
+None of these files requires Composer's autoloader, and there is no entry script: `vendor/bin/raphp` (or the repository's `bin/raphp --app=apps/shop`) finds the application, loads `bootstrap/app.php`, and runs a command.
+
+### The application: `bootstrap/app.php`
+
+It **returns** the application rather than running it, so the same file serves the server and every worker:
+
+```php
+return App::configure(dirname(__DIR__))
+    ->withRoutes('routes/web.php')                       // the default; several files are allowed
+    ->withConfig('config', dotEnv: '.env')               // the defaults
+    ->withWorkers(new AppWorker('mail', static function (HandlerRegistry $handlers): void {
+        $handlers->register('mail.send', static fn(RpcRequest $request): bool => /* ... */ true);
+    }, pool: 2))
+    ->withServices([ServerLimits::class => new ServerLimits(bodyBytes: 64 * 1024)])   // container definitions
+    ->withCommand('import', 'import the catalogue', static fn(App $app, array $arguments): int => 0)
+    ->create();
+```
+
+- **Workers**: `raphp serve` starts each pool as the same program again with `--role=worker`; the worker loads this file and runs the pool's closure. Its first parameter is the `HandlerRegistry` to fill; the others come from the container by type. [Defining Workers](workers.md).
+- **Services**: definitions for the container ([the container](container.md)), available by type to routes files, controllers, worker setups and commands. It also holds the `Settings`, the logger, the `HttpServer`, the `Supervisor` and the `Kernel`. A `ServerLimits` among them sets the server's limits.
+- **Commands**: `raphp import` runs the closure with the application and the arguments after the name; `raphp help` lists them. A command that serves calls `$app->serve($listen, $started)` (`examples/web-app/src/SelfCheck.php` does).
+
+### The routes: `routes/web.php`
+
+```php
+return static function (Routes $routes): void {
+    $routes->get('/', [HomeController::class, 'index'], name: 'home');
+    $routes->group(prefix: '/admin', middleware: [RequireLogin::class], name: 'admin.', routes: static function (Routes $admin): void {
+        $admin->get('/users/{id}', [UserController::class, 'show'], name: 'users.show');
+    });
+};
+```
+
+`get`, `post`, `put`, `patch`, `delete` and `match([...])` add routes. A group adds a path prefix, middleware (instances, or classes the container makes) and a name prefix; groups nest. A controller is `[Class::class, 'method']`: the container makes it once, when the route is declared, so a mistake shows at start. Raphp keeps no global state: there is no static `Route::` facade, only the registrar the file is given. [Routing](routing.md).
+
+### The settings: `config/` and `.env`
+
+Each `config/*.php` returns an array and is read by dotted keys: `$settings->get('app.name')`. `$env('KEY', default)` inside them reads the environment, then `.env`. [Configuration](configuration.md#your-own-settings).
+
+### Classes: `app/`
+
+`composer.json` maps `App\` to `app/`. Inside the repository, where the application has no `vendor/` of its own, `bin/raphp` registers that mapping itself, so nothing needs to be added to the repository's `composer.json`.
+
+## A plain entry script
+
+The template is a convention, not a requirement. The older examples (`examples/http-server`, `headless-worker`, `hello-gui`, `docs-site`) are one entry script that serves both roles:
 
 ```
 examples/http-server/
@@ -56,8 +120,6 @@ examples/http-server/
 ├── build.json     how to pack it (Deployment)
 └── README.md
 ```
-
-Copy this shape for your own application, for example `apps/shop/`.
 
 ### The entry script: `main.php`
 
@@ -84,56 +146,17 @@ $phar = Phar::running(false); // non-empty when this runs packed
 $supervisor->register(new WorkerDefinition('api', (new SelfCommand())->resolve($phar !== '' ? $phar : __FILE__)));
 ```
 
-`main.php` then `require`s `worker.php` when `WorkerArguments::isWorker($argv)` is true, as above. Registering
-`worker.php` as a command of its own works when you run from the repository, but not once the application is packed.
-[Masters and Workers](masters-and-workers.md) explains the two roles.
+The `raphp` command does exactly this for an application made from the template. [Masters and Workers](masters-and-workers.md) explains the two roles.
 
-### The worker: `worker.php`
+### Classes of a plain script: `src/`
 
-It parses the worker's command line, builds the services, and runs `WorkerRuntime`. From `examples/http-server/worker.php`:
-
-```php
-$logger = (new LoggerFactory())->create(LogLevel::Info, channel: $arguments->name);
-$container = (new ContainerBuilder())
-    ->useAttributes(false)
-    ->addDefinitions([LoggerInterface::class => $logger])
-    ->build();
-$handlers = (new AttributeHandlers($container))->build(MethodCatalog::fromClasses([PrimesService::class]));
-
-exit((new WorkerRuntime($logger))->run($arguments, $handlers));
-```
-
-The services whose methods the master calls (`PrimesService` here) live in `src/`. See [Defining Workers](workers.md).
-
-### Classes: `src/`
-
-Give your application a namespace and map it to its `src/` folder in the repository's `composer.json`. Open that
-file, find `autoload-dev`, and add one line to its `psr-4` object, next to the examples' lines:
+A plain script's namespace is mapped in the repository's `composer.json`, under `autoload-dev`, `psr-4`:
 
 ```json
-"autoload-dev": {
-    "psr-4": {
-        "Raphp\\Tests\\": "php/tests/",
-        "Raphp\\Examples\\HttpServer\\": "examples/http-server/src/",
-        "Acme\\Shop\\": "apps/shop/src/"
-    }
-}
+"Acme\\Shop\\": "apps/shop/src/"
 ```
 
-(The other examples' lines are left out here; keep them.)
-
-The key is the namespace with a trailing `\\` (backslashes doubled, as JSON needs); the value is the folder,
-relative to the repository root. Then regenerate Composer's autoloader:
-
-```sh
-composer dump-autoload
-```
-
-`Acme\Shop\Cart` now loads from `apps/shop/src/Cart.php`. Edit the file by hand: `composer config` cannot add
-autoload entries (it answers "Setting autoload-dev.psr-4... does not exist or is not supported by this command").
-
-That mapping is for running from the repository. When you pack the application, the build reads the mapping from
-`build.json` instead and makes it a real autoload in the package.
+then `composer dump-autoload`. When you pack it, the build reads the mapping from `build.json` instead.
 
 ### Static files: `public/`
 
@@ -151,12 +174,14 @@ Files the HTTP server sends as they are: HTML, CSS, JavaScript. `examples/http-s
 }
 ```
 
+An application made from the template names no `entry`: the `raphp` launcher is its entry.
+
 The keys are described in [Deployment](deployment.md#describing-the-application-buildjson).
 
 ### Optional: `raphp.json`
 
 The project manifest of [Configuration](configuration.md). None of the examples has one, because nothing in the framework needs it yet.
 
-## Small applications
+## Small programs
 
-A single `main.php` is fine to start with: the service class, the worker branch and the master in one file, as in [Your First Application](first-application.md). Split it into `worker.php` and `src/` when it grows.
+A single `main.php` is fine for a small program or a tool: the service class, the worker branch and the master in one file. For a web application, start from the template ([Your First Application](first-application.md)).

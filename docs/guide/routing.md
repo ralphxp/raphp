@@ -1,7 +1,8 @@
 # Routing
 
 A route connects an HTTP method and a path to the code that answers it. You add routes to a `Raphp\Http\HttpServer`
-before you start it.
+before you start it. In an application made from the template, `routes/web.php` does that through a registrar with
+groups and controllers: [Routes files](#routes-files-groups-and-controllers), below. The pattern rules are the same.
 
 ## Defining routes
 
@@ -143,7 +144,53 @@ Names are letters, digits and `_ . : -`, and each is used once. See [URL generat
 
 `HttpServer::websocket()` adds a `GET` route the same way, with the same pattern rules. See [WebSockets](websockets.md).
 
+## Routes files: groups and controllers
+
+An application made from the template ([Your First Application](first-application.md)) declares its routes in
+`routes/web.php`, a file that returns a closure. Its first parameter is a `Raphp\Http\Routes`; ask for anything else
+the container holds by its type:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\NoteController;
+use App\Http\Middleware\RequireLogin;
+use Raphp\Http\Routes;
+use Raphp\Http\Server\Response;
+
+return static function (Routes $routes): void {
+    $routes->get('/', static fn(): Response => new Response(body: 'home'), name: 'home');
+
+    $routes->group(prefix: '/notes', middleware: [RequireLogin::class], name: 'notes.', routes: static function (Routes $notes): void {
+        $notes->get('', [NoteController::class, 'list'], name: 'list');          // GET /notes, named notes.list
+        $notes->get('/{id}', [NoteController::class, 'show'], name: 'show');     // GET /notes/{id}
+        $notes->match(['PUT', 'PATCH'], '/{id}', [NoteController::class, 'save']);
+        $notes->delete('/{id}', [NoteController::class, 'delete'], name: 'delete');
+    });
+};
+```
+
+| Method | Adds |
+|---|---|
+| `get`, `post`, `put`, `patch`, `delete` | a route for that method (a `GET` route answers `HEAD` too) |
+| `match(['PUT', 'PATCH'], ...)` | one handler for several methods; the name goes to the first |
+| `group(routes:, prefix:, middleware:, name:)` | routes that share a path prefix, middleware and a name prefix; groups nest |
+| `middleware(...)` | middleware around every route of the server, outside any group's |
+
+- A **handler** is a closure taking the `Request`, a `RequestHandler`, or a controller `[Class::class, 'method']`.
+- A **controller** is made by the container once, when the route is declared, with what its constructor asks for,
+  and shared by every request: keep no request's state in it. A class or a method that does not exist stops the
+  start with a clear message; a controller method that returns no `Response` is answered 500 with the reason logged.
+- **Middleware** of a group runs inside the server's own, the outer group's outside the inner's. A middleware given by
+  its class is made by the container.
+- **Paths** are joined with one slash: `prefix: 'notes/'` and `'/{id}'` make `/notes/{id}`; an empty path is the
+  group's prefix itself.
+
+There is no static `Route::` facade: Raphp keeps no global state, only the registrar each routes file is given.
+
 ## See also
 
 - [Handlers](handlers.md): what runs when a route matches.
-- [`HttpServer::route()`](../api/Http.md#httpserverroute) and [`Router`](../api/Http.md#router) in the API reference.
+- [`HttpServer::route()`](../api/Http.md#httpserverroute), [`Router`](../api/Http.md#router) and [`Routes`](../api/Http.md#routes) in the API reference.

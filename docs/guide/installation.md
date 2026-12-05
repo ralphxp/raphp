@@ -2,7 +2,7 @@
 
 Raphp is an async PHP runtime: one long-running PHP process (the **master**) that never blocks, plus supervised **worker** processes for slow or risky work. It comes with an HTTP and WebSocket server, and it can open native desktop windows without a browser engine. This page gets a working copy on your machine.
 
-> **Note:** Raphp is not published on Packagist. You cannot `composer require` it. You work from a copy of the repository, and your applications live inside that copy (see [Directory Structure](structure.md)).
+> **Note:** Raphp is not published on Packagist yet. Once it is, a new application starts with `raphp new` (or `composer create-project raphp/project`) and installs the framework, `raphp/framework`, into its own `vendor/`. Until then you work from a copy of the repository, and your applications live inside that copy (see [Directory Structure](structure.md)).
 
 ## Requirements
 
@@ -92,6 +92,7 @@ Drop `--headless --scan-once` to see the real window.
 | `php examples/headless-worker/main.php demo` | a master and a worker: progress, cancellation, a crash and a restart |
 | `php examples/http-server/main.php` | a JSON API, static files and a WebSocket feed on `http://127.0.0.1:8080`, with workers |
 | `php examples/http-server/main.php --self-check` | the same server testing itself over loopback, then exiting |
+| `bin/raphp self-check --app=examples/web-app` | a whole site in the template's layout (sign-up, login, forms, signed links), testing itself |
 | `php examples/hello-gui/main.php` | a window that scans a folder in a worker (needs the shim) |
 | `php examples/docs-site/main.php` | this documentation as a website on `http://127.0.0.1:8090` |
 
@@ -106,6 +107,6 @@ make help     # every other command
 
 ## Next steps
 
-- [Your First Application](first-application.md): write a small server with a worker, step by step.
+- [Your First Application](first-application.md): `bin/raphp new apps/hello`, then a route and a worker, step by step.
 - [Directory Structure](structure.md): where things are, and where your application goes.
 - [The Event Loop](event-loop.md): the one rule of Raphp code, "do not block".

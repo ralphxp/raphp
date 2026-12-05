@@ -1,117 +1,101 @@
 # Your First Application
 
-This page builds a small program in three steps: a program that runs until you press Ctrl-C, then an HTTP route that answers JSON, then a slow computation moved into a worker process. Every step runs as shown.
+This page makes a small web application in three steps: a new application from Raphp's project template, a route that answers JSON, then a slow computation moved into a worker process. Every step runs as shown.
 
-You need a working copy first ([Installation](installation.md)). The application lives in a folder of its own inside the repository, `apps/hello/`, so that `require __DIR__ . '/../../vendor/autoload.php'` finds Composer's autoloader.
+Raphp comes as two parts (D101):
+
+- **the framework**, `raphp/framework`: the library and the `raphp` command;
+- **the project**, `raphp/project`: the template a new application starts from. Today there is one kind, `web`. A `gui` kind (desktop windows) and a `mobile` kind (cross-platform) are planned: `raphp new --gui` and `--mobile` say they are not available yet.
+
+You need a working copy of the repository first ([Installation](installation.md)). Every command below runs from its root.
+
+## Step 1: a new application
 
 ```sh
-mkdir -p apps/hello
+bin/raphp new apps/hello
 ```
 
-## Step 1: a program that runs and stops
+```
+made /path/to/raphp/apps/hello (web)
 
-Every Raphp program is run by a `Kernel`. You give `run()` a closure, your "main". The kernel runs it inside the event loop, turns Ctrl-C (SIGINT) and SIGTERM into an orderly stop, runs your shutdown hooks, and returns an exit code.
-
-Save this as `apps/hello/main.php`:
-
-```php
-<?php
-
-declare(strict_types=1);
-
-use Raphp\Core\Kernel;
-use Raphp\Core\Logging\LoggerFactory;
-use Raphp\Core\Logging\LogLevel;
-use Revolt\EventLoop;
-
-require __DIR__ . '/../../vendor/autoload.php';
-
-$logger = (new LoggerFactory())->create(LogLevel::Info, channel: 'hello');
-$kernel = new Kernel($logger);
-
-$kernel->onShutdown(static function () use ($logger): void {
-    $logger->info('goodbye');
-}, 'goodbye');
-
-exit($kernel->run(static function (Kernel $kernel) use ($logger): void {
-    $logger->info('started; press Ctrl-C to stop');
-    $timer = EventLoop::repeat(1.0, static fn() => $logger->info('tick'));
-
-    $kernel->awaitStop();
-    EventLoop::cancel($timer);
-}));
+  cd /path/to/raphp/apps/hello
+  composer install
+  vendor/bin/raphp serve
 ```
 
-Run it, wait two seconds, and press Ctrl-C:
+That is what you will run once Raphp is on Packagist: the application then installs the framework into its own `vendor/`. Inside the repository you can skip `composer install`: the repository's `bin/raphp` runs the application, and registers its `App\` classes itself because it has no `vendor/` of its own.
 
-```
-$ php apps/hello/main.php
-[2026-12-02T17:42:40.527+00:00] hello.INFO: started; press Ctrl-C to stop
-[2026-12-02T17:42:41.528+00:00] hello.INFO: tick
-[2026-12-02T17:42:42.528+00:00] hello.INFO: tick
-^C[2026-12-02T17:42:42.919+00:00] hello.NOTICE: received SIGINT, shutting down
-[2026-12-02T17:42:42.922+00:00] hello.INFO: goodbye
-$ echo $?
-130
+```sh
+bin/raphp serve --app=apps/hello
 ```
 
-- `$kernel->awaitStop()` suspends main until a stop is asked for. Without it, main would return at once and the program would end.
-- Logs go to stderr, one line per record, with times in UTC.
-- 130 is the exit code for "stopped by SIGINT". [Application Lifecycle](lifecycle.md) lists them all.
-
-## Step 2: an HTTP route that answers JSON
-
-Replace `main.php` with this. It adds an `HttpServer` with one route.
-
-```php
-<?php
-
-declare(strict_types=1);
-
-use Raphp\Http\HttpStatus;
-use Raphp\Http\Server\Request;
-use Raphp\Http\Server\Response;
-use Raphp\Core\Kernel;
-use Raphp\Core\Logging\LoggerFactory;
-use Raphp\Core\Logging\LogLevel;
-use Raphp\Http\HttpServer;
-use Raphp\Http\Router;
-
-require __DIR__ . '/../../vendor/autoload.php';
-
-$logger = (new LoggerFactory())->create(LogLevel::Info, channel: 'hello');
-$kernel = new Kernel($logger);
-
-$server = new HttpServer($logger);
-$server->route('GET', '/hello/{name}', static function (Request $request): Response {
-    $name = Router::parameters($request)['name'];
-
-    return new Response(
-        HttpStatus::OK,
-        ['content-type' => 'application/json'],
-        json_encode(['message' => "hello, {$name}"], JSON_THROW_ON_ERROR),
-    );
-});
-$server->expose('127.0.0.1:8080');
-$server->attach($kernel); // the server stops when the kernel shuts down
-
-exit($kernel->run(static function (Kernel $kernel) use ($server): void {
-    $server->start();
-    echo 'listening on http://', $server->addresses()[0], "\n";
-
-    $kernel->awaitStop();
-}));
 ```
-
-Start it, and call it from a second terminal:
-
-```
-$ php apps/hello/main.php 2>/dev/null
 listening on http://127.0.0.1:8080
 ```
 
+Open `http://127.0.0.1:8080/`, or call it from a second terminal:
+
 ```
-$ curl -i http://127.0.0.1:8080/hello/ana
+$ curl http://127.0.0.1:8080/hello/ana
+Hello, ana!
+```
+
+Press Ctrl-C to stop it (exit code 130). `--listen=127.0.0.1:9000` serves on another address; so does `APP_LISTEN` in `apps/hello/.env`.
+
+The application is these files, and nothing in them requires Composer's autoloader:
+
+```
+apps/hello/
+├── bootstrap/app.php     the application: what `raphp` loads, in the server and in every worker
+├── routes/web.php        the routes
+├── config/app.php        the settings, read as $settings->get('app.name')
+├── app/                  your classes, namespace App\ (app/Http/Controllers/HomeController.php)
+├── .env                  this machine's values (made from .env.example; not committed, not packed)
+├── .env.example
+├── composer.json         requires raphp/framework
+└── build.json            how to pack it (Deployment)
+```
+
+`bootstrap/app.php` **returns** the application rather than running it:
+
+```php
+return App::configure(dirname(__DIR__))
+    ->withRoutes('routes/web.php')
+    ->create();
+```
+
+`raphp help --app=apps/hello` lists the commands. [Directory Structure](structure.md) says what each file is for.
+
+## Step 2: a route that answers JSON
+
+Replace `apps/hello/routes/web.php` with:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use App\Http\Controllers\HomeController;
+use Raphp\Http\HttpStatus;
+use Raphp\Http\Router;
+use Raphp\Http\Routes;
+use Raphp\Http\Server\Request;
+use Raphp\Http\Server\Response;
+
+return static function (Routes $routes): void {
+    $routes->get('/', [HomeController::class, 'index'], name: 'home');
+    $routes->group(prefix: '/api', name: 'api.', routes: static function (Routes $api): void {
+        $api->get('/hello/{name}', static function (Request $request): Response {
+            $name = Router::parameters($request)['name'];
+
+            return new Response(HttpStatus::OK, ['content-type' => 'application/json'], json_encode(['message' => "hello, {$name}"], JSON_THROW_ON_ERROR));
+        }, name: 'hello');
+    });
+};
+```
+
+```
+$ curl -i http://127.0.0.1:8080/api/hello/ana
 HTTP/1.1 200 OK
 content-type: application/json
 ...
@@ -121,46 +105,29 @@ $ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8080/nowhere
 404
 ```
 
-The handler gets a `Request` and returns a `Response` (`Raphp\Http\Server`). `{name}` in the pattern is a route parameter. [Routing](routing.md) and [Responses](responses.md) cover the rest.
+- The routes file returns a closure. Its first parameter is the `Routes` registrar; ask for anything else the container holds by its type (`Settings $settings`, `LoggerInterface $logger`, your own services), and it is given.
+- `group()` adds a path prefix, a name prefix and, if you give them, middleware to the routes inside it.
+- `[HomeController::class, 'index']` is a controller: the container makes it once, when the route is declared, with what its constructor asks for (here the settings). It is shared by every request, so it keeps no request's state.
+- `{name}` is a route parameter. [Routing](routing.md) and [Responses](responses.md) cover the rest.
 
 ## Step 3: move slow work into a worker
 
 Counting the primes below ten million takes about half a second of CPU. Done inside a handler, it would freeze the whole server for that time: one process, one event loop. So it goes to a **worker**, a separate PHP process that the master starts and supervises.
 
-The same file plays both roles. The supervisor starts the worker by running this file again with `--role=worker`, so the file checks that first. Replace `main.php` with:
+Save the slow work as `apps/hello/app/PrimeService.php`:
 
 ```php
 <?php
 
 declare(strict_types=1);
 
+namespace App;
+
 use Raphp\Async\Cancellation;
-use Raphp\Http\HttpStatus;
-use Raphp\Http\Server\Request;
-use Raphp\Http\Server\Response;
-use Raphp\Core\Container\Container;
-use Raphp\Core\Kernel;
-use Raphp\Core\Logging\LoggerFactory;
-use Raphp\Core\Logging\LogLevel;
-use Raphp\Error\RpcException;
-use Raphp\Http\HttpServer;
-use Raphp\Http\Router;
-use Raphp\Process\ChannelFactory;
-use Raphp\Process\ProcessSpawner;
-use Raphp\Process\SelfCommand;
 use Raphp\Rpc\Attribute\RpcMethod;
-use Raphp\Rpc\AttributeHandlers;
-use Raphp\Rpc\MethodCatalog;
-use Raphp\Supervisor\Supervisor;
-use Raphp\Supervisor\WorkerDefinition;
-use Raphp\Worker\WorkerArguments;
-use Raphp\Worker\WorkerRuntime;
 
 use function Raphp\Async\delay;
 
-require __DIR__ . '/../../vendor/autoload.php';
-
-// The slow work. It runs in the worker process.
 final class PrimeService
 {
     #[RpcMethod('primes.count')]
@@ -177,94 +144,98 @@ final class PrimeService
             delay(0, true, $cancellation); // give the worker's event loop a turn
         }
 
-        return ['limit' => $limit, 'primes' => substr_count($sieve, "\1"), 'worker' => posix_getpid()];
+        return ['limit' => $limit, 'primes' => substr_count($sieve, "\1"), 'worker' => getmypid()];
     }
 }
-
-// Worker role: the supervisor runs this same file again with --role=worker.
-if (WorkerArguments::isWorker($argv)) {
-    $arguments = WorkerArguments::parse($argv);
-    $logger = (new LoggerFactory())->create(LogLevel::Info, channel: $arguments->name);
-    $container = new Container();
-    $handlers = (new AttributeHandlers($container))->build(MethodCatalog::fromClasses([PrimeService::class]));
-
-    exit((new WorkerRuntime($logger))->run($arguments, $handlers));
-}
-
-// Master role.
-function json(int $status, mixed $data): Response
-{
-    return new Response($status, ['content-type' => 'application/json'], json_encode($data, JSON_THROW_ON_ERROR));
-}
-
-$logger = (new LoggerFactory())->create(LogLevel::Info, channel: 'hello');
-$kernel = new Kernel($logger);
-
-$supervisor = new Supervisor(new ProcessSpawner(new ChannelFactory(), $logger), $logger);
-$phar = Phar::running(false); // non-empty when this runs packed (see Deployment)
-$supervisor->register(new WorkerDefinition('primes', (new SelfCommand())->resolve($phar !== '' ? $phar : __FILE__)));
-$kernel->onShutdown(static fn() => $supervisor->stop(), 'workers');
-
-$server = new HttpServer($logger);
-$server->route('GET', '/hello/{name}', static function (Request $request): Response {
-    $name = Router::parameters($request)['name'];
-
-    return json(HttpStatus::OK, ['message' => "hello, {$name}"]);
-});
-$server->route('GET', '/primes/{limit}', static function (Request $request) use ($supervisor): Response {
-    $limit = filter_var(Router::parameters($request)['limit'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 2, 'max_range' => 10_000_000]]);
-    if ($limit === false) {
-        return json(HttpStatus::UNPROCESSABLE_ENTITY, ['error' => 'limit must be a number from 2 to 10000000']);
-    }
-
-    try {
-        return json(HttpStatus::OK, $supervisor->call('primes', 'primes.count', ['limit' => $limit], timeout: 30.0));
-    } catch (RpcException $error) {
-        return json(HttpStatus::SERVICE_UNAVAILABLE, ['error' => $error->getMessage()]);
-    }
-});
-$server->expose('127.0.0.1:8080');
-$server->attach($kernel); // registered after the workers' hook, so it stops first
-
-exit($kernel->run(static function (Kernel $kernel) use ($supervisor, $server): void {
-    $supervisor->start();
-    $server->start();
-    echo 'listening on http://', $server->addresses()[0], " (master pid ", getmypid(), ")\n";
-
-    $kernel->awaitStop();
-}));
 ```
 
-Start it and call the new route. The `worker` field shows that another process did the work:
+Declare a pool of workers for it in `apps/hello/bootstrap/app.php`:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use App\PrimeService;
+use Psr\Container\ContainerInterface;
+use Raphp\Core\App;
+use Raphp\Core\App\AppWorker;
+use Raphp\Rpc\AttributeHandlers;
+use Raphp\Rpc\HandlerRegistry;
+use Raphp\Rpc\MethodCatalog;
+
+return App::configure(dirname(__DIR__))
+    ->withRoutes('routes/web.php')
+    ->withWorkers(new AppWorker('primes', static function (HandlerRegistry $handlers, ContainerInterface $container): void {
+        (new AttributeHandlers($container))->register($handlers, MethodCatalog::fromClasses([PrimeService::class]));
+    }, pool: 2))
+    ->create();
+```
+
+And call it from a route: add this inside the `/api` group of `routes/web.php`, with `use Raphp\Supervisor\Supervisor;` and `use Raphp\Error\RpcException;` at the top:
+
+```php
+        $api->get('/primes/{limit}', static function (Request $request) use ($supervisor): Response {
+            $limit = filter_var(Router::parameters($request)['limit'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 2, 'max_range' => 10_000_000]]);
+            if ($limit === false) {
+                return new Response(HttpStatus::UNPROCESSABLE_ENTITY, ['content-type' => 'application/json'], '{"error":"limit must be a number from 2 to 10000000"}');
+            }
+            try {
+                return new Response(HttpStatus::OK, ['content-type' => 'application/json'], json_encode($supervisor->call('primes', 'primes.count', ['limit' => $limit], timeout: 30.0), JSON_THROW_ON_ERROR));
+            } catch (RpcException $error) {
+                return new Response(HttpStatus::SERVICE_UNAVAILABLE, ['content-type' => 'application/json'], json_encode(['error' => $error->getMessage()], JSON_THROW_ON_ERROR));
+            }
+        });
+```
+
+The routes closure now needs the supervisor, so ask for it, and hand it to the group:
+
+```php
+return static function (Routes $routes, Supervisor $supervisor): void {
+    // ...
+    $routes->group(prefix: '/api', name: 'api.', routes: static function (Routes $api) use ($supervisor): void {
+```
+
+Start it again and call the new route. The `worker` field shows that another process did the work:
 
 ```
-$ php apps/hello/main.php 2>/dev/null
-listening on http://127.0.0.1:8080 (master pid 427356)
-```
-
-```
-$ curl http://127.0.0.1:8080/primes/5000000
+$ curl http://127.0.0.1:8080/api/primes/5000000
 {"limit":5000000,"primes":348513,"worker":427359}
-$ curl -w ' %{http_code}\n' http://127.0.0.1:8080/primes/abc
+$ curl -w ' %{http_code}\n' http://127.0.0.1:8080/api/primes/abc
 {"error":"limit must be a number from 2 to 10000000"} 422
 ```
 
-While a ten-million call was running (0.55 s), a request to `/hello/ana` was answered in under a millisecond: the master only waits for the answer, and its loop stays free.
+While a ten-million call runs, `/api/hello/ana` is answered at once: the master only waits for the answer, and its loop stays free.
 
 What the new parts do:
 
-- `#[RpcMethod('primes.count')]` names a method the master can call. Its parameters are filled by name from the call's array. A `Cancellation` parameter is given by the framework.
-- `WorkerRuntime::run()` serves the calls until the master says goodbye.
-- `Supervisor::register()` declares the worker; `start()` launches it. If it crashes, the supervisor starts it again.
-- `$supervisor->call()` suspends the handler until the worker answers. Every failure is an `RpcException`.
-- The shutdown hooks run last registered first: on Ctrl-C the server stops first, then the worker is ended in order.
+- `AppWorker('primes', ..., pool: 2)` declares two worker processes. `raphp serve` starts them as **itself** again, with `--role=worker`: the worker loads the same `bootstrap/app.php` and runs the closure, whose first parameter is the `HandlerRegistry` to fill (the others come from the container).
+- `#[RpcMethod('primes.count')]` names a method the master can call; its parameters are filled by name from the call's array. A `Cancellation` parameter is given by the framework.
+- `$supervisor->call()` suspends the handler until a worker answers. Every failure is an `RpcException`. If a worker crashes, the supervisor starts it again.
+- On Ctrl-C the server stops first, then the workers are ended in order.
 
-With logs shown, Ctrl-C prints the server stopping, the worker draining (`"type":"draining"`), and the worker exiting. One of those lines is a `hello.WARNING: worker output` record holding the worker's `INFO` line "the worker ends: its master closed the connection". It is not an error: the master logs everything a worker writes to stderr at `warning` level ([Logging](logging.md#logs-from-workers)).
+## Settings and `.env`
+
+`config/app.php` returns an array; each file of `config/` is a key, so `$settings->get('app.name')` is its `name`:
+
+```php
+return [
+    'name' => $env('APP_NAME', 'Raphp'),
+    'debug' => $env('APP_DEBUG', false),
+    'listen' => $env('APP_LISTEN', '127.0.0.1:8080'),
+];
+```
+
+`$env('KEY', default)` reads the process's environment first, then `.env`; the words `true`, `false` and `null` become those values. `.env` is one `KEY=value` a line, with quotes and `#` comments, and nothing that runs or expands. [Configuration](configuration.md#your-own-settings) has the rules.
+
+## Without the template
+
+The template is a convention, not a requirement. A single PHP file that requires the autoloader, makes a `Kernel`, an `HttpServer` and a `Supervisor` and runs them still works; `examples/http-server/main.php` is built that way. [Masters and Workers](masters-and-workers.md) and [Application Lifecycle](lifecycle.md) explain the parts the `raphp` command puts together for you.
 
 ## Next steps
 
 - [Masters and Workers](masters-and-workers.md): why the work is split this way.
 - [Defining Workers](workers.md) and [Calling Workers](calling-workers.md): progress, cancellation, errors, pools.
 - [Routing](routing.md), [Handlers](handlers.md) and [Middleware](middleware.md): more of the HTTP server.
-- [Directory Structure](structure.md): splitting this file into `src/` classes and `worker.php`.
+- [Directory Structure](structure.md): what each file of the application is for.
 - [Deployment](deployment.md): turning `apps/hello` into a phar or a single executable.

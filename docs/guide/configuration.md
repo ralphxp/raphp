@@ -141,15 +141,59 @@ A worker inherits the master's environment, plus the `environment` array of its 
 
 ## Your own settings
 
-There is no place for application settings in `raphp.json`: unknown keys are refused. Raphp has no `.env` loader and no settings class either. Until there is, use one of these:
+An application made from the template ([Your First Application](first-application.md)) keeps its settings in `config/`
+and this machine's values in `.env`. Both are read once, at start, the same way in the master and in every worker.
 
-- **Environment variables**, read in your entry script with `getenv()` and passed to your classes' constructors. A worker inherits them.
-- **Command-line options**, as the examples do (`--listen=`, `--workers=`). A worker gets the options you list in `extraArguments` of its `WorkerDefinition`, in `WorkerArguments::$options`.
-- **Your own JSON or PHP file**, read once at start, before the event loop runs (reading a small file then does no harm).
+**`config/*.php`** each return an array; the file name is the key (`config/app.php` is `app`), read by dotted keys
+through `Raphp\Core\App\Settings`, which the container gives to anything that asks for it by type:
 
-Whichever you pick, read it in one place and pass plain values on, so that tests can pass their own.
+```php
+// config/mail.php
+return [
+    'host' => $env('MAIL_HOST', 'localhost'),
+    'port' => (int) $env('MAIL_PORT', 25),
+    'tls' => $env('MAIL_TLS', true),
+];
+```
+
+```php
+$settings->get('mail.host');            // 'localhost', or MAIL_HOST
+$settings->get('mail.timeout', 10.0);   // the default: no such key
+```
+
+Settings are immutable once loaded. A file name is lower case (letters, digits, `-` and `_`); a file that returns
+anything but an array stops the start, with every such problem listed.
+
+**`$env('KEY', default)`** is the only way to the environment the files are given: it reads the process's environment
+first, then `.env`, then the default. The words `true`, `false` and `null`, in any case, become those values. There is
+no global `env()` function.
+
+**`.env`** is read strictly, as data, never as a script:
+
+- one `KEY=value` a line; blank lines and lines starting with `#` are skipped;
+- a key is a letter or `_`, then letters, digits and `_`; a key given twice is refused;
+- an unquoted value is trimmed, and ` #` starts a comment; `'single quotes'` are taken as written; `"double quotes"`
+  know `\n`, `\t`, `\"` and `\\`;
+- `$` is an ordinary character: no interpolation, no command substitution; `export KEY=value` is refused.
+
+A mistake stops the start with the file and the line, never the value (it may be a secret):
+
+```
+raphp: Invalid configuration (/path/to/app/.env):
+  - line 2: APP_NAME is given twice
+```
+
+`.env` is not committed (the template's
+`.gitignore`) and not packed by the build unless `build.json` says `"env": true`; give a packed program its values in
+its environment.
+
+A program that does not use the template can still read settings its own way: environment variables with `getenv()`,
+command-line options (a worker gets the ones you list in `extraArguments` of its `WorkerDefinition`), or
+`Settings::load($directory, getenv(), DotEnv::load($file))` itself. Whichever you pick, read it in one place and pass
+plain values on, so that tests can pass their own.
 
 ## See also
 
 - [`ConfigLoader`](../api/Core-Config.md#configloader) and [`Config`](../api/Core-Config.md#config) in the API reference.
+- [`Settings`](../api/Core-App.md#settings) and [`DotEnv`](../api/Core-App.md#dotenv) in the API reference.
 - [Logging](logging.md) for log levels and the log format.
