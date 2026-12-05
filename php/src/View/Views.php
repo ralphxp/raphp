@@ -61,11 +61,12 @@ final class Views
                 continue;
             }
             $name = str_replace('\\', '/', substr($file->getPathname(), \strlen($directory) + 1, -4));
+            $path = "{$directory}/{$name}.php"; // as the other messages name it, with / on every system
             $source = file_get_contents($file->getPathname());
             if ($source === false) {
-                throw new ViewException("{$file->getPathname()} cannot be read");
+                throw new ViewException("{$path} cannot be read");
             }
-            $views[$name] = Compiler::compile($source, $file->getPathname());
+            $views[$name] = Compiler::compile($source, $path);
         }
         ksort($views);
 
