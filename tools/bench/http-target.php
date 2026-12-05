@@ -3,7 +3,7 @@
 /**
  * A server to measure (plan P10.1), in one of three layers, so the cost of each shows as the difference:
  *
- *   php tools/bench/http-target.php --mode=raw|amp|raphp [--listen=127.0.0.1:0]
+ *   php tools/bench/http-target.php --mode=raw|amp|raphp [--listen=127.0.0.1:0] [--dsn=DSN --db-workers=4]
  *
  * raw    Revolt and a listening socket only: reads a request up to its blank line, answers it, keeps the connection.
  *        No HTTP parsing to speak of. The floor that any server on this loop pays.
@@ -14,6 +14,8 @@
  *   GET /hello        17 bytes of JSON
  *   GET /wait?ms=N    the same after N milliseconds (default 50), without blocking the loop
  *   GET /cpu?n=N      the SHA-256 of a 64-byte block chained N times (default 2000), as hex
+ *   GET /db           20 rows of the table `items` from a random place, as JSON (plan P11.3; raphp mode with --dsn
+ *                     only): the query runs in a pool of database workers (`Raphp\Database`), --db-workers of them
  *
  * Prints `READY <address> <pid>` on stdout once it listens. SIGTERM or SIGINT end it (Ctrl+C on Windows). Runs on
  * Linux, macOS and Windows.
@@ -32,29 +34,44 @@ use Psr\Log\NullLogger;
 
 use function Raphp\Async\delay;
 
+use Raphp\Database\Database;
 use Raphp\Http\HttpServer;
 use Raphp\Http\Server\Request;
 use Raphp\Http\Server\Response;
 use Raphp\Http\ServerLimits;
+use Raphp\Process\ChannelFactory;
+use Raphp\Process\ProcessSpawner;
+use Raphp\Process\SelfCommand;
+use Raphp\Supervisor\Supervisor;
+use Raphp\Supervisor\WorkerDefinition;
 use Revolt\EventLoop;
 
 require __DIR__ . '/../../vendor/autoload.php';
 
 $mode = 'raphp';
 $listen = '127.0.0.1:0';
+$dsn = null;
+$dbWorkers = 4;
 foreach (array_slice($argv ?? [], 1) as $argument) {
     if (str_starts_with($argument, '--mode=')) {
         $mode = substr($argument, 7);
     } elseif (str_starts_with($argument, '--listen=')) {
         $listen = substr($argument, 9);
+    } elseif (str_starts_with($argument, '--dsn=')) {
+        $dsn = substr($argument, 6);
+    } elseif (str_starts_with($argument, '--db-workers=')) {
+        $dbWorkers = max(1, (int) substr($argument, 13));
     } else {
-        fwrite(STDERR, "usage: http-target.php --mode=raw|amp|raphp [--listen=HOST:PORT]\n");
+        fwrite(STDERR, "usage: http-target.php --mode=raw|amp|raphp [--listen=HOST:PORT] [--dsn=DSN --db-workers=N]\n");
 
         exit(2);
     }
 }
 
 const HELLO = '{"hello":"world"}';
+
+/** The query of GET /db, the same for PHP-FPM's script (http-compare.php). */
+const ITEMS = 'SELECT id, name, price FROM items WHERE id > ? ORDER BY id LIMIT 20';
 
 function waitMs(string $query): float
 {
@@ -176,14 +193,26 @@ if ($mode === 'raw') {
             return new Response($status, ['content-type' => 'application/json'], $body);
         });
     }
+    $supervisor = null;
+    if ($dsn !== null) {
+        $supervisor = new Supervisor(new ProcessSpawner(new ChannelFactory(), new NullLogger()), new NullLogger());
+        $supervisor->register(new WorkerDefinition('db', (new SelfCommand())->resolve(__DIR__ . '/db-worker.php'), pool: $dbWorkers, extraArguments: ["--dsn={$dsn}"]));
+        $db = new Database($supervisor);
+        $server->route('GET', '/db', static fn(): Response => new Response(200, ['content-type' => 'application/json'], json_encode($db->query(ITEMS, [random_int(0, 980)]), JSON_THROW_ON_ERROR)));
+    }
     $server->expose($listen);
-    $start = static function () use ($server): string {
+    $start = static function () use ($server, $supervisor): string {
+        if ($supervisor !== null) {
+            $supervisor->start();
+            $supervisor->awaitReady('db');
+        }
         $server->start();
 
         return $server->addresses()[0];
     };
-    $stop = static function () use ($server): void {
+    $stop = static function () use ($server, $supervisor): void {
         $server->stop();
+        $supervisor?->stop();
         EventLoop::getDriver()->stop();
     };
 } else {

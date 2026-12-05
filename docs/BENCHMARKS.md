@@ -322,6 +322,54 @@ The `wait` rows cost more CPU than at P10.4 (Raphp 390 against 230 µs), and the
 
 **The soaks**, the same day: `http-soak.php` (5,000 warm-up and 45,000 measured requests at 100 concurrent): bare 7,301 requests/s, `--web` 5,031, no failure in either; resident growth 72 KiB each, `memory_get_usage()` +10.4 and +10.6 KiB, against 4 MiB and 256 KiB: pass. (Checkpoint 9's 772 and 698 were its PHP load client's limit, F108.) The UI soak (`ui-soak.php`, headless shim): resident +4 KiB, `memory_get_usage()` −1.9 KiB: pass. h2spec over TLS: every case passed (`H2specTest`). The smuggling suite (the HTTP/1.1 parser's 43 tests) passes, and the parser fuzzer ran 200,000 inputs in 3.3 s with no failure.
 
+## The read-only benchmark: PostgreSQL rows as JSON (plan P11.3, 2026-12-05)
+
+`php tools/bench/http-compare.php --servers=raphp,fpm1,fpm4 --endpoints=hello,wait,db`, the method of Checkpoint 10:
+
+- the median of three 10 s runs after a 5 s warm-up;
+- 50 keep-alive connections, oha 1.17.0;
+- PHP 8.5.12 with OPcache and no JIT, the `stream_select` loop;
+- four cores, on mains power.
+
+The load average was 2.1 at the start and 7.2 at the end (a desktop session with a browser and a video player). Raw JSON: `docs/bench/http-compare-2026-12-05-p11.3.json`.
+
+**What `db` does.** `GET /db` runs `SELECT id, name, price FROM items WHERE id > ? ORDER BY id LIMIT 20` from a random place in a 1,000-row table and answers the rows as JSON (about 900 bytes).
+
+- **The database.** The harness starts a private PostgreSQL 18.3 for it (a Unix socket, durability off) and seeds the table.
+- **Raphp** runs one HTTP process and four database workers (`Raphp\Database`, `--db-workers=4`).
+- **PHP-FPM** runs the same query with PDO from each PHP process, over a **persistent** connection. That is FPM's best case: a new connection per request would cost it more.
+- **PostgreSQL's own CPU** is counted for neither side.
+
+| server | path | req/s | spread | p50 ms | p99 ms | CPU µs/req | RSS MiB |
+|---|---|---|---|---|---|---|---|
+| raphp | hello | 8,502 | 7 % | 5.62 | 12.44 | 109.7 | 302.1 |
+| raphp | wait | 974 | 1 % | 50.85 | 54.99 | 407.5 | 302.5 |
+| raphp | **db** | **2,778** | 4 % | 17.61 | **30.98** | 653.0 | 303.7 |
+| fpm1 | hello | 6,350 | 11 % | 7.34 | 17.82 | 128.6 | 71.3 |
+| fpm1 | wait | 15 | 0 % | 2,553.95 | 4,956.82 | 952.4 | 71.8 |
+| fpm1 | db | 1,678 | 11 % | 28.49 | 51.39 | 289.0 | 73.1 |
+| fpm4 | hello | 4,043 | 4 % | 12.10 | 21.33 | 291.0 | 136.6 |
+| fpm4 | wait | 74 | 0 % | 638.46 | 1,151.40 | 733.7 | 138.5 |
+| fpm4 | **db** | **2,723** | 43 % | 14.33 | 42.79 | **402.3** | 141.7 |
+
+- **Throughput.** One Raphp process with four database workers served as many database requests as four FPM processes: 2,778 against 2,723 requests/s. Its p99 was lower (31 against 43 ms), and it served 1.7 times what one FPM process did.
+- **CPU.** Raphp used more CPU per database request: 653 µs, against 402 µs for four FPM processes and 289 µs for one (F135).
+- **Memory.** The RSS column does not compare fairly. Raphp's rows include its four database workers, which ran for every endpoint. RSS also counts shared pages once in each process (F50).
+- **Noise.** The machine was busier than at Checkpoint 10: `fpm4 hello` gave 4,043 requests/s here against 7,908 then. The 43 % spread of `fpm4 db` is the load rising during its runs. Compare the rows of this table with each other, not with earlier tables.
+
+**Where Raphp's CPU goes (F135).** Measured separately, with the same query and 50 requests in flight:
+
+- **The master spent about 500 µs per database request.**
+  - About 100 µs is the HTTP request itself (`hello`).
+  - 60 to 130 µs is the call to a worker with its 20 rows (`Supervisor::call()`, measured without HTTP).
+  - The rest is what any request that waits costs on the `stream_select` loop. Compare `wait` (407 µs) with `hello` (110 µs); the bare loop showed the same gap at Checkpoint 10.
+- **The database workers spent 300 to 400 µs per request**: PDO, and encoding the answer.
+
+At about 500 µs a request, one master process tops out near 2,000 to 2,800 requests/s. Here the master's core is the limit, not the workers. Two ways to lower it, neither tried yet:
+
+- **A loop driver that costs less per wake-up**: `ext-ev` or `ext-uv`, which Revolt uses when present. Installing one needs your word.
+- **Several HTTP processes on one port** (P10.5), to use the other cores.
+
 ## Findings
 
 - **F48 (measured, P2.13): the queues are bounded by message count, not bytes.** Several large calls in flight make the master's memory grow linearly with their number, with no limit but PHP's `memory_limit`. The cap on a single message (8 MiB) is the only byte limit. I have **not** changed anything. A byte budget for the outbound queue (and for the bytes of calls in flight) is the obvious fix; it is a design change to decide, not a tuning. It is recorded as risk R26. **Addressed at P8.3 (D84, proposed):** see the table after section L.

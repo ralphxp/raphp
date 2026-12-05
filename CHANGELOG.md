@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- The read-only benchmark (plan P11.3): `tools/bench/http-compare.php --endpoints=db` serves 20 rows of a PostgreSQL table as JSON from Raphp (with database workers) and from nginx + PHP-FPM (PDO), against a private PostgreSQL the script starts. Results in [BENCHMARKS](docs/BENCHMARKS.md).
 - `withDatabase()` (plan P11.2c): an application turns PostgreSQL on in `bootstrap/app.php` and gives `DATABASE_URL`; the template has `config/database.php`, and the guide a [Databases](docs/guide/databases.md) page.
 - `Raphp\Database` (plan P11.2b, D102 proposed): PostgreSQL through a pool of database workers. `Database::query()`, `first()`, `value()`, `execute()` and `transaction(Closure)` in the master; `PdoHandlers` in the workers (prepared statements kept, a lost connection opened again); `DatabaseException` with the SQLSTATE and no values.
 - `Supervisor::lease()` (plan P11.2a): one member of a pool held for a run of calls that must reach the same process, such as a database transaction (`Raphp\Supervisor\Lease`: `call()`, `release()`).

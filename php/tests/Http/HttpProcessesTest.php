@@ -57,7 +57,9 @@ final class HttpProcessesTest extends AsyncTestCase
         self::assertCount(3, $pids);
 
         $seen = [];
-        for ($i = 0; $i < 300 && count($seen) < 3; $i++) {
+        // until every process has answered, for up to 10 s: with an inherited listener the process that wakes first
+        // accepts, and on a busy machine one may lose a few hundred times in a row
+        for ($deadline = microtime(true) + 10.0; count($seen) < 3 && microtime(true) < $deadline;) {
             $seen[(int) $this->get('/pid')] = true;
         }
         ksort($seen);

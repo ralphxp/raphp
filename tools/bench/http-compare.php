@@ -2,16 +2,22 @@
 
 /**
  * The HTTP benchmark of plan P10.1: the servers of `http-target.php` (raw, amp, raphp) and nginx + PHP-FPM, side by
- * side, under the same load from oha.
+ * side, under the same load from oha. With the endpoint `db`, the read-only benchmark of plan P11.3 too.
  *
  *   php tools/bench/http-compare.php [--servers=raw,amp,raphp,fpm1,fpm4] [--endpoints=hello,wait,cpu]
  *                                    [--seconds=10] [--runs=3] [--warmup=5] [--connections=50] [--idle=1000]
- *                                    [--json=FILE]
+ *                                    [--db-workers=4] [--json=FILE]
  *
  * --servers      which to measure: raw, amp, raphp (one PHP process each), fpm1 and fpm4 (nginx, one worker process,
  *                in front of PHP-FPM with 1 or 4 PHP processes)
  * --endpoints    hello (17 bytes), wait (an answer after 50 ms), cpu (2,000 chained SHA-256 hashes); also missing
- *                (a 404, not in the default list: it checks that only answers of 200 are counted)
+ *                (a 404, not in the default list: it checks that only answers of 200 are counted), and db (P11.3: 20
+ *                rows of a 1,000-row table in PostgreSQL from a random place, as JSON; raphp, fpm1 and fpm4 only). For
+ *                db, a private PostgreSQL is started in a temporary folder (initdb and postgres on the PATH, or in
+ *                /usr/lib/postgresql/<version>/bin), reached by a Unix socket, durability off; its own CPU is not
+ *                counted for any server
+ * --db-workers   raphp's database workers for db (their CPU and memory are counted with the server's); PHP-FPM
+ *                connects from each of its PHP processes, with a persistent PDO connection (its best case)
  * --seconds      how long each measurement runs
  * --runs         measurements per server and endpoint; the median is reported, with the spread (max-min)/median
  * --warmup       seconds of load before the first measurement (the first seconds run measurably slower)
@@ -28,7 +34,8 @@ declare(strict_types=1);
 require __DIR__ . '/../../vendor/autoload.php';
 
 const TARGET = __DIR__ . '/http-target.php';
-const PATHS = ['hello' => '/hello', 'wait' => '/wait?ms=50', 'cpu' => '/cpu?n=2000', 'missing' => '/missing'];
+const PATHS = ['hello' => '/hello', 'wait' => '/wait?ms=50', 'cpu' => '/cpu?n=2000', 'missing' => '/missing', 'db' => '/db'];
+const ITEMS = 'SELECT id, name, price FROM items WHERE id > ? ORDER BY id LIMIT 20'; // as http-target.php's
 
 $servers = ['raw', 'amp', 'raphp', 'fpm1', 'fpm4'];
 $endpoints = ['hello', 'wait', 'cpu'];
@@ -38,6 +45,7 @@ $warmup = 5;
 $connections = 50;
 $idle = 1000;
 $jsonFile = null;
+$dbWorkers = 4;
 foreach (array_slice($argv ?? [], 1) as $argument) {
     [$name, $value] = array_pad(explode('=', $argument, 2), 2, '');
     match ($name) {
@@ -49,6 +57,7 @@ foreach (array_slice($argv ?? [], 1) as $argument) {
         '--connections' => $connections = max(1, (int) $value),
         '--idle' => $idle = max(0, (int) $value),
         '--json' => $jsonFile = $value,
+        '--db-workers' => $dbWorkers = max(1, (int) $value),
         default => usage("unknown argument {$argument}"),
     };
 }
@@ -290,14 +299,33 @@ function measure(string $oha, string $url, int $seconds, int $connections, array
 }
 
 /**
+ * A private PostgreSQL for the endpoint db, with the table `items` (1,000 rows); stopped when this script ends.
+ */
+function startDatabase(): string
+{
+    try {
+        $database = \Raphp\Tests\Support\PostgresServer::start();
+    } catch (Throwable $e) {
+        usage('the db endpoint needs PostgreSQL (initdb, postgres) and pdo_pgsql: ' . $e->getMessage());
+    }
+    register_shutdown_function(static fn() => $database->stop());
+    $pdo = $database->pdo();
+    $pdo->exec('CREATE TABLE items (id int PRIMARY KEY, name text NOT NULL, price numeric(8,2) NOT NULL)');
+    $pdo->exec("INSERT INTO items SELECT i, 'item ' || i, (i * 37 % 10000) / 100.0 FROM generate_series(1, 1000) AS i");
+    $pdo->exec('VACUUM ANALYZE items');
+
+    return $database->dsn();
+}
+
+/**
  * Starts a server.
  *
  * @return array{stop: Closure(): void, address: string, php: list<int>}
  */
-function startServer(string $server): array
+function startServer(string $server, ?string $dsn = null, int $dbWorkers = 4): array
 {
     if (!str_starts_with($server, 'fpm')) {
-        [$process, $pipes] = spawn([PHP_BINARY, TARGET, '--mode=' . $server]);
+        [$process, $pipes] = spawn([PHP_BINARY, TARGET, '--mode=' . $server, ...($dsn !== null && $server === 'raphp' ? ["--dsn={$dsn}", "--db-workers={$dbWorkers}"] : [])]);
         $line = '';
         $read = [$pipes[1]];
         $w = $e = null;
@@ -310,7 +338,7 @@ function startServer(string $server): array
             exit(1);
         }
 
-        return ['stop' => static fn() => stopProcess($process), 'address' => $m[1], 'php' => [(int) $m[2]]];
+        return ['stop' => static fn() => stopProcess($process), 'address' => $m[1], 'php' => withChildren((int) $m[2])]; // with its database workers
     }
 
     $children = $server === 'fpm4' ? 4 : 1;
@@ -321,6 +349,8 @@ function startServer(string $server): array
     file_put_contents("{$dir}/www/hello.php", "<?php\n{$answer}\$b = '{\"hello\":\"world\"}'; header('content-length: ' . strlen(\$b)); echo \$b;\n");
     file_put_contents("{$dir}/www/wait.php", "<?php\n{$answer}usleep(max(0, min(10000, (int) (\$_GET['ms'] ?? 50))) * 1000); \$b = '{\"hello\":\"world\"}'; header('content-length: ' . strlen(\$b)); echo \$b;\n");
     file_put_contents("{$dir}/www/cpu.php", "<?php\n{$answer}\$h = str_repeat(\"\\0\", 64); for (\$i = 0, \$n = max(1, min(1000000, (int) (\$_GET['n'] ?? 2000))); \$i < \$n; ++\$i) { \$h = hash('sha256', \$h); } header('content-length: ' . strlen(\$h)); echo \$h;\n");
+    $db = $dsn === null ? '' : var_export($dsn, true);
+    file_put_contents("{$dir}/www/db.php", "<?php\n{$answer}\$pdo = new PDO({$db}, null, null, [PDO::ATTR_PERSISTENT => true, PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION, PDO::ATTR_EMULATE_PREPARES => false]); \$s = \$pdo->prepare(" . var_export(ITEMS, true) . "); \$s->execute([random_int(0, 980)]); \$b = json_encode(\$s->fetchAll(PDO::FETCH_ASSOC), JSON_THROW_ON_ERROR); header('content-length: ' . strlen(\$b)); echo \$b;\n");
     file_put_contents("{$dir}/fpm.conf", "[global]\npid = {$dir}/fpm.pid\nerror_log = {$dir}/fpm.log\ndaemonize = no\n[www]\nlisten = {$dir}/fpm.sock\npm = static\npm.max_children = {$children}\n");
     $socket = stream_socket_server('tcp://127.0.0.1:0');
     if ($socket === false) {
@@ -328,7 +358,7 @@ function startServer(string $server): array
     }
     $address = (string) stream_socket_get_name($socket, false);
     fclose($socket);
-    file_put_contents("{$dir}/nginx.conf", "worker_processes 1;\npid {$dir}/nginx.pid;\nerror_log {$dir}/nginx.log;\nevents { worker_connections 4096; }\nhttp {\n access_log off;\n client_body_temp_path {$dir}/tmp; proxy_temp_path {$dir}/tmp; fastcgi_temp_path {$dir}/tmp; uwsgi_temp_path {$dir}/tmp; scgi_temp_path {$dir}/tmp;\n server {\n  listen {$address};\n  location ~ ^/(hello|wait|cpu)\$ { include /etc/nginx/fastcgi_params; fastcgi_param SCRIPT_FILENAME {$dir}/www/\$1.php; fastcgi_pass unix:{$dir}/fpm.sock; }\n }\n}\n");
+    file_put_contents("{$dir}/nginx.conf", "worker_processes 1;\npid {$dir}/nginx.pid;\nerror_log {$dir}/nginx.log;\nevents { worker_connections 4096; }\nhttp {\n access_log off;\n client_body_temp_path {$dir}/tmp; proxy_temp_path {$dir}/tmp; fastcgi_temp_path {$dir}/tmp; uwsgi_temp_path {$dir}/tmp; scgi_temp_path {$dir}/tmp;\n server {\n  listen {$address};\n  location ~ ^/(hello|wait|cpu|db)\$ { include /etc/nginx/fastcgi_params; fastcgi_param SCRIPT_FILENAME {$dir}/www/\$1.php; fastcgi_pass unix:{$dir}/fpm.sock; }\n }\n}\n");
     [$fpm] = spawn([findProgram('php-fpm', ['/usr/sbin/php-fpm']) ?? usage('php-fpm is not installed'), '-F', '-y', "{$dir}/fpm.conf"]);
     for ($i = 0; $i < 100 && !file_exists("{$dir}/fpm.sock"); ++$i) {
         usleep(50_000);
@@ -364,11 +394,15 @@ $machine = ['os' => PHP_OS_FAMILY . ' ' . php_uname('m'), 'cpus' => cpuCount(), 
 fwrite(STDOUT, sprintf("%s, %d CPUs, PHP %s, OPcache %s, JIT %s, ext-uv %s, %s; %d warm-up s, %d runs of %d s, %d connections; median run\n\n", $machine['os'], $machine['cpus'], $machine['php'], $machine['opcache'] ? 'on' : 'off', ($machine['jit'] === '' ? 'off' : $machine['jit']), $machine['uv'] ? 'yes' : 'no', $machine['oha'], $warmup, $runs, $seconds, $connections));
 fwrite(STDOUT, sprintf("%-7s %-6s %10s %7s %9s %9s %12s %10s %11s\n", 'server', 'path', 'req/s', 'spread', 'p50 ms', 'p99 ms', 'CPU µs/req', 'RSS MiB', 'KiB/idle'));
 
+$dsn = in_array('db', $endpoints, true) ? startDatabase() : null;
 foreach ($servers as $server) {
-    $started = startServer($server);
+    $started = startServer($server, $dsn, $dbWorkers);
     $base = 'http://' . $started['address'];
     $idleKib = str_starts_with($server, 'fpm') ? null : idleCost($started['address'], $idle, $started['php']);
     foreach ($endpoints as $endpoint) {
+        if ($endpoint === 'db' && in_array($server, ['raw', 'amp'], true)) {
+            continue; // the bare layers have no database
+        }
         $url = $base . PATHS[$endpoint];
         if ($warmup > 0) {
             load($oha, $url, $warmup, $connections);
