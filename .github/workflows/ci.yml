@@ -38,3 +38,39 @@ jobs:
 
       - name: Run every check
         run: make check
+
+  # The headless server on macOS and Windows (plan P10.13, D94; added on your word, 2026-12-05). Report-only while
+  # P10.13 makes each layer portable: a failure here shows what is left, it does not fail the run.
+  headless:
+    name: PHP tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          extensions: ffi, sockets, json, openssl, sodium, zlib, pcntl, posix
+          coverage: none
+          tools: composer
+
+      - name: Install PHP dependencies
+        # pcntl and posix do not exist on Windows; P10.13 decides how the requirement reads
+        run: composer install --no-interaction --prefer-dist --no-progress --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
+
+      - name: Run the PHP tests
+        run: php vendor/bin/phpunit --log-junit junit.xml
+
+      - name: Keep the test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: junit-${{ matrix.os }}
+          path: junit.xml
