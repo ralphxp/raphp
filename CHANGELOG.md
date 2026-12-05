@@ -6,6 +6,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Added
 
+- The HTTP client speaks HTTP/2 (plan P10.9b): over `https://` it offers HTTP/2 by ALPN and uses it when the server agrees, sharing one connection between the requests to a server (`Response::getProtocolVersion()` says `2`). Plain `http://` stays HTTP/1.1.
 - `SECURITY.md` (how to report a flaw privately, through GitHub) and `CODE_OF_CONDUCT.md` (the Contributor Covenant 2.1), linked from the README and `CONTRIBUTING.md`.
 - Raphp's own WebSocket client (plan P10.7): `WebSocketConnector::connect()` returns a `Raphp\WebSocket\WebSocketConnection` (same methods as the server side's `WebSocketClient`, plus `getResponseHeader()`), instead of Amp's `WebsocketConnection`.
 - Several HTTP processes on one port (plan P10.5, D96): `HttpProcesses` starts them from the master (`SO_REUSEPORT` on Linux, an inherited listener elsewhere), replaces one that crashes, and reloads them without dropping a request; `HttpProcess` is the process's side; `MasterCalls` relays their calls to the master's compute pools. `Network::listen()` takes `reusePort`, `HttpServer` can `adopt()` a listener, worker definitions can pass descriptors (`inherit`). Not on Windows yet (one process serves there).
@@ -20,7 +21,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Changed
 
-- **Breaking:** `HttpClient` runs on Raphp's own HTTP/1.1 client instead of amphp/http-client (plan P10.9). It takes a `Raphp\Http\Client\Request` and returns a `Raphp\Http\Client\Response` (the same method names as Amp's): change the imports from `Amp\Http\Client\Request` and `Response`. The constructor takes a `Network` as an optional third argument. A body over `responseBytes` fails with `Raphp\Stream\StreamException`; timeouts have a `Raphp\Http\Client\TimeoutException` as their previous exception. The body is not decoded (`gzip` stays `gzip`). HTTP/1.1 only until P10.9b. A request on a kept-alive connection the server had closed is now sent again once when it is idempotent (F117).
+- **Breaking:** `HttpClient` runs on Raphp's own HTTP/1.1 client instead of amphp/http-client (plan P10.9). It takes a `Raphp\Http\Client\Request` and returns a `Raphp\Http\Client\Response` (the same method names as Amp's): change the imports from `Amp\Http\Client\Request` and `Response`. The constructor takes a `Network` as an optional third argument. A body over `responseBytes` fails with `Raphp\Stream\StreamException`; timeouts have a `Raphp\Http\Client\TimeoutException` as their previous exception. The body is not decoded (`gzip` stays `gzip`). A request on a kept-alive connection the server had closed is now sent again once when it is idempotent (F117).
 - **Breaking:** sessions run on Raphp's own code instead of amphp/http-server-session and amphp/sync (plan P10.8). A custom storage implements `Raphp\Http\SessionStorage` (the same `read()` and `write()` as Amp's interface): change its import. Session ids keep their form; sessions already stored stay valid.
 - **Breaking:** URLs are parsed by Raphp's own `Raphp\Http\Uri` (RFC 3986, PSR-7) instead of league/uri (plan P10.8). `Url::resolve()`, `withQuery()` and `origin()` give the same results; their error messages differ. Code that used `League\Uri\Http` for a request URI can use `Uri::parse()`.
 - **Breaking:** Raphp logs with its own PSR-3 logger, `Raphp\Core\Logging\Logger`, instead of Monolog (plan P10.8). The lines are the same. `LoggerFactory::create()` returns it; in tests, `Raphp\Core\Logging\MemoryHandler` replaces Monolog's `TestHandler` (same `has...()` questions) and `LogLevel` replaces Monolog's `Level`. A processor is any callable from `LogRecord` to `LogRecord`.
@@ -37,6 +38,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- The HTTP/2 server sent a large body in quadratic time: 20 MiB took about 12 s instead of 0.1 s (F118).
 - An HTTP/2 connection is closed after `connectionTimeout` without frames, counted from its last request's answer; it could stay open up to an hour (F115).
 - An HTTP/2 stream answered before its request ended is kept until the client ends it, so its flow-control errors are still reported (h2spec 6.9.1/3 could fail under load; F115).
 - Closing a TLS socket during its handshake no longer leaves a watcher on the closed resource, which made the next turn of the event loop fail (F113).

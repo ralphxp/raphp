@@ -99,7 +99,8 @@ final class WorkerPasswordHasherTest extends AsyncTestCase
         $local = new SodiumPasswordHasher();
         $users->users = [new TestUser('7', 'ada@example.org', $local->hash('correct horse'))];
         [$stalled] = self::watch(static fn(): bool => self::login(new Authenticator($users, $local, null), 'ada@example.org', 'correct horse')->succeeded);
-        self::assertGreaterThan(0.15, $stalled);
+        // (a fixed 0.15 s failed on CI, whose CPU hashes in 0.12 s: the stall is compared with the worker's gap instead)
+        self::assertGreaterThan(max(0.05, 2 * $gap), $stalled, "the hash on the loop stopped it {$stalled} s, through the worker {$gap} s");
     }
 
     /**

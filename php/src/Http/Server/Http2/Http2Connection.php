@@ -706,31 +706,38 @@ final class Http2Connection
             return;
         }
         $this->write(FrameWriter::headers($stream->id, Hpack::encode($fields), false, max(1, $this->peerMaxFrameSize)));
+        // what is sent is followed by an offset into `$pending`: cutting the rest off after every frame would copy a
+        // large body once per frame (F118: 20 MiB took 12 s)
         $pending = '';
+        $offset = 0;
         while (true) {
             $chunk = $body->read($stream->cancel->getCancellation());
             if ($chunk === null) {
                 break;
             }
-            $pending .= $chunk;
-            while (strlen($pending) >= $this->peerMaxFrameSize) {
-                $pending = $this->sendData($stream, $pending, false);
+            $pending = ($offset === 0 ? $pending : substr($pending, $offset)) . $chunk;
+            $offset = 0;
+            while (strlen($pending) - $offset >= $this->peerMaxFrameSize) {
+                $offset = $this->sendData($stream, $pending, $offset, false);
             }
         }
         do {
-            $pending = $this->sendData($stream, $pending, true);
-        } while ($pending !== '');
+            $offset = $this->sendData($stream, $pending, $offset, true);
+        } while ($offset < strlen($pending));
     }
 
-    /** Sends what the windows allow of the data (all of it, waiting for window as needed); returns what is left. */
-    private function sendData(Stream $stream, string $data, bool $end): string
+    /**
+     * Sends one frame of the data from `$offset`, as much as the windows allow (waiting for window as needed);
+     * returns the offset of what is left.
+     */
+    private function sendData(Stream $stream, string $data, int $offset, bool $end): int
     {
         while (true) {
             if (!isset($this->streams[$stream->id]) || $this->done) {
                 throw new CancelledException();
             }
             $allowed = min($stream->sendWindow, $this->sendWindow, $this->peerMaxFrameSize);
-            if ($allowed > 0 || $data === '') {
+            if ($allowed > 0 || $offset >= strlen($data)) {
                 break;
             }
             /** @var Suspension<null> $waiting */
@@ -738,13 +745,13 @@ final class Http2Connection
             $this->waitingForWindow[] = $waiting;
             $waiting->suspend();
         }
-        $piece = substr($data, 0, max(0, $allowed));
-        $rest = substr($data, strlen($piece));
+        $piece = substr($data, $offset, max(0, $allowed));
+        $offset += strlen($piece);
         $stream->sendWindow -= strlen($piece);
         $this->sendWindow -= strlen($piece);
-        $this->write(FrameWriter::frame(Frame::DATA, $end && $rest === '' ? Frame::END_STREAM : 0, $stream->id, $piece));
+        $this->write(FrameWriter::frame(Frame::DATA, $end && $offset >= strlen($data) ? Frame::END_STREAM : 0, $stream->id, $piece));
 
-        return $rest;
+        return $offset;
     }
 
     /** Gives read bytes back to the windows: the connection's, and the stream's while it may still send. */

@@ -76,7 +76,10 @@ final class LoaderTest extends TestCase
 
     public function testALibraryThatIsNotTheShimIsSaidNotToBeOne(): void
     {
-        $message = $this->failure(fn() => $this->loader()->load('/lib64/libc.so.6', ShimFixture::HEADER));
+        // the C library is a library that is not the shim; where it lives differs (Fedora, Debian and Ubuntu)
+        $candidates = ['/lib64/libc.so.6', '/lib/x86_64-linux-gnu/libc.so.6', '/usr/lib/x86_64-linux-gnu/libc.so.6', '/lib/aarch64-linux-gnu/libc.so.6', '/usr/lib64/libc.so.6'];
+        $libc = array_values(array_filter($candidates, is_readable(...)))[0] ?? self::markTestSkipped('no libc.so.6 found in the usual places');
+        $message = $this->failure(fn() => $this->loader()->load($libc, ShimFixture::HEADER));
 
         self::assertStringContainsString('no raphp_abi_version', $message);
     }

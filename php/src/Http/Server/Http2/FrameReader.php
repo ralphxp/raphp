@@ -28,20 +28,23 @@ final class FrameReader
      */
     public function feed(string $bytes): array
     {
-        $this->buffer .= $bytes;
+        $buffer = $this->buffer . $bytes;
         $frames = [];
-        while (strlen($this->buffer) >= 9) {
-            $length = (ord($this->buffer[0]) << 16) | (ord($this->buffer[1]) << 8) | ord($this->buffer[2]);
+        $at = 0; // an offset: the rest is cut off once, not after every frame (F118)
+        $size = strlen($buffer);
+        while ($size - $at >= 9) {
+            $length = (ord($buffer[$at]) << 16) | (ord($buffer[$at + 1]) << 8) | ord($buffer[$at + 2]);
             if ($length > $this->maxFrameSize) {
                 throw new Http2Error(ErrorCode::FRAME_SIZE_ERROR, "a frame of {$length} bytes, over the {$this->maxFrameSize} allowed");
             }
-            if (strlen($this->buffer) < 9 + $length) {
+            if ($size - $at < 9 + $length) {
                 break;
             }
-            $stream = ((ord($this->buffer[5]) & 0x7F) << 24) | (ord($this->buffer[6]) << 16) | (ord($this->buffer[7]) << 8) | ord($this->buffer[8]);
-            $frames[] = new Frame(ord($this->buffer[3]), ord($this->buffer[4]), $stream, substr($this->buffer, 9, $length));
-            $this->buffer = substr($this->buffer, 9 + $length);
+            $stream = ((ord($buffer[$at + 5]) & 0x7F) << 24) | (ord($buffer[$at + 6]) << 16) | (ord($buffer[$at + 7]) << 8) | ord($buffer[$at + 8]);
+            $frames[] = new Frame(ord($buffer[$at + 3]), ord($buffer[$at + 4]), $stream, substr($buffer, $at + 9, $length));
+            $at += 9 + $length;
         }
+        $this->buffer = substr($buffer, $at);
 
         return $frames;
     }

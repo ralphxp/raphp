@@ -1,6 +1,7 @@
 # HTTP Client
 
-`Raphp\Http\HttpClient` sends HTTP/1.1 requests without blocking the event loop. It has its own `Request` and
+`Raphp\Http\HttpClient` sends HTTP requests without blocking the event loop: HTTP/2 over `https://` when the
+server offers it, HTTP/1.1 otherwise. It has its own `Request` and
 `Response` classes (in `Raphp\Http\Client`), limits, connection reuse and one clear exception type.
 
 ## Making a request
@@ -117,6 +118,25 @@ echo $response->getStatus(), ' ', $response->getHeader('location'), "\n";   // 3
 ```
 
 More redirects than the limit throws `HttpClientException`.
+
+## HTTP/2
+
+Over `https://`, the client offers HTTP/2 and uses it when the server agrees; nothing in your code changes.
+`$response->getProtocolVersion()` says which was used (`2` or `1.1`). With HTTP/2, requests to one server share one
+connection and run at once, up to what the server allows:
+
+```php
+use function Raphp\Async\async;
+use function Raphp\Async\await;
+
+$responses = await(array_map(
+    fn(int $id) => async(fn() => $client->request(new Request("https://api.example.org/items/{$id}"))),
+    range(1, 20),
+));   // 20 requests, one connection
+```
+
+A body you stop reading before its end ends only its own request; the connection goes on. Plain `http://` is always
+HTTP/1.1.
 
 ## TLS trust
 

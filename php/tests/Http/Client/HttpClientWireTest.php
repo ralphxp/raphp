@@ -215,7 +215,7 @@ final class HttpClientWireTest extends AsyncTestCase
         });
         $pool = new ConnectionPool(1, new SocketNetwork(), Tls::client(), idleSeconds: 0.05);
 
-        $connection = $pool->acquire(Uri::parse($url), 1.0, new NullCancellation());
+        $connection = $pool->acquire(Uri::parse($url), new ClientLimits(), new NullCancellation());
         self::assertSame('ok', $connection->send(new Request($url), new ClientLimits(), new NullCancellation())->getBody()->buffer());
         self::assertSame([], $this->ended, 'kept');
         delay(0.2);

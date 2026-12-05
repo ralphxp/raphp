@@ -364,7 +364,8 @@ names the request, and no repeats of a request that may have reached the server.
   kept-alive connection from the pool ended before any answer (the server had closed it), and then only if it is a
   GET, HEAD, OPTIONS, PUT or DELETE with a string body, or its sending failed.
 - HTTPS verifies the server's certificate and name: against the system's authorities by default (F86), or against
-  `$tls` (from `Tls::client()`, a private CA or a self-signed certificate). HTTP/1.1 only, for now (P10.9b).
+  `$tls` (from `Tls::client()`, a private CA or a self-signed certificate). Over HTTPS, HTTP/2 is used when the
+  server offers it (ALPN): one connection then carries many requests at once. Plain `http://` is HTTP/1.1.
 
 Its connections never reach a worker: the spawner marks every descriptor close-on-exec before starting one (D51).
 

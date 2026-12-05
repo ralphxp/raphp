@@ -40,7 +40,8 @@ use Raphp\Stream\BufferException;
  *   kept-alive connection from the pool ended before any answer (the server had closed it), and then only if it is a
  *   GET, HEAD, OPTIONS, PUT or DELETE with a string body, or its sending failed.
  * - HTTPS verifies the server's certificate and name: against the system's authorities by default (F86), or against
- *   `$tls` (from {@see Tls::client()}, a private CA or a self-signed certificate). HTTP/1.1 only, for now (P10.9b).
+ *   `$tls` (from {@see Tls::client()}, a private CA or a self-signed certificate). Over HTTPS, HTTP/2 is used when the
+ *   server offers it (ALPN): one connection then carries many requests at once. Plain `http://` is HTTP/1.1.
  *
  * Its connections never reach a worker: the spawner marks every descriptor close-on-exec before starting one (D51).
  */
@@ -58,7 +59,7 @@ final class HttpClient
         ?ClientTlsContext $tls = null,
         Network $network = new SocketNetwork(),
     ) {
-        $this->pool = new ConnectionPool($limits->connectionsPerHost, $network, ($tls ?? Tls::client())->withApplicationLayerProtocols(['http/1.1']));
+        $this->pool = new ConnectionPool($limits->connectionsPerHost, $network, ($tls ?? Tls::client())->withApplicationLayerProtocols(['h2', 'http/1.1']));
     }
 
     /**
@@ -106,7 +107,7 @@ final class HttpClient
 
     private function send(Request $request, Cancellation $until): Response
     {
-        $connection = $this->pool->acquire($request->getUri(), $this->limits->connectTimeout, $until);
+        $connection = $this->pool->acquire($request->getUri(), $this->limits, $until);
         try {
             return $connection->send($request, $this->limits, $until);
         } catch (NoResponse $error) {
@@ -115,7 +116,7 @@ final class HttpClient
                 throw $error;
             }
             // the server had closed the kept-alive connection: once more on a new one
-            return $this->pool->acquire($request->getUri(), $this->limits->connectTimeout, $until, fresh: true)->send($request, $this->limits, $until);
+            return $this->pool->acquire($request->getUri(), $this->limits, $until, fresh: true)->send($request, $this->limits, $until);
         }
     }
 
