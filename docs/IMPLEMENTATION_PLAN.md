@@ -940,7 +940,13 @@ The headless steps of `docs/PLATFORMS.md` (D92), pulled in: everything under the
 
 PostgreSQL through a pool of workers running PDO (`pdo_pgsql` added to the managed PHP build: a rebuild, on your word), then the read-only benchmark of the comparison you shared; plain-PHP templates with escaping on by default; an error handler and error pages; CORS and general rate limiting; health and metrics endpoints; commands (`serve`, migrations, your own); a scheduler and a job queue on the workers; an in-memory cache, and a Redis client if wanted; an SMTP client; an in-process HTTP test client. An async PostgreSQL driver of our own is a later choice.
 
+#### P11.1 The application skeleton and the launcher (D99, proposed 2026-12-05 at your request). Size M
+An application without an entry script of its own: `vendor/bin/raphp` (Composer's proxy loads the autoloader) finds the application, loads `bootstrap/app.php` (which returns the application) and runs `serve`; the worker role goes through the same launcher. Routes in `routes/web.php` (a returned closure over a `Routes` registrar: methods, groups with prefix, middleware and names, controllers resolved by the container); settings in `config/*.php` read through an immutable `Config`; a strict `.env` reader, the real environment first; the build packs the launcher as the entry when `bootstrap/app.php` exists and leaves `.env` out unless asked. `examples/web-app` moved to the skeleton as the proof, its self-check unchanged; a plain `main.php` keeps working. Order: after Checkpoint 10 and the Packagist release (the launcher is most useful in a project that installs Raphp with Composer), or sooner if you say so.
+**Done when:** a new application made of `bootstrap/app.php`, `routes/web.php`, `config/app.php` and `.env` serves with `vendor/bin/raphp serve`, with workers, as a phar and as a single executable; no file of the application requires the autoloader; the guide's [First Application](guide/first-application.md) and [Directory Structure](guide/structure.md) show it; tests, mutation for the unit, `make check` green.
+
 ---
+
+## 12. Parked ideas---
 
 ## 12. Parked ideas (not in scope until you pull them in)
 - Windows named pipes and macOS host design.
