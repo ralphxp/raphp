@@ -26,6 +26,7 @@ use Raphp\Http\Server\RequestHandler;
 use Raphp\Http\Server\Response;
 use Raphp\Http\Uri;
 use Raphp\Socket\Socket;
+use Raphp\Stream\ReadableBuffer;
 use Raphp\Stream\StreamException;
 use Revolt\EventLoop;
 
@@ -461,10 +462,13 @@ final class Http1Connection
 
             return $keepAlive;
         }
-        // a body that ends within its first chunk gets a length; a longer one is sent in chunks as it comes
+        // A string body gets a length. A stream is sent in chunks as it comes, its first piece at once: waiting for a
+        // second piece to see whether it ends would hold back the first event of a stream that waits between its
+        // pieces (F120). Only a stream that is empty gets a length (0).
         $first = [];
         try {
-            while (count($first) < 2 && ($chunk = self::chunk($body)) !== null) {
+            $wanted = $body instanceof ReadableBuffer ? 2 : 1;
+            while (count($first) < $wanted && ($chunk = self::chunk($body)) !== null) {
                 $first[] = $chunk;
             }
         } catch (\Throwable $error) {
@@ -473,7 +477,7 @@ final class Http1Connection
 
             return false;
         }
-        if (count($first) < 2) {
+        if (count($first) < $wanted) {
             $whole = implode('', $first);
             $this->write(Writer::head($response, $version, strlen($whole), false, $keepAlive, $date) . $whole);
 
@@ -481,7 +485,8 @@ final class Http1Connection
         }
         $chunked = $version === '1.1';
         $keepAlive = $keepAlive && $chunked; // HTTP/1.0 without a length: the end of the connection ends the body
-        $this->write(Writer::head($response, $version, null, $chunked, $keepAlive, $date) . ($chunked ? Writer::chunk($first[0]) . Writer::chunk($first[1]) : $first[0] . $first[1]));
+        $start = implode('', $first);
+        $this->write(Writer::head($response, $version, null, $chunked, $keepAlive, $date) . ($chunked ? Writer::chunk($start) : $start));
         try {
             while (($chunk = self::chunk($body)) !== null) {
                 $this->write($chunked ? Writer::chunk($chunk) : $chunk);

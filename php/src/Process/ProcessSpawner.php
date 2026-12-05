@@ -16,7 +16,7 @@ use Raphp\Stream\ReadableResourceStream;
  *
  * - **An array command, never a string** (finding F2): the worker is then the master's own child,
  *   not a child of `/bin/sh`, so the kernel's parent-death signal is tied to the right process.
- *   `amphp/process` is not used because it wraps every command in a shell script and takes
+ *   `amphp/process` was not used because it wraps every command in a shell script and takes
  *   descriptor 3 for itself (F18, D18).
  * - **The channel is descriptor 3**, from {@see ChannelFactory}; the master closes its copy of the
  *   worker's end right after the process starts, so end of input reaches the worker when the

@@ -23,6 +23,7 @@ use Raphp\Http\Server\RequestBody;
 use Raphp\Http\Server\RequestHandler;
 use Raphp\Http\Server\Response;
 use Raphp\Socket\Socket;
+use Raphp\Stream\ReadableBuffer;
 use Raphp\Stream\StreamException;
 use Revolt\EventLoop;
 use Revolt\EventLoop\Suspension;
@@ -715,9 +716,14 @@ final class Http2Connection
             if ($chunk === null) {
                 break;
             }
+            // each piece is sent as it comes, not held until a frame is full: a stream that waits between its
+            // pieces would otherwise reach the client only at its end (F120)
             $pending = ($offset === 0 ? $pending : substr($pending, $offset)) . $chunk;
             $offset = 0;
-            while (strlen($pending) - $offset >= $this->peerMaxFrameSize) {
+            if ($body instanceof ReadableBuffer) {
+                continue; // whole already: sent below, its last frame ending the stream
+            }
+            while ($offset < strlen($pending)) {
                 $offset = $this->sendData($stream, $pending, $offset, false);
             }
         }

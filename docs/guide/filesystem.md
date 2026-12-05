@@ -77,7 +77,6 @@ foreach ((new LineReader(maxLineBytes: 4096))->lines($stream) as $number => $lin
 - Lines come without their line ending. `\r\n` works too. A last line without a newline is still delivered.
 - A line longer than `maxLineBytes` (default 1 MiB) throws `Raphp\Stream\LineTooLongException`, so input without
   newlines cannot fill memory.
-- `->pipeline($stream)` gives the same lines as an `amphp/pipeline` pipeline, for `map()`, `filter()` and the rest.
 
 A stream from `openRead()` also works with [compression](compression.md) and with `Blob::fromStream()` for
 [workers](large-payloads.md#sending-big-data-with-a-blob).

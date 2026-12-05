@@ -124,26 +124,22 @@ A 3 MB file downloaded this way arrived identical, with its `content-length`.
 
 ### Data produced over time
 
-Push pieces into an Amp `Queue` from another fiber, and return its stream:
+Return a generator as the body: each piece is sent as it is yielded, and the generator may wait in between:
 
 ```php
-use Amp\ByteStream\ReadableIterableStream;
-use Amp\Pipeline\Queue;
+use Raphp\Stream\ReadableIterableStream;
 
-use function Raphp\Async\async;
 use function Raphp\Async\delay;
 
 $server->route('GET', '/ticks', static function (Request $request): Response {
-    $queue = new Queue();
-    async(static function () use ($queue): void {
+    $ticks = (static function (): \Generator {
         for ($i = 1; $i <= 3; $i++) {
-            $queue->push("tick {$i}\n");
+            yield "tick {$i}\n";
             delay(0.5);
         }
-        $queue->complete();
-    })->ignore();
+    })();
 
-    return new Response(HttpStatus::OK, ['content-type' => 'text/plain'], new ReadableIterableStream($queue->pipe()));
+    return new Response(HttpStatus::OK, ['content-type' => 'text/plain'], new ReadableIterableStream($ticks));
 });
 ```
 

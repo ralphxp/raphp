@@ -98,6 +98,7 @@ parameters:
       message: 'Workers are spawned only by the process spawner, with an array command (FRAMEWORK 5.1, D18). Tests may spawn throwaway scripts through php/tests/Support only, with an array command and pipes (never sockets).'
       allowIn:
         - php/src/Process/ProcessSpawner.php
+        - php/src/Process/Internal/CommandProcess.php   # commands for ProcessRunner, with an array command (P10.10)
         - php/tests/Support/*
         - tools/release/*   # the release script runs git, tar and ssh-keygen (P8.6), with array commands
         - tools/bench/http-compare.php   # starts the servers it measures and oha (P10.1), with array commands
@@ -184,6 +185,12 @@ parameters:
       message: 'use Raphp\Http\Server instead (plan P10.4): the same names and methods; sessions: Raphp\Http\Sessions and SessionStorage (P10.8)'
       allowIn:
         - tools/bench/http-target.php   # the amp mode of the benchmark measures Amp's server
+    -
+      namespace: 'Amp\Process\*'
+      message: 'use Raphp\Process\ProcessRunner (plan P10.10)'
+    -
+      namespace: 'Amp\Pipeline\*'
+      message: 'use a generator, or Raphp\Stream\ReadableIterableStream (plan P10.10)'
     -
       namespace: 'Amp\Http\Client\*'
       message: 'use Raphp\Http\HttpClient and Raphp\Http\Client\Request (plan P10.9)'

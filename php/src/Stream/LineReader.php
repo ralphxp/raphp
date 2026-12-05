@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Stream;
 
-use Amp\Pipeline\Pipeline;
 use Generator;
 use InvalidArgumentException;
 use Raphp\Async\Cancellation;
@@ -53,16 +52,5 @@ final readonly class LineReader
         if ($last !== null) {
             yield $last;
         }
-    }
-
-    /**
-     * The same lines as an `amphp/pipeline` pipeline, for `map`, `filter`, `take`, `concurrent` and the
-     * rest of what a pipeline offers.
-     *
-     * @return Pipeline<string>
-     */
-    public function pipeline(\Amp\ByteStream\ReadableStream $stream, ?Cancellation $cancellation = null): Pipeline
-    {
-        return Pipeline::fromIterable(fn(): Generator => $this->lines($stream, $cancellation));
     }
 }

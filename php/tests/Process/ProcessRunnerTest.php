@@ -249,8 +249,8 @@ final class ProcessRunnerTest extends AsyncTestCase
         $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
         self::assertNotFalse($pair);
 
-        // Every descriptor the command has, and what it points to: amphp/process points all but 0, 1 and 2 at /dev/null.
-        $result = $this->runner()->run(['sh', '-c', 'for f in /proc/$$/fd/*; do readlink "$f"; done']);
+        // Every descriptor the command has, and what it points to: the runner points all but 0, 1 and 2 at /dev/null.
+        $result = $this->runner()->run(['sh', '-c', 'for f in /proc/$$/fd/*; do readlink "$f"; done; exit 0']); // dash fails the last readlink of the descriptor its glob used (F119)
         fclose($server);
         fclose($pair[0]);
         fclose($pair[1]);
@@ -594,7 +594,7 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testACommandInheritsNoneOfTheMastersDescriptors(): void
     {
-        // amphp/process replaces every descriptor the master has open, up to the highest, with /dev/null in the command (checked for R17), so the runner needs no sweep of its own.
+        // the runner replaces every descriptor the master has open with /dev/null in the command (R17; amphp/process did the same until P10.10).
         $file = tempnam(sys_get_temp_dir(), 'raphp-inherit');
         self::assertNotFalse($file);
         $before = array_keys(ShimFixture::descriptors());
@@ -606,7 +606,7 @@ final class ProcessRunnerTest extends AsyncTestCase
         self::assertNotFalse($duplicate);
 
         try {
-            $result = $this->runner()->run(['sh', '-c', 'for f in /proc/$$/fd/*; do readlink "$f"; done']);
+            $result = $this->runner()->run(['sh', '-c', 'for f in /proc/$$/fd/*; do readlink "$f"; done; exit 0']); // dash fails the last readlink of the descriptor its glob used (F119)
         } finally {
             fclose($duplicate);
             fclose($opened);

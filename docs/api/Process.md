@@ -181,8 +181,8 @@ public function succeeded(): bool
 
 `final class Raphp\Process\ProcessRunner`
 
-Runs the commands an application needs (`git`, `tar`, a converter), over `amphp/process`
-(FRAMEWORK 5.1). It is **not** how Raphp starts its own workers: those go through
+Runs the commands an application needs (`git`, `tar`, a converter), on Raphp's own process code (FRAMEWORK
+5.1; plan P10.10, over amphp/process before). It is **not** how Raphp starts its own workers: those go through
 `ProcessSpawner` only (decision D18), because a worker needs a channel, a death signal and a
 supervisor, none of which a command has.
 
@@ -198,8 +198,8 @@ supervisor, none of which a command has.
   passed to a callback as it arrives, or both.
 - **Stopping.** Cancellation, a timeout, too much output, a failing callback or `self::stopAll()`
   send SIGTERM to the whole group, wait up to `terminateGrace` seconds for it to empty, then SIGKILL.
-- **Descriptors.** `amphp/process` hands the command only descriptors 0 to 2, so a command cannot
-  inherit the master's sockets.
+- **Descriptors.** The command gets only descriptors 0 to 2: every other one the master has open is
+  replaced by `/dev/null` in the command, so it cannot inherit the master's sockets (R17).
 
 Commands are not tied to the master's life: if the master is killed outright (SIGKILL) a running
 command keeps running. Call `self::stopAll()` from a shutdown hook for an orderly end.
@@ -282,7 +282,7 @@ Starts worker processes (FRAMEWORK 5.1). This is the only code allowed to call `
 
 - **An array command, never a string** (finding F2): the worker is then the master's own child,
   not a child of `/bin/sh`, so the kernel's parent-death signal is tied to the right process.
-  `amphp/process` is not used because it wraps every command in a shell script and takes
+  `amphp/process` was not used because it wraps every command in a shell script and takes
   descriptor 3 for itself (F18, D18).
 - **The channel is descriptor 3**, from `ChannelFactory`; the master closes its copy of the
   worker's end right after the process starts, so end of input reaches the worker when the

@@ -287,17 +287,6 @@ too; an input that ends with a newline has no extra empty line.
 - `@throws` LineTooLongException when a line is longer than the limit
 - `@throws` CancelledException
 
-### LineReader::pipeline()
-
-```php
-public function pipeline(Amp\ByteStream\ReadableStream $stream, ?Raphp\Async\Cancellation $cancellation = NULL): Amp\Pipeline\Pipeline
-```
-
-The same lines as an `amphp/pipeline` pipeline, for `map`, `filter`, `take`, `concurrent` and the
-rest of what a pipeline offers.
-
-- `@return` Pipeline<string>
-
 ## LineTooLongException
 
 `final class Raphp\Stream\LineTooLongException` extends `RuntimeException`

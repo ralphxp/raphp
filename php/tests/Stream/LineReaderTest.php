@@ -134,28 +134,6 @@ final class LineReaderTest extends AsyncTestCase
         }
     }
 
-    public function testThePipelineOffersMapFilterAndTake(): void
-    {
-        $lines = (new LineReader())->pipeline($this->stream(["1\n2\n3\n", "4\n5\n6\n"]));
-
-        $result = $lines
-            ->map(static fn(string $line): int => (int) $line)
-            ->filter(static fn(int $number): bool => $number % 2 === 0)
-            ->take(2)
-            ->toArray();
-
-        self::assertSame([2, 4], $result);
-    }
-
-    public function testThePipelineCarriesTheLineLimitError(): void
-    {
-        $pipeline = (new LineReader(4))->pipeline($this->stream(["ok\n", "toolongline\n"]));
-
-        $this->expectException(LineTooLongException::class);
-
-        $pipeline->toArray();
-    }
-
     public function testUnusableLimitsAreRefused(): void
     {
         $this->expectException(InvalidArgumentException::class);

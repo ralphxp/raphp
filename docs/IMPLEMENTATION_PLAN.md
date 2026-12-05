@@ -917,6 +917,8 @@ On the P10.3 sockets and the P10.4 and P10.6 parsers: pooled connections, the li
 Reading workers' output and the pipelines without amphp/process and amphp/pipeline.
 **Done when:** the supervisor and process tests pass.
 
+**Result P10.10 (2026-12-05): done.** `ProcessRunner` runs commands on `Raphp\Process\Internal\CommandProcess` (`proc_open` with an array command, Raphp's non-blocking pipes, `proc_get_status` polled, the master's other descriptors replaced by `/dev/null` in the command), 3.6 ms a command against 6.1 ms on amphp/process; the Windows DNS loader uses it too. `LineReader::pipeline()` is removed: amphp/pipeline's `map`/`filter` are a `foreach` over `lines()`. The supervisor and process tests pass unchanged. Found F120: both servers held back a streamed response (HTTP/1.1 until its second piece, HTTP/2 until 16 KiB); fixed and tested over both. Mutation, this unit only: 8 of 8. `make check` green: 2,266 PHP tests, 369 Rust.
+
 #### P10.11 Compression and the rest. Size S
 Anything still imported from a third party in `php/src`, found by a check that fails the build.
 

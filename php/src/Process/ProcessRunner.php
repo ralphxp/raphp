@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace Raphp\Process;
 
-use Amp\Process\Process;
-use Amp\Process\ProcessException;
 use Closure;
 use InvalidArgumentException;
 
@@ -20,13 +18,16 @@ use Raphp\Async\DeferredCancellation;
 use function Raphp\Async\delay;
 
 use Raphp\Async\TimeoutCancellation;
+use Raphp\Process\Internal\CommandProcess;
 use Raphp\Process\Internal\ExecutableFinder;
 use Raphp\Process\Internal\RunningCommand;
+use Raphp\Stream\ReadableStream;
+use Raphp\Stream\StreamException;
 use Throwable;
 
 /**
- * Runs the commands an application needs (`git`, `tar`, a converter), over `amphp/process`
- * (FRAMEWORK 5.1). It is **not** how Raphp starts its own workers: those go through
+ * Runs the commands an application needs (`git`, `tar`, a converter), on Raphp's own process code (FRAMEWORK
+ * 5.1; plan P10.10, over amphp/process before). It is **not** how Raphp starts its own workers: those go through
  * {@see ProcessSpawner} only (decision D18), because a worker needs a channel, a death signal and a
  * supervisor, none of which a command has.
  *
@@ -42,8 +43,8 @@ use Throwable;
  *   passed to a callback as it arrives, or both.
  * - **Stopping.** Cancellation, a timeout, too much output, a failing callback or {@see self::stopAll()}
  *   send SIGTERM to the whole group, wait up to `terminateGrace` seconds for it to empty, then SIGKILL.
- * - **Descriptors.** `amphp/process` hands the command only descriptors 0 to 2, so a command cannot
- *   inherit the master's sockets.
+ * - **Descriptors.** The command gets only descriptors 0 to 2: every other one the master has open is
+ *   replaced by `/dev/null` in the command, so it cannot inherit the master's sockets (R17).
  *
  * Commands are not tied to the master's life: if the master is killed outright (SIGKILL) a running
  * command keeps running. Call {@see self::stopAll()} from a shutdown hook for an orderly end.
@@ -122,12 +123,12 @@ final class ProcessRunner
         $cancellation?->throwIfRequested();
 
         try {
-            $process = Process::start([$setsid, ...$command], $workingDirectory, $merged, cancellation: $cancellation);
-        } catch (ProcessException $exception) {
+            $process = CommandProcess::start([$setsid, ...$command], $workingDirectory, $merged);
+        } catch (CommandException $exception) {
             throw new CommandException("cannot run {$command[0]}: {$exception->getMessage()}", 0, $exception);
         }
 
-        $running = new RunningCommand($process, $process->getPid());
+        $running = new RunningCommand($process, $process->pid);
         $this->running[spl_object_id($running)] = $running;
         $started = hrtime(true);
 
@@ -145,7 +146,7 @@ final class ProcessRunner
         $limitHit = null;
         $callbackError = null;
 
-        $drain = function (\Amp\ByteStream\ReadableStream $stream, OutputStream $which) use (&$stdout, &$stderr, &$limitHit, &$callbackError, $captureOutput, $onOutput, $stop): void {
+        $drain = function (ReadableStream $stream, OutputStream $which) use (&$stdout, &$stderr, &$limitHit, &$callbackError, $captureOutput, $onOutput, $stop): void {
             try {
                 while (($chunk = $stream->read()) !== null) {
                     if ($onOutput !== null) {
@@ -171,7 +172,7 @@ final class ProcessRunner
                         return;
                     }
                 }
-            } catch (\Amp\ByteStream\StreamException) { // amphp/process's pipes (until P10.10)
+            } catch (StreamException) {
                 // the pipe was closed under us (after the output grace ran out)
             } catch (Throwable $exception) {
                 $callbackError ??= $exception;
@@ -180,16 +181,16 @@ final class ProcessRunner
         };
 
         $readers = [
-            async(static fn() => $drain($process->getStdout(), OutputStream::Stdout)),
-            async(static fn() => $drain($process->getStderr(), OutputStream::Stderr)),
+            async(static fn() => $drain($process->stdout, OutputStream::Stdout)),
+            async(static fn() => $drain($process->stderr, OutputStream::Stderr)),
             async(static function () use ($process, $input): void {
                 try {
                     if ($input !== null && $input !== '') {
-                        $process->getStdin()->write($input);
+                        $process->stdin->write($input);
                     }
 
-                    $process->getStdin()->end();
-                } catch (\Amp\ByteStream\StreamException) { // amphp/process's pipes (until P10.10)
+                    $process->stdin->end();
+                } catch (StreamException) {
                     // the command did not read its input, or ended first
                 }
             }),
@@ -217,11 +218,12 @@ final class ProcessRunner
         } catch (CancelledException) {
             // Something the command started still holds the pipes. Take what has arrived and go on.
             $outputComplete = false;
-            $process->getStdout()->close();
-            $process->getStderr()->close();
+            $process->stdout->close();
+            $process->stderr->close();
             await($readers);
         } finally {
             unset($this->running[spl_object_id($running)]);
+            $process->close();
         }
 
         if ($callbackError !== null) {

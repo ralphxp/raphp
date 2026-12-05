@@ -256,6 +256,9 @@ final class FormReaderTest extends AsyncTestCase
         self::assertLessThan(2 * 1024 * 1024, $peak, '32 MiB written to disk, not held');
         unset($form);
 
+        // the refusal's own classes, loaded once first: without opcache (CI) loading them took 0.8 MB inside the
+        // measurement (F119)
+        $this->refusal($this->reader(maxFileBytes: 1), 'multipart/form-data; boundary=XyZ', $stream(1));
         memory_reset_peak_usage();
         $before = memory_get_usage();
         $sent = 0;

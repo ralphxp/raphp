@@ -223,7 +223,7 @@ public function load(): Raphp\Dns\DnsConfig
 `final readonly class Raphp\Dns\WindowsConfigLoader` implements `Raphp\Dns\ConfigLoader`
 
 The system configuration on Windows: the nameservers of the network adapters, as PowerShell reports them, and the
-hosts file. The query runs once, the first time a name is resolved, without blocking the event loop.
+hosts file. The query runs once, the first time a name is resolved (see `self::powershell()` on blocking).
 
 ### WindowsConfigLoader::__construct()
 
