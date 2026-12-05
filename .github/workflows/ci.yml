@@ -68,6 +68,9 @@ jobs:
       - name: How well the event loop keeps time here (report only)
         run: php tools/ci/loop-timing.php
 
+      - name: How much a socket takes before a write waits (report only)
+        run: php tools/ci/socket-backlog.php
+
       - name: Run the PHP tests, one folder at a time
         # a crash in one folder must not lose the report of the others
         shell: bash

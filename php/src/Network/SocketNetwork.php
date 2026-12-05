@@ -92,6 +92,9 @@ final class SocketNetwork implements Network
         } elseif ($reusePort) {
             throw new NetworkException('a Unix socket cannot be shared by reusePort: pass the listener to the processes instead');
         }
+        if (PHP_OS_FAMILY === 'Windows' && str_starts_with($uri, 'tcp://') && !$reusePort) {
+            return new ResourceServerSocket($this->exclusiveListener($uri, $backlog), $tls);
+        }
         $error = '';
         $resource = @stream_socket_server($uri, $code, $error, STREAM_SERVER_BIND | STREAM_SERVER_LISTEN, stream_context_create($options));
         if ($resource === false) {
@@ -99,6 +102,52 @@ final class SocketNetwork implements Network
         }
 
         return new ResourceServerSocket($resource, $tls);
+    }
+
+    /**
+     * A TCP listener no other socket can bind to as well (Windows, F131). PHP's `stream_socket_server()` sets
+     * `SO_REUSEADDR`, which on Windows lets a second socket bind the same port and take its connections; Linux and
+     * macOS refuse that bind. Made with ext-sockets so that `SO_EXCLUSIVEADDRUSE` can be set, then handed back as a
+     * stream like any other listener.
+     *
+     * @return resource
+     *
+     * @throws NetworkException
+     */
+    private function exclusiveListener(string $uri, int $backlog)
+    {
+        $parts = parse_url($uri);
+        $host = trim($parts['host'] ?? '', '[]');
+        $port = $parts['port'] ?? null;
+        if ($host === '' || !\is_int($port)) {
+            throw new NetworkException('cannot listen on ' . self::shown($uri) . ': it needs a host and a port');
+        }
+        if (filter_var($host, FILTER_VALIDATE_IP) === false) {
+            $host = $this->resolve($host)[0];
+        }
+        $socket = @socket_create(str_contains($host, ':') ? AF_INET6 : AF_INET, SOCK_STREAM, SOL_TCP);
+        if ($socket === false) {
+            throw new NetworkException('cannot listen on ' . self::shown($uri) . ': ' . socket_strerror(socket_last_error()));
+        }
+        // SO_EXCLUSIVEADDRUSE is ~SO_REUSEADDR in Winsock; ext-sockets has no constant for it. Elsewhere (the tests
+        // run this on Linux) a second bind is refused already.
+        if ((PHP_OS_FAMILY === 'Windows' && !@socket_set_option($socket, SOL_SOCKET, ~SO_REUSEADDR, 1))
+            || !@socket_bind($socket, $host, $port) || !@socket_listen($socket, $backlog)) {
+            $problem = socket_strerror(socket_last_error($socket));
+            socket_close($socket);
+
+            throw new NetworkException('cannot listen on ' . self::shown($uri) . ': ' . $problem);
+        }
+        @socket_set_option($socket, SOL_TCP, TCP_NODELAY, 1);
+        $resource = socket_export_stream($socket);
+        if ($resource === false) {
+            socket_close($socket);
+
+            throw new NetworkException('cannot listen on ' . self::shown($uri) . ': the socket could not be made a stream');
+        }
+        stream_context_set_option($resource, 'socket', 'tcp_nodelay', true); // read by PHP on each accept
+
+        return $resource;
     }
 
     public function resolve(string $name, float $timeout = 10.0, ?Cancellation $cancellation = null): array

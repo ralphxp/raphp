@@ -88,6 +88,7 @@ final class BlockingCallDetectorTest extends AsyncTestCase
         self::assertLessThan(0.025, $longest, sprintf('the loop stalled for %.1f ms while the file was streamed', $longest * 1000));
     }
 
+    #[Group('timing')] // F128: on a runner with coarse timers this measures the runner
     public function testTheDetectorSeesABuiltInBlockingRead(): void
     {
         $content = '';

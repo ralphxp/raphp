@@ -90,6 +90,12 @@ final class SharedPortTest extends AsyncTestCase
             $parent->start(new ClosureRequestHandler(static fn(): Response => new Response(200, [], 'parent')));
             $this->servers[] = $parent;
 
+            // The child serves only once it has started: on a loaded machine the parent alone could answer every try.
+            for ($wait = 0; $wait < 1000 && !str_contains($child->output(), 'READY'); $wait++) {
+                delay(0.01);
+            }
+            self::assertStringContainsString('READY', $child->output(), 'the child did not start serving within 10 s: ' . $child->output('stderr'));
+
             $seen = [];
             for ($i = 0; $i < 200 && count($seen) < 2; $i++) {
                 $seen[explode(' ', $this->get($address))[0]] = true;

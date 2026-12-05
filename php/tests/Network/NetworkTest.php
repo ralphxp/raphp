@@ -28,6 +28,9 @@ use Raphp\Rpc\HandlerRegistry;
 use Raphp\Rpc\RpcPeer;
 use Raphp\Rpc\RpcPeerOptions;
 use Raphp\Socket\Socket;
+
+use function Raphp\Stream\buffer;
+
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\WorkerFixture;
@@ -79,6 +82,39 @@ final class NetworkTest extends AsyncTestCase
         $listener->close();
 
         self::assertSame('echo: hello', $answer);
+    }
+
+    public function testTheExclusiveListenerOfWindowsServesLikeAnyOtherAndRefusesAPortInUse(): void
+    {
+        // F131: how Windows listens on TCP; run here through the same code, the Winsock option aside.
+        $exclusive = fn(string $uri): \Raphp\Socket\ResourceServerSocket => new \Raphp\Socket\ResourceServerSocket((fn(string $uri, int $backlog) => $this->exclusiveListener($uri, $backlog))->call($this->network, $uri, 16));
+        $listener = $exclusive('tcp://localhost:0'); // a name is resolved first
+        $address = (string) $listener->getAddress();
+        self::assertMatchesRegularExpression('/\A127\.0\.0\.1:[1-9]\d*\z/', $address);
+        $server = async(static function () use ($listener): ?int {
+            $connection = $listener->accept();
+            self::assertInstanceOf(\Raphp\Socket\ResourceSocket::class, $connection);
+            $raw = socket_import_stream($connection->getResource() ?? throw new \LogicException('no resource'));
+            $connection->write('echo: ' . $connection->read());
+            $connection->end();
+
+            return $raw === false ? null : (int) socket_get_option($raw, SOL_TCP, TCP_NODELAY);
+        });
+
+        $client = $this->network->connect("tcp://{$address}");
+        $client->write('hello');
+        self::assertSame('echo: hello', buffer($client));
+        self::assertNotSame(0, $server->await(), 'an accepted connection sends small writes at once (F77)');
+
+        foreach (["tcp://{$address}" => 'cannot listen on', 'tcp://127.0.0.1' => 'it needs a host and a port'] as $uri => $refusal) {
+            try {
+                $exclusive($uri);
+                self::fail("listened on {$uri}");
+            } catch (NetworkException $error) {
+                self::assertStringContainsString($refusal, $error->getMessage());
+            }
+        }
+        $listener->close();
     }
 
     public function testAUnixSocketRoundTripAndTheFileIsTheListener(): void

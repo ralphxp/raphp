@@ -60,6 +60,10 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 - The session middleware's own idle-timeout check, its lock release after a failed handler, and the authentication checks found untested by F111 now have tests (no behaviour changed).
 - The mutation-testing tool counted a mutant as killed when PHPUnit refused its arguments and ran no test (an empty `--filter`). It now reports such a run as invalid, and an empty filter means the default one. Earlier mutation results that used an empty filter were run again (F111). A test that a watchdog stops as deadlocked now counts as a killed mutant.
 
+### Security
+
+- On Windows a TCP listener takes its port exclusively (F131): PHP's listeners allowed another socket to bind the same port there and take its connections.
+
 ## [0.1.0] - 2026-12-03
 
 ### Security

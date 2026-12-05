@@ -34,7 +34,7 @@ final class HttpServerExampleTest extends TestCase
             self::assertIsArray($check, $name);
             self::assertTrue($check['ok'] ?? null, $name);
         }
-        self::assertStringContainsString('killed by signal 9', $result->stderr, 'a worker really crashed');
+        self::assertStringContainsString(PHP_OS_FAMILY === 'Windows' ? 'exited with code' : 'killed by signal 9', $result->stderr, 'a worker really crashed'); // Windows has no signals
     }
 
     public function testTheSelfCheckPassesOverTls(): void
