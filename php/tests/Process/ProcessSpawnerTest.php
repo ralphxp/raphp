@@ -370,6 +370,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testTheWorkersParentIsTheMasterAndNotAShell(): void
     {
+        Platform::requireProc();
         Platform::requireSignals(); // stands for "not Windows", where no parent can be read
         [$handle] = $this->start();
 
@@ -416,6 +417,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testAnIdleWorkerWithASigtermHandlerEndsWhenTheHandlerRuns(): void
     {
+        Platform::requireSignals();
         [$handle, $peer] = $this->start();
         $peer->call('handler-term', timeout: 5.0);
 
@@ -508,6 +510,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testWhenTheWorkerDiesTheMasterSeesEndOfInputAtOnceAndCallsWaitingForItFail(): void
     {
+        Platform::requireSignals();
         // If the master kept a copy of the worker's end, it would never see the worker go, and this call would hang.
         [$handle, $peer] = $this->start();
         $peer->call('busy', timeout: 5.0);
@@ -615,7 +618,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
         self::assertInstanceOf(SpawnException::class, $error);
         self::assertStringContainsString('"ghost"', $error->getMessage());
-        self::assertStringContainsString('No such file or directory', $error->getMessage());
+        self::assertStringContainsString(PHP_OS_FAMILY === 'Windows' ? 'cannot find the file specified' : 'No such file or directory', $error->getMessage());
     }
 
     public function testADirectoryThatDoesNotExistIsASpawnError(): void

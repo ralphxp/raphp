@@ -127,6 +127,9 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testACommandEndedBySignalReportsTheShellConvention(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('no signals on Windows');
+        }
         $result = $this->runner()->run(['sh', '-c', 'kill -9 $$']);
 
         self::assertSame(137, $result->exitCode);
@@ -177,7 +180,7 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testItRunsInTheGivenDirectory(): void
     {
-        $result = $this->runner()->run(['pwd'], workingDirectory: $this->dir);
+        $result = $this->runner()->run([PHP_BINARY, '-r', 'echo getcwd(), "\\n";'], workingDirectory: $this->dir);
 
         self::assertSame(realpath($this->dir) . "\n", $result->stdout);
     }
@@ -205,6 +208,9 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testACommandIsFoundThroughAPathGivenInTheEnvironment(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('a shell script is not a program on Windows: ExecutableFinderTest covers its rules');
+        }
         file_put_contents("{$this->dir}/mytool", "#!/bin/sh\necho mytool ran\n");
         chmod("{$this->dir}/mytool", 0o755);
 
@@ -215,6 +221,9 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testAFileThatIsNotExecutableIsSkippedWhenSearchingThePath(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Windows has no executable bit: ExecutableFinderTest covers its PATHEXT rules');
+        }
         mkdir("{$this->dir}/first");
         mkdir("{$this->dir}/second");
         file_put_contents("{$this->dir}/first/tool", "#!/bin/sh\necho wrong\n");
@@ -292,6 +301,9 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testACallbackThatThrowsStopsTheCommandAndItsExceptionIsRethrown(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('the test reads POSIX process ids from sh; Windows ends a tree with taskkill');
+        }
         file_put_contents("{$this->dir}/pids", '');
 
         try {
@@ -346,6 +358,9 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testATimeoutStopsTheCommandAndEverythingItStarted(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('the test reads POSIX process ids from sh; Windows ends a tree with taskkill');
+        }
         file_put_contents("{$this->dir}/pids", '');
         $script = 'echo $$ >> ' . $this->dir . '/pids; sleep 40 & echo $! >> ' . $this->dir . '/pids; sleep 41 & echo $! >> ' . $this->dir . '/pids; wait';
 
@@ -446,6 +461,9 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testStopAllEndsEveryRunningCommandAndTheirGroups(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('the test reads POSIX process ids from sh; Windows ends a tree with taskkill');
+        }
         file_put_contents("{$this->dir}/pids", '');
         $runner = $this->runner();
         $script = 'echo $$ >> ' . $this->dir . '/pids; sleep 40 & echo $! >> ' . $this->dir . '/pids; wait';
@@ -523,6 +541,9 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testARelativeProgramPathIsResolvedAgainstTheWorkingDirectory(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('a shell script is not a program on Windows');
+        }
         file_put_contents("{$this->dir}/local.sh", "#!/bin/sh\necho local\n");
         chmod("{$this->dir}/local.sh", 0o755);
 

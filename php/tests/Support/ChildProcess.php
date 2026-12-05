@@ -88,7 +88,7 @@ final class ChildProcess
             }
 
             if ($now - $started > $timeout) {
-                proc_terminate($process, SIGKILL);
+                proc_terminate($process, \defined('SIGKILL') ? SIGKILL : 9); // Windows: TerminateProcess
                 $timedOut = true;
 
                 break;

@@ -90,7 +90,7 @@ final class BlobTest extends AsyncTestCase
         $said = $answer->await();
         self::assertIsString($said);
         self::assertStringStartsWith('refused: the blob cannot be read: ', $said);
-        self::assertStringContainsString('is not the memory file', $said);
+        self::assertMatchesRegularExpression('/is not the memory file|is not there \(the master let it go\)/', $said); // a memory file, or a blob file off x86_64 Linux (D98)
         $other->close();
     }
 

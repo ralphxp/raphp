@@ -15,7 +15,9 @@ final class SelfCommandTest extends TestCase
     protected function setUp(): void
     {
         $this->link = sys_get_temp_dir() . '/raphp-self-' . bin2hex(random_bytes(4));
-        symlink('/usr/bin/some-program', $this->link);
+        if (!@symlink('/usr/bin/some-program', $this->link)) {
+            self::markTestSkipped('no symbolic links here (Windows needs a privilege for them)');
+        }
     }
 
     protected function tearDown(): void

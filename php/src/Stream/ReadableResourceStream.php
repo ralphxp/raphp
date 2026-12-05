@@ -40,6 +40,12 @@ final class ReadableResourceStream implements ReadableStream, \IteratorAggregate
     /** @var positive-int */
     private readonly int $chunkSize;
 
+    /**
+     * Windows: a pipe is read only once the event loop says it is readable. PHP's read of an empty pipe there does
+     * not return at once even in non-blocking mode: it polls the pipe for up to about 32 s (F124, plan P10.13).
+     */
+    private readonly bool $readOnlyWhenReadable;
+
     public function __construct(mixed $resource, int $chunkSize = self::DEFAULT_CHUNK_SIZE)
     {
         if (!is_resource($resource) || get_resource_type($resource) !== 'stream') {
@@ -53,6 +59,7 @@ final class ReadableResourceStream implements ReadableStream, \IteratorAggregate
             throw new \InvalidArgumentException('the chunk size must be positive');
         }
         $this->chunkSize = $chunkSize;
+        $this->readOnlyWhenReadable = PHP_OS_FAMILY === 'Windows' && $meta['stream_type'] === 'STDIO';
         stream_set_blocking($resource, false);
         stream_set_read_buffer($resource, 0);
 
@@ -94,16 +101,18 @@ final class ReadableResourceStream implements ReadableStream, \IteratorAggregate
         if ($state->resource === null) {
             return null;
         }
-        $data = $state->readNow($limit);
-        if ($data === false || ($data === '' && feof($state->resource))) {
-            $this->free();
+        if (!$this->readOnlyWhenReadable) {
+            $data = $state->readNow($limit);
+            if ($data === false || ($data === '' && feof($state->resource))) {
+                $this->free();
 
-            return null;
-        }
-        if ($data !== '') {
-            $this->breathe();
+                return null;
+            }
+            if ($data !== '') {
+                $this->breathe();
 
-            return $data;
+                return $data;
+            }
         }
 
         $state->chunkSize = $limit;

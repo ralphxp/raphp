@@ -481,7 +481,8 @@ public function __construct(
 - `@param` list<string> $command the program to run as an HTTP process (`SelfCommand` gives this one)
 - `@param` string $address `tcp://host:port` (a port of 0 takes a free one)
 - `@param` ?Supervisor $workers the compute pools the processes may call through the master
-- `@param` ?bool $reusePort true: share by `SO_REUSEPORT`; false: by an inherited listener; null: the first on Linux
+- `@param` ?bool $reusePort true: share by `SO_REUSEPORT` (Linux only: elsewhere the system gives every connection to one listener); false: by an inherited listener; null: the first on Linux
+- `@throws` \InvalidArgumentException for a count out of range, an address that is not TCP, or `SO_REUSEPORT` off Linux
 
 ### HttpProcesses::start()
 

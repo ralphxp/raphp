@@ -53,7 +53,10 @@ final class HttpProcesses
      * @param list<string> $command the program to run as an HTTP process (`SelfCommand` gives this one)
      * @param string $address `tcp://host:port` (a port of 0 takes a free one)
      * @param ?Supervisor $workers the compute pools the processes may call through the master
-     * @param ?bool $reusePort true: share by `SO_REUSEPORT`; false: by an inherited listener; null: the first on Linux
+     * @param ?bool $reusePort true: share by `SO_REUSEPORT` (Linux only: elsewhere the system gives every connection to one
+     *                         listener); false: by an inherited listener; null: the first on Linux
+     *
+     * @throws \InvalidArgumentException for a count out of range, an address that is not TCP, or `SO_REUSEPORT` off Linux
      */
     public function __construct(
         private readonly ProcessSpawner $spawner,
@@ -72,6 +75,10 @@ final class HttpProcesses
         }
         if (!str_starts_with($address, 'tcp://')) {
             throw new \InvalidArgumentException('several HTTP processes share a TCP address (tcp://host:port)');
+        }
+        if ($reusePort === true && PHP_OS_FAMILY !== 'Linux') {
+            // macOS lets several sockets bind with it but sends every connection to one of them (plan P10.13)
+            throw new \InvalidArgumentException('SO_REUSEPORT spreads connections only on Linux: leave reusePort null, or pass false for an inherited listener');
         }
         if (PHP_OS_FAMILY === 'Windows' && $processes > 1) {
             // PHP cannot hand a socket to a child there, and SO_REUSEPORT does not spread: the way is decided with

@@ -105,6 +105,7 @@ final class ShimWorkerSpawnTest extends AsyncTestCase
      */
     private function workerDescriptors(RpcPeer $worker): array
     {
+        Platform::requireProc(); // the worker lists its descriptors with their targets through /proc
         $descriptors = $worker->call('fds', [], 10.0);
         self::assertIsArray($descriptors);
 

@@ -10,6 +10,13 @@ use Raphp\Tests\Support\Platform;
 
 final class ChannelFactoryTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('the channel is a socket pair on Linux and macOS; Windows uses the loopback channel (ProcessSpawnerTest)');
+        }
+    }
+
     private const int O_CLOEXEC = 0o2000000;
 
     /**

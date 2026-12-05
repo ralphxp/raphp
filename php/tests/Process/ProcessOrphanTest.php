@@ -32,8 +32,13 @@ final class ProcessOrphanTest extends AsyncTestCase
     protected function tearDown(): void
     {
         foreach ($this->started as $pid) {
-            if (WorkerFixture::isAlive($pid)) {
+            if (!WorkerFixture::isAlive($pid)) {
+                continue;
+            }
+            if (\function_exists('posix_kill')) {
                 posix_kill($pid, SIGKILL);
+            } else {
+                shell_exec("taskkill /F /PID {$pid} 2>NUL");
             }
         }
 
@@ -50,7 +55,7 @@ final class ProcessOrphanTest extends AsyncTestCase
      */
     private function killMaster(array $arguments): array
     {
-        $result = (new ChildProcess())->run(WorkerFixture::script('master.php'), $arguments, [SIGKILL], 30.0);
+        $result = (new ChildProcess())->run(WorkerFixture::script('master.php'), $arguments, [\defined('SIGKILL') ? SIGKILL : 9], 30.0); // Windows: TerminateProcess, and the job object ends the workers
 
         self::assertFalse($result->timedOut, 'the master fixture did not become ready: ' . $result->stderr);
         $pids = [];
@@ -116,6 +121,9 @@ final class ProcessOrphanTest extends AsyncTestCase
 
     public function testTheKernelsSignalIsSigtermSoAWorkerCanStillCleanUp(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Windows ends the workers with the job object: there is no signal to clean up on');
+        }
         Platform::requireSignals();
         $marker = sys_get_temp_dir() . '/raphp-marker-' . bin2hex(random_bytes(4));
 

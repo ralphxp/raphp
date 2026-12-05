@@ -83,7 +83,7 @@ final readonly class ProcessSpawner
         $process = @proc_open(
             $arguments,
             (PHP_OS_FAMILY === 'Windows'
-                ? [0 => ['file', 'NUL', 'r'], 1 => ['socket'], 2 => ['socket']] // a pipe would block the master's reads (plan P10.13)
+                ? [0 => ['file', 'NUL', 'r'], 1 => ['socket'], 2 => ['socket']] // a worker is PHP, which takes sockets (F124, F126)
                 : [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']])
                 + ($channel === null ? [] : [3 => $channel->child]) + $spec->inherit,
             $pipes,

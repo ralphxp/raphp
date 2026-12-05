@@ -47,6 +47,9 @@ final class ExecutableFinderTest extends TestCase
 
     public function testElsewhereColonsSplitPathAndTheFileMustBeExecutable(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Windows has no executable bit to check');
+        }
         $environment = ['PATH' => "/nowhere:{$this->directory}/other"];
 
         self::assertSame("{$this->directory}/other/tool", ExecutableFinder::find('tool', $environment, system: 'Linux'));

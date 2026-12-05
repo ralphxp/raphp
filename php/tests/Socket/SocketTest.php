@@ -283,7 +283,7 @@ final class SocketTest extends AsyncTestCase
             self::assertIsResource($resource);
             $raw = socket_import_stream($resource);
             self::assertInstanceOf(\Socket::class, $raw);
-            self::assertSame(1, socket_get_option($raw, SOL_TCP, TCP_NODELAY), $side);
+            self::assertNotSame(0, socket_get_option($raw, SOL_TCP, TCP_NODELAY), $side); // on: 1 on Linux, 4 on macOS
         }
         $listener->close();
     }

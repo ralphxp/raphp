@@ -31,6 +31,9 @@ final class InheritedChannelTest extends TestCase
 
     public function testASocketOnTheDescriptorBecomesATransport(): void
     {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('no descriptor 3 on Windows: the worker connects to the loopback channel');
+        }
         $channel = (new ChannelFactory())->create();
         $stat = fstat($channel->child);
         self::assertIsArray($stat);

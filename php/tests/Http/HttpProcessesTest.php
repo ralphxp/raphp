@@ -43,7 +43,9 @@ final class HttpProcessesTest extends AsyncTestCase
     /** @return iterable<string, array{bool}> */
     public static function sharing(): iterable
     {
-        yield 'SO_REUSEPORT' => [true];
+        if (PHP_OS_FAMILY === 'Linux') {
+            yield 'SO_REUSEPORT' => [true]; // refused elsewhere: see testSoReusePortIsRefusedOffLinux
+        }
         yield 'an inherited listener' => [false];
     }
 
@@ -127,6 +129,17 @@ final class HttpProcessesTest extends AsyncTestCase
         self::assertCount(2, $after);
         self::assertSame([], array_intersect($before, $after), 'every process was replaced');
         self::assertTrue($this->eventually(static fn(): bool => array_filter($before, static fn(int $pid): bool => posix_kill($pid, 0)) === [], 5.0), 'and the old ones ended');
+    }
+
+    public function testSoReusePortIsRefusedOffLinux(): void
+    {
+        if (PHP_OS_FAMILY === 'Linux') {
+            self::markTestSkipped('Linux spreads connections by SO_REUSEPORT: there it is the default');
+        }
+
+        $this->expectException(\InvalidArgumentException::class);
+        $this->expectExceptionMessageMatches('/only on Linux/');
+        new HttpProcesses(new ProcessSpawner(new ChannelFactory(), new NullLogger()), new NullLogger(), ['php'], 'tcp://127.0.0.1:0', 2, reusePort: true);
     }
 
     private function start(int $processes, bool $reusePort): void

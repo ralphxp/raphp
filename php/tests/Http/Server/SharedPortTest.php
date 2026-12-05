@@ -20,6 +20,7 @@ use Raphp\Process\WorkerSpec;
 use Raphp\Socket\InheritedListener;
 use Raphp\Socket\SocketException;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\WorkerFixture;
 
 /** Several servers on one port (plan P10.5a): `SO_REUSEPORT`, and a listening socket inherited by a child process. */
@@ -46,6 +47,7 @@ final class SharedPortTest extends AsyncTestCase
 
     public function testTwoListenersShareAPortWithReusePort(): void
     {
+        Platform::requireSystem('Linux', 'SO_REUSEPORT spreading connections between listeners');
         $first = $this->server('first', 'tcp://127.0.0.1:0', reusePort: true);
         $address = $first->getAddresses()[0];
         self::assertInstanceOf(\Raphp\Socket\InternetAddress::class, $address);
