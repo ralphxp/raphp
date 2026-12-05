@@ -215,8 +215,10 @@ Constants:
 ### NewProject::__construct()
 
 ```php
-public function __construct(private string $templates = '/mnt/data/Cod_dev/niphy/php/src/Core/App/../../../../project')
+public function __construct(?string $templates = NULL)
 ```
+
+- `@param` string|null $templates the folder of the templates; null for this framework's own `project/`
 
 ### NewProject::create()
 

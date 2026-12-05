@@ -87,7 +87,8 @@ final class NewProjectTest extends TestCase
         mkdir($this->folder);
         touch("{$this->folder}/kept");
         [$code, , $err] = $this->launch(['new', $this->folder]);
-        self::assertSame([1, "raphp new: {$this->folder} exists and is not an empty folder\n"], [$code, $err]);
+        $real = (string) realpath($this->folder); // as the launcher sees it: /private/var on macOS, long names on Windows
+        self::assertSame([1, "raphp new: {$real} exists and is not an empty folder\n"], [$code, $err]);
         self::assertSame(['kept'], array_values(array_diff((array) scandir($this->folder), ['.', '..'])));
 
         try {

@@ -89,11 +89,12 @@ final class LauncherTest extends TestCase
 
             file_put_contents("{$empty}/bootstrap/app.php", "<?php return Raphp\\Core\\App::configure(dirname(__DIR__))->create();\n");
             [$code, , $err] = $this->launch(['serve', '--listen=127.0.0.1:0', "--app={$empty}"]);
-            self::assertSame([1, "raphp: {$empty}/routes/web.php is not there\n"], [$code, $err]);
+            $real = (string) realpath($empty); // as the launcher sees it: /private/var on macOS, long names on Windows
+            self::assertSame([1, "raphp: {$real}/routes/web.php is not there\n"], [$code, $err]);
             mkdir("{$empty}/routes");
             file_put_contents("{$empty}/routes/web.php", "<?php return 42;\n");
             [$code, , $err] = $this->launch(['serve', '--listen=127.0.0.1:0', "--app={$empty}"]);
-            self::assertSame([1, "raphp: {$empty}/routes/web.php returns int, not a closure taking the Routes\n"], [$code, $err]);
+            self::assertSame([1, "raphp: {$real}/routes/web.php returns int, not a closure taking the Routes\n"], [$code, $err]);
         } finally {
             @unlink("{$empty}/routes/web.php");
             @rmdir("{$empty}/routes");

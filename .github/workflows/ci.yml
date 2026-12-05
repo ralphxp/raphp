@@ -80,7 +80,7 @@ jobs:
             name=$(basename "$path" .php)
             [ "$name" = Support ] || [ "$name" = Fixtures ] && continue
             php vendor/bin/phpunit "$path" --exclude-group timing --log-junit "reports/$name.xml" > "reports/$name.txt" 2>&1 || status=1
-            echo "$name: $(grep -E '^(OK|Tests:|FAILURES|ERRORS)' "reports/$name.txt" | tr '\n' ' ' | sed 's/\x1b\[[0-9;]*m//g')"
+            echo "$name: $(sed 's/\x1b\[[0-9;]*m//g' "reports/$name.txt" | grep -E '^(OK|Tests:|FAILURES|ERRORS)' | tr '\n' ' ')"
           done
           exit $status
 

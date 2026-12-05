@@ -25,7 +25,13 @@ final readonly class NewProject
     /** What a template folder may hold that a new application does not take. */
     private const array LEFT_OUT = ['vendor', 'composer.lock', '.env'];
 
-    public function __construct(private string $templates = __DIR__ . '/../../../../project') {}
+    private string $templates;
+
+    /** @param string|null $templates the folder of the templates; null for this framework's own `project/` */
+    public function __construct(?string $templates = null)
+    {
+        $this->templates = $templates ?? \dirname(__DIR__, 4) . '/project';
+    }
 
     /**
      * Makes the application; returns what to tell the developer, or throws with why it could not.
