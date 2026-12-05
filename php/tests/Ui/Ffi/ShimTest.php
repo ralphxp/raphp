@@ -8,6 +8,7 @@ use FFI;
 use Raphp\Core\Logging\Logger;
 use Raphp\Core\Logging\MemoryHandler;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\ShimEventRecorder;
 use Raphp\Tests\Support\ShimFixture;
 use Raphp\Ui\Ffi\Internal\Native;
@@ -116,6 +117,7 @@ final class ShimTest extends AsyncTestCase
 
     public function testManyListenersShareOneWatcherAndOneDescriptor(): void
     {
+        Platform::requireProc();
         $watchers = count(EventLoop::getIdentifiers());
         $descriptors = count(ShimFixture::descriptors());
         $shim = $this->start();
@@ -132,6 +134,7 @@ final class ShimTest extends AsyncTestCase
 
     public function testCloseStopsWatchingAndFreesTheDescriptorAndLaterCallsAreClosedErrors(): void
     {
+        Platform::requireProc();
         $before = ShimFixture::descriptors();
         $shim = $this->start();
         $shim->listen(static function (): void {});
@@ -153,6 +156,7 @@ final class ShimTest extends AsyncTestCase
 
     public function testAShimThatIsForgottenIsStoppedAndItsWatcherRemoved(): void
     {
+        Platform::requireProc();
         $before = ShimFixture::descriptors();
         $watchers = count(EventLoop::getIdentifiers());
 

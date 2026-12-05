@@ -1,3 +1,6 @@
+# Every text file is checked out with LF line endings, on Windows too: the golden files and the tests compare bytes.
+* text=auto eol=lf
+
 # Left out of `git archive`, and so of the release's source archive (docs/RELEASING.md): editor and assistant settings.
 /.claude export-ignore
 /.phpactor.json export-ignore

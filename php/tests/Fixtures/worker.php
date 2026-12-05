@@ -77,7 +77,15 @@ function currentPid(): int
     return $pid === false ? 1 : $pid;
 }
 
-pcntl_alarm(40);
+// A fixture that is left behind ends on its own: an alarm signal where there is one, a timer of the loop elsewhere
+// (Windows), which a loop kept busy delays, as the alarm would not.
+if (\function_exists('pcntl_alarm')) {
+    pcntl_alarm(40);
+} else {
+    EventLoop::unreference(EventLoop::delay(40, static function (): never {
+        exit(124);
+    }));
+}
 
 try {
     $arguments = WorkerArguments::parse($argv ?? []);
@@ -129,10 +137,12 @@ $handlers->register('raw', static function (RpcRequest $request): null {
 
     return null;
 });
-$handlers->register('die', static function (): null {
-    posix_kill(posix_getpid(), SIGKILL);
+$handlers->register('die', static function (): never {
+    if (\function_exists('posix_kill')) {
+        posix_kill(currentPid(), SIGKILL);
+    }
 
-    return null;
+    exit(137); // Windows: no signal, so an end as abrupt as PHP allows
 });
 $handlers->register('sleep', static function (RpcRequest $request, ?Cancellation $cancellation): string {
     $seconds = $request->params['seconds'] ?? 0;
@@ -156,7 +166,7 @@ $handlers->register('sleep-pid', static function (RpcRequest $request, ?Cancella
     $seconds = $request->params['seconds'] ?? 0;
     delay(is_int($seconds) || is_float($seconds) ? (float) $seconds : 0.0, true, $cancellation);
 
-    return posix_getpid();
+    return currentPid();
 });
 $handlers->register('record-term', static function (RpcRequest $request): string {
     $path = $request->params['path'] ?? '';
@@ -172,7 +182,7 @@ $handlers->register('bloat', static function (RpcRequest $request): int {
     $bytes = $request->params['bytes'] ?? 0;
     Hoard::$items[] = str_repeat('x', is_int($bytes) ? $bytes : 0);
 
-    return posix_getpid();
+    return currentPid();
 });
 $handlers->register('pid', static fn(): int => currentPid());
 // tracing (P9.7): a log line to stderr, written in the caller's trace, and the trace context the handler saw
@@ -182,7 +192,7 @@ $handlers->register('trace-log', static function (): ?array {
 
     return $context === null ? null : [$context->traceId, $context->spanId, $context->parentSpanId];
 });
-$handlers->register('ppid', static fn(): int => posix_getppid());
+$handlers->register('ppid', static fn(): int => \function_exists('posix_getppid') ? posix_getppid() : -1);
 $handlers->register('echo', static fn(RpcRequest $request): array => $request->params);
 $handlers->register('fds', static function (): array {
     $fds = [];

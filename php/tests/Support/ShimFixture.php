@@ -33,12 +33,25 @@ final class ShimFixture
     }
 
     /**
-     * The open descriptors of this process: number to target, from /proc/self/fd.
+     * The open descriptors of this process: number to target, from /proc/self/fd; on macOS from /dev/fd, where the
+     * target cannot be read and is given as "".
      *
      * @return array<string, string>
      */
     public static function descriptors(): array
     {
+        if (!is_dir('/proc/self/fd')) {
+            $found = [];
+            $entries = @scandir('/dev/fd');
+            foreach ($entries === false ? [] : $entries as $fd) {
+                if ($fd !== '.' && $fd !== '..') {
+                    $found[$fd] = '';
+                }
+            }
+
+            return $found;
+        }
+
         $found = [];
         $entries = scandir('/proc/self/fd');
         foreach ($entries === false ? [] : $entries as $fd) {

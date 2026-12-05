@@ -25,6 +25,7 @@ use Raphp\Process\WorkerSpec;
 use Raphp\Rpc\HandlerRegistry;
 use Raphp\Rpc\RpcPeer;
 use Raphp\Rpc\RpcPeerOptions;
+use Revolt\EventLoop;
 
 require __DIR__ . '/../../../vendor/autoload.php';
 
@@ -35,7 +36,15 @@ function currentPid(): int
     return $pid === false ? 1 : $pid;
 }
 
-pcntl_alarm(40);
+// A fixture that is left behind ends on its own: an alarm signal where there is one, a timer of the loop elsewhere
+// (Windows), which a loop kept busy delays, as the alarm would not.
+if (\function_exists('pcntl_alarm')) {
+    pcntl_alarm(40);
+} else {
+    EventLoop::unreference(EventLoop::delay(40, static function (): never {
+        exit(124);
+    }));
+}
 
 $count = 1;
 $extra = [];

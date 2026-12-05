@@ -7,6 +7,7 @@ namespace Raphp\Tests\Examples;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Raphp\Tests\Support\ChildProcess;
+use Raphp\Tests\Support\Platform;
 
 /**
  * The build command (plan P6.6): `build/raphp-build.sh --app=DIR --layout=single|bundle|phar`. What it refuses, the
@@ -133,6 +134,7 @@ final class BuildCommandTest extends TestCase
 
     public function testTheBundleLayoutRunsWithItsShimBesideIt(): void
     {
+        Platform::requireSignals();
         $work = getenv('RAPHP_PHP_BUILD_DIR');
         if (!is_string($work) || $work === '' || !is_dir($work)) {
             self::markTestSkipped('RAPHP_PHP_BUILD_DIR is not set: an executable needs the PHP build (docs/build/build.md)');

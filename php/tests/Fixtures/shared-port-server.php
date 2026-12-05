@@ -33,6 +33,9 @@ EventLoop::queue(static function (): void {
     $server->adopt(InheritedListener::open(4));
     $server->start(new ClosureRequestHandler(static fn(): Response => new Response(200, [], 'child ' . getmypid())));
     fwrite(STDOUT, "READY\n");
+    if (!\defined('SIGTERM')) {
+        return; // Windows: the test ends it with proc_terminate()
+    }
     EventLoop::unreference(EventLoop::onSignal(SIGTERM, static function () use ($server): void {
         $server->stop(0.5);
         EventLoop::getDriver()->stop();

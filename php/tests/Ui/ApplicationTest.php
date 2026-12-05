@@ -47,7 +47,9 @@ final class ApplicationTest extends TestCase
 
     protected function tearDown(): void
     {
-        $this->shim->close();
+        if (isset($this->shim)) { // unset when setUp skipped the test (no shim built)
+            $this->shim->close();
+        }
     }
 
     public function testAWindowOpensAndAClickThatChangesTheStateThreeTimesRendersOnce(): void

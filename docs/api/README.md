@@ -25,7 +25,7 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Ipc\Message`](Ipc-Message.md) | `Bye`, `Cancel`, `Envelope`, `EnvelopeReader`, `Event`, `Hello`, `Kind`, `Ping`, `Pong`, `Request`, `Response` |
 | [`Raphp\Ipc\Transport`](Ipc-Transport.md) | `StreamTransport`, `Transport` |
 | [`Raphp\Network`](Network.md) | `Dns`, `Network`, `NetworkException`, `SelfSignedCertificate`, `SocketNetwork`, `Tls` |
-| [`Raphp\Process`](Process.md) | `Channel`, `ChannelFactory`, `CommandException`, `CommandOutputLimitException`, `CommandTimeoutException`, `ExitStatus`, `InheritedChannel`, `OrphanGuard`, `OutputStream`, `ProcessResult`, `ProcessRunner`, `ProcessSpawner`, `SelfCommand`, `SpawnException`, `WorkerHandle`, `WorkerSpec` |
+| [`Raphp\Process`](Process.md) | `Channel`, `ChannelFactory`, `CommandException`, `CommandOutputLimitException`, `CommandTimeoutException`, `ExitStatus`, `InheritedChannel`, `LoopbackChannel`, `OrphanGuard`, `OutputStream`, `ProcessResult`, `ProcessRunner`, `ProcessSpawner`, `SelfCommand`, `SpawnException`, `WorkerHandle`, `WorkerSpec` |
 | [`Raphp\Rpc`](Rpc.md) | `AttributeHandlers`, `Blob`, `HandlerRegistry`, `MethodCatalog`, `MethodDescriptor`, `MiddlewareStack`, `NullProgressReporter`, `ProgressReporter`, `RpcHandler`, `RpcMiddleware`, `RpcPeer`, `RpcPeerOptions`, `RpcRequest`, `RpcResponse` |
 | [`Raphp\Rpc\Attribute`](Rpc-Attribute.md) | `Idempotent`, `RpcMethod` |
 | [`Raphp\Rpc\Middleware`](Rpc-Middleware.md) | `ErrorMappingMiddleware`, `RetryMiddleware`, `TimingMiddleware`, `TraceIdMiddleware` |

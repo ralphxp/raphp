@@ -35,6 +35,7 @@ use Raphp\Rpc\HandlerRegistry;
 use Raphp\Rpc\RpcPeer;
 use Raphp\Rpc\RpcPeerOptions;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\WorkerFixture;
 use Throwable;
 
@@ -93,7 +94,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
     {
         $handle = ($spawner ?? $this->spawner)->spawn($spec ?? WorkerFixture::spec());
         $this->handles[] = $handle;
-        $peer = new RpcPeer($handle->transport, new JsonLineCodec(), new EnvelopeReader(), new NullLogger(), new HandlerRegistry(), options: new RpcPeerOptions(), hello: new Hello(Protocol::VERSION, 'master', 'test', posix_getpid()));
+        $peer = new RpcPeer($handle->transport, new JsonLineCodec(), new EnvelopeReader(), new NullLogger(), new HandlerRegistry(), options: new RpcPeerOptions(), hello: new Hello(Protocol::VERSION, 'master', 'test', Platform::pid()));
         $this->peers[] = $peer;
         $peer->start();
         $peer->awaitHandshake(new TimeoutCancellation(10.0));
@@ -216,7 +217,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
         self::assertIsArray($argv);
         self::assertContains('--role=worker', $argv);
         self::assertContains('--name=alpha', $argv);
-        self::assertContains('--parent-pid=' . posix_getpid(), $argv);
+        self::assertContains('--parent-pid=' . Platform::pid(), $argv);
         self::assertContains('--flag=x', $argv);
         self::assertNotContains('--no-pdeathsig', $argv);
     }
@@ -260,9 +261,10 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testTheWorkerStartsInTheDirectoryTheSpecNames(): void
     {
-        [, $peer] = $this->start(WorkerFixture::spec(cwd: '/tmp'));
+        $directory = (string) realpath(sys_get_temp_dir()); // the real path: /tmp is a link on macOS
+        [, $peer] = $this->start(WorkerFixture::spec(cwd: $directory));
 
-        self::assertSame('/tmp', $peer->call('cwd', timeout: 5.0));
+        self::assertSame($directory, $peer->call('cwd', timeout: 5.0));
     }
 
     public function testTheWorkersStdinIsEmptySoReadingItNeverBlocks(): void
@@ -341,10 +343,11 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testTheWorkerHoldsNoSocketThatTheMasterHoldsSoItNeverInheritsTheMastersEnd(): void
     {
+        Platform::requireProc();
         [$handle] = $this->start();
 
         $workerSockets = WorkerFixture::socketInodes($handle->pid);
-        $masterSockets = WorkerFixture::socketInodes(posix_getpid());
+        $masterSockets = WorkerFixture::socketInodes(Platform::pid());
 
         self::assertNotSame([], $workerSockets, 'the worker has its own end of the channel');
         self::assertNotSame([], $masterSockets, 'and the master has its end');
@@ -353,6 +356,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testTheWorkersOwnViewOfItsDescriptorsHoldsOneChannelAndNoOtherWorkersEnd(): void
     {
+        Platform::requireProc();
         [, $first] = $this->start(WorkerFixture::spec('first'));
         [$secondHandle] = $this->start(WorkerFixture::spec('second'));
 
@@ -366,9 +370,10 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testTheWorkersParentIsTheMasterAndNotAShell(): void
     {
+        Platform::requireProc();
         [$handle] = $this->start();
 
-        self::assertSame(posix_getpid(), WorkerFixture::parentPidOf($handle->pid));
+        self::assertSame(Platform::pid(), WorkerFixture::parentPidOf($handle->pid));
     }
 
     // ------------------------------------------------------------ acceptance 2 (first half): no cross-inheritance
@@ -390,6 +395,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testSigtermEndsAWorker(): void
     {
+        Platform::requireSignals();
         [$handle] = $this->start();
 
         $handle->terminate();
@@ -421,6 +427,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testABusyWorkerWithASigtermHandlerDoesNotEndOnSigtermAndNeedsSigkill(): void
     {
+        Platform::requireSignals();
         // Recorded behaviour (FRAMEWORK 5.6, rule 3): a signal handler of the event loop only runs when the
         // loop gets a turn. A worker stuck in a busy loop never gets there, so SIGTERM does nothing.
         [$handle, $peer] = $this->start();
@@ -439,6 +446,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testStopEndsACooperativeWorkerWithSigterm(): void
     {
+        Platform::requireSignals();
         [$handle] = $this->start();
 
         $status = $handle->stop(5.0);
@@ -448,6 +456,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testStopKillsAWorkerThatIgnoresSigtermAfterTheGraceTime(): void
     {
+        Platform::requireSignals();
         [$handle, $peer] = $this->start();
         $peer->call('ignore-term', timeout: 5.0);
         $started = hrtime(true);
@@ -476,6 +485,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testASignalThatKilledTheWorkerIsCollected(): void
     {
+        Platform::requireSignals();
         [$handle] = $this->start();
 
         $handle->kill();
@@ -544,6 +554,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testAnEndedWorkerIsReapedSoNoZombieIsLeftBehind(): void
     {
+        Platform::requireProc();
         [$handle] = $this->start();
         $pid = $handle->pid;
 
@@ -579,6 +590,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testAProcessThatKeepsTheOutputPipeOpenDoesNotHoldUpWaitForExitForLong(): void
     {
+        Platform::requireSignals();
         [$handle, $peer] = $this->start();
         $grandchild = $peer->call('fork-holder', timeout: 5.0);
         self::assertIsInt($grandchild);
@@ -618,6 +630,7 @@ final class ProcessSpawnerTest extends AsyncTestCase
 
     public function testAFailedSpawnLeavesNoDescriptorBehind(): void
     {
+        Platform::requireProc();
         $before = count((array) scandir('/proc/self/fd'));
         $spec = new WorkerSpec('lost', (new SelfCommand())->resolve(WorkerFixture::script('worker.php')), cwd: '/nonexistent/raphp-no-such-directory');
 

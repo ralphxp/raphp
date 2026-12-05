@@ -29,6 +29,7 @@ use Raphp\Rpc\RpcPeer;
 use Raphp\Rpc\RpcPeerOptions;
 use Raphp\Socket\Socket;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\WorkerFixture;
 use Revolt\EventLoop;
 
@@ -259,6 +260,7 @@ final class NetworkTest extends AsyncTestCase
     #[Group('slow')]
     public function testAWorkerStartedWhileSocketsAreOpenDoesNotInheritThem(): void
     {
+        Platform::requireProc();
         $listener = $this->network->listen('tcp://127.0.0.1:0');
         $unix = $this->network->listen("unix://{$this->folder}/w.sock");
         $accepted = async(static fn(): ?Socket => $listener->accept());
@@ -274,7 +276,7 @@ final class NetworkTest extends AsyncTestCase
         $mine = self::socketInodes($links);
 
         $handle = (new ProcessSpawner(new ChannelFactory(), new NullLogger()))->spawn(WorkerFixture::spec('net'));
-        $peer = new RpcPeer($handle->transport, new JsonLineCodec(), new EnvelopeReader(), new NullLogger(), new HandlerRegistry(), options: new RpcPeerOptions(), hello: new Hello(Protocol::VERSION, 'master', 'test', posix_getpid()));
+        $peer = new RpcPeer($handle->transport, new JsonLineCodec(), new EnvelopeReader(), new NullLogger(), new HandlerRegistry(), options: new RpcPeerOptions(), hello: new Hello(Protocol::VERSION, 'master', 'test', Platform::pid()));
         try {
             $peer->start();
             $peer->awaitHandshake(new TimeoutCancellation(10.0));

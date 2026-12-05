@@ -11,6 +11,7 @@ use function Raphp\Async\delay;
 
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\ChildProcess;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\WorkerFixture;
 
 /**
@@ -115,6 +116,7 @@ final class ProcessOrphanTest extends AsyncTestCase
 
     public function testTheKernelsSignalIsSigtermSoAWorkerCanStillCleanUp(): void
     {
+        Platform::requireSignals();
         $marker = sys_get_temp_dir() . '/raphp-marker-' . bin2hex(random_bytes(4));
 
         try {

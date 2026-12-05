@@ -7,6 +7,7 @@ namespace Raphp\Tests\Examples;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Raphp\Tests\Support\ChildProcess;
+use Raphp\Tests\Support\Platform;
 
 /**
  * Runs `examples/headless-worker` as a user would, so it cannot rot unnoticed: a real master, a
@@ -29,6 +30,7 @@ final class HeadlessWorkerExampleTest extends TestCase
 
     public function testCtrlCCancelsTheJobAndEndsTheWorkerInOrder(): void
     {
+        Platform::requireSignals();
         $result = (new ChildProcess())->run(self::MAIN, ['job', '--steps=60'], [SIGINT], 20.0, '] 3/60');
 
         self::assertFalse($result->timedOut);

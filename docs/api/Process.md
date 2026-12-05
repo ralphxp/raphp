@@ -29,6 +29,33 @@ worker inherits every other end that exists in the master, and then never sees e
 when the master goes away (findings F1, P0.2). Every descriptor Raphp creates for IPC passes
 through here.
 
+Where a socket pair cannot be handed to a worker (Windows: PHP gives a child only its standard streams), the channel
+is a loopback connection the worker makes back to the master (`LoopbackChannel`, plan P10.13). On macOS, which
+has no `SOCK_CLOEXEC`, the pair is made without it: `ProcessSpawner` marks every descriptor close-on-exec just
+before each start anyway (R17), and PHP starts no threads that could start a process in between.
+
+### ChannelFactory::__construct()
+
+```php
+public function __construct(private readonly ?bool $loopback = NULL)
+```
+
+- `@param` ?bool $loopback a loopback connection instead of a socket pair; by default on Windows only (tests force it)
+
+### ChannelFactory::usesLoopback()
+
+```php
+public function usesLoopback(): bool
+```
+
+### ChannelFactory::createLoopback()
+
+```php
+public function createLoopback(): Raphp\Process\LoopbackChannel
+```
+
+- `@throws` SpawnException when no loopback port can be opened
+
 ### ChannelFactory::create()
 
 ```php
@@ -90,7 +117,9 @@ public function describe(): string
 
 `final class Raphp\Process\InheritedChannel`
 
-The worker's side of the channel: the socket its master handed over as descriptor 3.
+The worker's side of the channel: the socket its master handed over as descriptor 3, or, when the master said so
+in the environment (Windows, `LoopbackChannel`), a loopback connection to the master that starts with the
+one-time token.
 
 ### InheritedChannel::open()
 
@@ -102,6 +131,54 @@ Opens descriptor 3 as a `StreamTransport`. PHP duplicates the descriptor, so the
 original stays open in this process until it ends.
 
 - `@throws` SpawnException when there is no descriptor 3, or it is not a socket: this process was not started by a Raphp master
+
+## LoopbackChannel
+
+`final class Raphp\Process\LoopbackChannel`
+
+The worker channel where a socket pair cannot be handed over (Windows, plan P10.13): the master listens on a
+loopback port; the worker, told the address and a one-time token in its environment
+(`self::ADDRESS_VARIABLE`, `self::TOKEN_VARIABLE`), connects and sends the token first. A connection
+without the right token is closed and the master keeps waiting. The token is 32 random bytes, never on a command
+line (which other users can list), and the listener closes once its worker is connected.
+
+Constants:
+
+- `ADDRESS_VARIABLE = 'RAPHP_CHANNEL'`
+- `TOKEN_VARIABLE = 'RAPHP_CHANNEL_TOKEN'`
+
+### LoopbackChannel::open()
+
+```php
+public static function open(): Raphp\Process\LoopbackChannel
+```
+
+- `@throws` SpawnException when no loopback port can be opened
+
+### LoopbackChannel::environment()
+
+```php
+public function environment(): array
+```
+
+- `@return` array<string, string> the environment the worker needs to connect
+
+### LoopbackChannel::accept()
+
+```php
+public function accept(Closure $alive, float $timeout = 10.0): Raphp\Ipc\Transport\StreamTransport
+```
+
+Waits for the worker to connect with the token.
+
+- `@param` \Closure(): bool $alive false once the worker has ended: there is nothing to wait for then
+- `@throws` SpawnException when the worker ends first or does not connect within `$timeout` seconds
+
+### LoopbackChannel::close()
+
+```php
+public function close(): void
+```
 
 ## OrphanGuard
 
@@ -286,8 +363,9 @@ Starts worker processes (FRAMEWORK 5.1). This is the only code allowed to call `
   descriptor 3 for itself (F18, D18).
 - **The channel is descriptor 3**, from `ChannelFactory`; the master closes its copy of the
   worker's end right after the process starts, so end of input reaches the worker when the
-  master goes away.
-- **Descriptors 0 to 2:** stdin is `/dev/null`; stdout and stderr are pipes that are read
+  master goes away. On Windows, where a child gets only its standard streams, the worker connects
+  back to the master over loopback with a one-time token instead (`LoopbackChannel`, P10.13).
+- **Descriptors 0 to 2:** stdin is the null device; stdout and stderr are pipes that are read
   from the start to the end of the process (`OutputCapture`).
 - **Nothing else is inherited** (R17, D51): just before the start, every descriptor of the master from 3 up is
   marked close-on-exec (`DescriptorGuard`), so the worker has only what the call below names.
@@ -318,17 +396,15 @@ public function spawn(Raphp\Process\WorkerSpec $spec): Raphp\Process\WorkerHandl
 
 The command that starts another copy of this very program (FRAMEWORK 5.1, decision D19).
 
-The executable is whatever `/proc/self/exe` points to, because `PHP_BINARY` is empty inside a
-phpmicro binary. In a standalone binary that executable is the whole program; under a plain PHP
-it is only the interpreter, so the entry script has to be named as well.
+The executable is the running program as the system names it (`/proc/self/exe` on Linux, the system call on macOS
+and Windows: `Internal\ExecutablePath`), because `PHP_BINARY` is empty inside a phpmicro binary. In a
+standalone binary that executable is the whole program; under a plain PHP it is only the interpreter, so the entry
+script has to be named as well.
 
 ### SelfCommand::__construct()
 
 ```php
-public function __construct(
-    private string $selfExecutable = '/proc/self/exe',
-    private string $sapi = Raphp\Process\PHP_SAPI,
-)
+public function __construct(private ?string $selfExecutable = NULL, private string $sapi = Raphp\Process\PHP_SAPI)
 ```
 
 ### SelfCommand::resolve()
@@ -392,7 +468,8 @@ Sends a signal. Returns false when the process is already gone.
 public function terminate(): bool
 ```
 
-Asks the worker to end (SIGTERM).
+Asks the worker to end (SIGTERM). Windows has no signals: there the process is ended at once
+(`TerminateProcess`), so a worker is asked with `bye` first (`\Raphp\Supervisor\Supervisor`).
 
 ### WorkerHandle::kill()
 

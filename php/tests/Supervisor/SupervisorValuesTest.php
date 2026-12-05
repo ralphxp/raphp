@@ -13,6 +13,7 @@ use Raphp\Supervisor\RecyclePolicy;
 use Raphp\Supervisor\RestartPolicy;
 use Raphp\Supervisor\Routing;
 use Raphp\Supervisor\WorkerDefinition;
+use Raphp\Tests\Support\Platform;
 
 final class SupervisorValuesTest extends TestCase
 {
@@ -104,7 +105,7 @@ final class SupervisorValuesTest extends TestCase
 
     public function testTheMemoryOfThisProcessIsReadInBytes(): void
     {
-        $bytes = (new ProcessMemory())->residentBytes(posix_getpid());
+        $bytes = (new ProcessMemory())->residentBytes(Platform::pid());
 
         self::assertNotNull($bytes);
         self::assertGreaterThan(5_000_000, $bytes, 'a PHP process holds more than 5 MB');
@@ -125,8 +126,8 @@ final class SupervisorValuesTest extends TestCase
         file_put_contents("{$root}/43/status", "Name:\tphp\nNothingUseful: 1\n");
 
         try {
-            self::assertSame(12345 * 1024, (new ProcessMemory($root))->residentBytes(42));
-            self::assertNull((new ProcessMemory($root))->residentBytes(43), 'a status file without VmRSS (a kernel thread) gives no figure');
+            self::assertSame(12345 * 1024, (new ProcessMemory($root, 'Linux'))->residentBytes(42));
+            self::assertNull((new ProcessMemory($root, 'Linux'))->residentBytes(43), 'a status file without VmRSS (a kernel thread) gives no figure');
         } finally {
             @unlink("{$root}/42/status");
             @unlink("{$root}/43/status");

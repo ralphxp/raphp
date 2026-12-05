@@ -30,7 +30,7 @@ final class ChildProcess
     {
         $process = proc_open(
             [PHP_BINARY, '-d', 'display_errors=stderr', '-d', 'error_reporting=-1', ...array_merge(...array_map(static fn(string $option): array => ['-d', $option], $phpOptions)), $script, ...$arguments],
-            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
+            [0 => ['file', Platform::nullDevice(), 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']],
             $pipes,
         );
         if ($process === false) {

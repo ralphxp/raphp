@@ -32,6 +32,7 @@ use Raphp\Http\ServerLimits;
 use Raphp\Network\SocketNetwork;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\ChildProcess;
+use Raphp\Tests\Support\Platform;
 use RuntimeException;
 
 /**
@@ -244,6 +245,7 @@ final class HttpServerTest extends AsyncTestCase
     #[Group('slow')]
     public function testCtrlCAnswersTheRequestInFlightThenExits130(): void
     {
+        Platform::requireSignals();
         $result = (new ChildProcess())->run(__DIR__ . '/../Fixtures/http-server.php', [], [SIGINT], 15.0, "HANDLING\n");
 
         self::assertSame(130, $result->exitCode, $result->stderr);

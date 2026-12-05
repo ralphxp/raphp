@@ -7,6 +7,7 @@ namespace Raphp\Tests\Examples;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Raphp\Tests\Support\ChildProcess;
+use Raphp\Tests\Support\Platform;
 
 /**
  * `examples/web-app` (plan P9.8) from source: its self-check (sign-up, login, a validated form with CSRF, a session
@@ -46,6 +47,7 @@ final class WebAppExampleTest extends TestCase
 
     public function testCtrlCStopsTheServerAndItsWorkers(): void
     {
+        Platform::requireSignals();
         putenv('APP_KEY=' . sodium_bin2base64(random_bytes(32), SODIUM_BASE64_VARIANT_URLSAFE_NO_PADDING));
         $result = (new ChildProcess())->run(self::MAIN, ['--listen=127.0.0.1:0'], [SIGINT], 30.0, 'listening on http://127.0.0.1:');
 

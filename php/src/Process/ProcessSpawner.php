@@ -80,7 +80,9 @@ final readonly class ProcessSpawner
         error_clear_last();
         $process = @proc_open(
             $arguments,
-            [0 => ['file', PHP_OS_FAMILY === 'Windows' ? 'NUL' : '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']]
+            (PHP_OS_FAMILY === 'Windows'
+                ? [0 => ['file', 'NUL', 'r'], 1 => ['socket'], 2 => ['socket']] // a pipe would block the master's reads (plan P10.13)
+                : [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']])
                 + ($channel === null ? [] : [3 => $channel->child]) + $spec->inherit,
             $pipes,
             $spec->cwd,

@@ -7,6 +7,7 @@ namespace Raphp\Tests\Examples;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Raphp\Tests\Support\ChildProcess;
+use Raphp\Tests\Support\Platform;
 
 /**
  * `examples/docs-site` from source: its self-check over HTTP (every page, every link, the assets, what must not be
@@ -85,6 +86,7 @@ final class DocsSiteExampleTest extends TestCase
 
     public function testCtrlCStopsTheSiteAndItsWorker(): void
     {
+        Platform::requireSignals();
         $result = (new ChildProcess())->run(self::MAIN, ['--listen=127.0.0.1:0'], [SIGINT], 30.0, 'listening on http://');
 
         self::assertSame(130, $result->exitCode, $result->stderr);

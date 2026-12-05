@@ -8,6 +8,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Raphp\Tests\Support\ChildProcess;
 use Raphp\Tests\Support\ChildResult;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\WorkerFixture;
 
 /**
@@ -54,6 +55,7 @@ final class BinaryBuildTest extends TestCase
 
     public function testTheBinaryRunsWithoutPhpAndStartsItselfAsItsWorker(): void
     {
+        Platform::requireSignals();
         $result = $this->runBinary([SIGTERM]);
 
         self::assertSame(143, $result->exitCode, $result->stderr);
@@ -71,6 +73,7 @@ final class BinaryBuildTest extends TestCase
     /** P6.4: a master killed outright (no shutdown at all) does not leave its worker behind, in the binary too. */
     public function testAWorkerDoesNotOutliveAMasterKilledWithSigkill(): void
     {
+        Platform::requireSignals();
         $result = $this->runBinary([SIGKILL]);
 
         self::assertNull($result->exitCode, 'killed by a signal');

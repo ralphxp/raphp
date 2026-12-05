@@ -18,6 +18,7 @@ use Raphp\Async\SignalException;
 use Raphp\Async\TimeoutCancellation;
 use Raphp\Async\TimeoutException;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Revolt\EventLoop;
 use Revolt\EventLoop\CallbackType;
 use RuntimeException;
@@ -200,6 +201,7 @@ final class CancellationTest extends AsyncTestCase
 
     public function testASignalRequestsCancellation(): void
     {
+        Platform::requireSignals();
         if (!extension_loaded('pcntl')) {
             self::markTestSkipped('signals need pcntl');
         }

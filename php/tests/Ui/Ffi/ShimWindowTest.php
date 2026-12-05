@@ -19,6 +19,7 @@ use Raphp\Rpc\HandlerRegistry;
 use Raphp\Rpc\RpcPeer;
 use Raphp\Rpc\RpcPeerOptions;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\ShimEventRecorder;
 use Raphp\Tests\Support\ShimFixture;
 use Raphp\Tests\Support\WorkerFixture;
@@ -77,7 +78,7 @@ final class ShimWindowTest extends AsyncTestCase
     {
         $handle = (new ProcessSpawner(new ChannelFactory(), new NullLogger()))->spawn(WorkerFixture::spec($name));
         $this->handles[] = $handle;
-        $peer = new RpcPeer($handle->transport, new JsonLineCodec(), new EnvelopeReader(), new NullLogger(), new HandlerRegistry(), options: new RpcPeerOptions(), hello: new Hello(Protocol::VERSION, 'master', 'test', posix_getpid()));
+        $peer = new RpcPeer($handle->transport, new JsonLineCodec(), new EnvelopeReader(), new NullLogger(), new HandlerRegistry(), options: new RpcPeerOptions(), hello: new Hello(Protocol::VERSION, 'master', 'test', Platform::pid()));
         $this->peers[] = $peer;
         $peer->start();
         $peer->awaitHandshake(new TimeoutCancellation(10.0));

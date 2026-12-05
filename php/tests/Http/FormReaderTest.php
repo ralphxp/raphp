@@ -29,6 +29,7 @@ final class FormReaderTest extends AsyncTestCase
         parent::setUp();
         $this->uploads = sys_get_temp_dir() . '/raphp-form-test-' . bin2hex(random_bytes(4));
         mkdir($this->uploads);
+        $this->uploads = (string) realpath($this->uploads); // the temporary folder is reached through a link on macOS
     }
 
     protected function tearDown(): void

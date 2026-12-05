@@ -22,6 +22,7 @@ use Raphp\Process\OutputStream;
 use Raphp\Process\ProcessResult;
 use Raphp\Process\ProcessRunner;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\ShimFixture;
 use Raphp\Tests\Support\SocketPairs;
 use RuntimeException;
@@ -245,6 +246,7 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testACommandCannotUseTheMastersSockets(): void
     {
+        Platform::requireProc();
         $server = stream_socket_server('tcp://127.0.0.1:0');
         self::assertNotFalse($server);
         $pair = SocketPairs::create();
@@ -370,6 +372,7 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testCancellationStopsTheCommandWithSigtermFirstAndThrows(): void
     {
+        Platform::requireSignals();
         file_put_contents("{$this->dir}/pids", '');
         $script = 'trap "echo got-term > ' . $this->dir . '/marker; exit 0" TERM; echo $$ >> ' . $this->dir . '/pids; sleep 40 & wait';
         $cancel = new DeferredCancellation();
@@ -391,6 +394,7 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testACommandThatIgnoresSigtermIsKilledAfterTheGrace(): void
     {
+        Platform::requireSignals();
         file_put_contents("{$this->dir}/pids", '');
         $script = 'trap "" TERM; echo $$ >> ' . $this->dir . '/pids; while true; do sleep 1; done';
 
@@ -594,6 +598,7 @@ final class ProcessRunnerTest extends AsyncTestCase
 
     public function testACommandInheritsNoneOfTheMastersDescriptors(): void
     {
+        Platform::requireProc();
         // the runner replaces every descriptor the master has open with /dev/null in the command (R17; amphp/process did the same until P10.10).
         $file = tempnam(sys_get_temp_dir(), 'raphp-inherit');
         self::assertNotFalse($file);

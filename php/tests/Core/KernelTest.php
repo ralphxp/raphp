@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Raphp\Core\Kernel;
 use Raphp\Tests\Support\ChildProcess;
 use Raphp\Tests\Support\ChildResult;
+use Raphp\Tests\Support\Platform;
 
 /**
  * Integration tests: every case runs the kernel in a real child process, because exit codes and
@@ -59,6 +60,7 @@ final class KernelTest extends TestCase
 
     public function testSigintShutsDownInOrderAndExitsWith130(): void
     {
+        Platform::requireSignals();
         $result = $this->scenario('wait', [SIGINT]);
 
         self::assertSame(Kernel::EXIT_SIGINT, $result->exitCode);
@@ -69,6 +71,7 @@ final class KernelTest extends TestCase
 
     public function testSigtermShutsDownInOrderAndExitsWith143(): void
     {
+        Platform::requireSignals();
         $result = $this->scenario('wait', [SIGTERM]);
 
         self::assertSame(Kernel::EXIT_SIGTERM, $result->exitCode);
@@ -125,6 +128,7 @@ final class KernelTest extends TestCase
 
     public function testASecondSignalWhileShuttingDownEndsTheProcessAtOnce(): void
     {
+        Platform::requireSignals();
         $result = $this->scenario('double-signal', [SIGINT, SIGINT]);
 
         self::assertSame(Kernel::EXIT_SIGINT, $result->exitCode);

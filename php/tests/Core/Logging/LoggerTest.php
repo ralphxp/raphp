@@ -183,7 +183,7 @@ final class LoggerTest extends TestCase
         $outer = new RuntimeException('cannot save', 0, $inner);
         $line = (new LineLogFormatter())->format($this->record(['exception' => $outer]));
 
-        self::assertStringContainsString('"exception":"[object] (RuntimeException(code: 0): cannot save at ' . __FILE__ . ':', $line);
+        self::assertStringContainsString('"exception":"[object] (RuntimeException(code: 0): cannot save at ' . substr((string) json_encode(__FILE__, JSON_UNESCAPED_SLASHES), 1, -1) . ':' /* JSON-escaped: a Windows path has backslashes */, $line);
         self::assertStringContainsString(')\\n[previous exception] [object] (RuntimeException(code: 28): disk full at ', $line);
         self::assertSame(1, substr_count($line, "\n"));
     }

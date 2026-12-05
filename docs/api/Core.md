@@ -29,7 +29,8 @@ The main closure is the application's lifetime. When it returns, the process shu
 server that should keep running calls `self::awaitStop()` to wait until a stop is
 requested.
 
-Signals need ext-pcntl (a required extension).
+Signals need ext-pcntl on Linux and macOS. On Windows, which has no signals, Ctrl+C and Ctrl+Break in the console
+count as SIGINT (`sapi_windows_set_ctrl_handler`, plan P10.13).
 
 Constants:
 

@@ -13,6 +13,7 @@ use Raphp\Core\Config\PhpConfig;
 use Raphp\Core\Config\UiConfig;
 use Raphp\Core\Config\WorkerConfig;
 use Raphp\Core\Logging\LogLevel;
+use Raphp\Tests\Support\Platform;
 
 final class ConfigLoaderTest extends TestCase
 {
@@ -228,6 +229,7 @@ final class ConfigLoaderTest extends TestCase
 
     public function testAnUnreadableFileIsReported(): void
     {
+        Platform::requireSignals();
         if (posix_geteuid() === 0) {
             self::markTestSkipped('root can read any file, so permissions cannot make it unreadable');
         }

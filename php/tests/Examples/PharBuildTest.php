@@ -8,6 +8,7 @@ use Phar;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Raphp\Tests\Support\ChildProcess;
+use Raphp\Tests\Support\Platform;
 
 /**
  * The phar of `examples/hello-gui` (plan P6.2): `build/phar/build.sh` packs it, and the phar runs on its own, away
@@ -42,6 +43,7 @@ final class PharBuildTest extends TestCase
 
     public function testThePharIsBuiltWithoutDevelopmentPackagesAndRunsItsWorkerFromInsideItself(): void
     {
+        Platform::requireSignals();
         exec('RAPHP_EMBED_SHIM=' . escapeshellarg(self::ROOT . '/shim/target/release/libraphp.so') . ' bash ' . escapeshellarg(self::ROOT . '/build/phar/build.sh') . ' 2>&1', $output, $code);
         self::assertSame(0, $code, implode("\n", $output));
 

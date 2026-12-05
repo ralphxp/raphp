@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Raphp\Process\ExitStatus;
 use Raphp\Process\OrphanGuard;
 use Raphp\Process\WorkerSpec;
+use Raphp\Tests\Support\Platform;
 
 final class WorkerSpecTest extends TestCase
 {
@@ -91,6 +92,7 @@ final class WorkerSpecTest extends TestCase
 
     public function testTheOrphanGuardAcceptsTheRealParentAndRefusesAnyOtherPid(): void
     {
+        Platform::requireSignals();
         $guard = new OrphanGuard(null);
 
         self::assertTrue($guard->protect(posix_getppid()));

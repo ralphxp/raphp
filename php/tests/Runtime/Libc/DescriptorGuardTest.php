@@ -28,8 +28,23 @@ final class DescriptorGuardTest extends TestCase
         return [(int) array_key_first($new), $stream];
     }
 
+    protected function setUp(): void
+    {
+        if (PHP_OS_FAMILY === 'Windows') {
+            self::markTestSkipped('Windows has no descriptors to sweep: the guard does nothing there');
+        }
+    }
+
     private function closesOnExec(int $descriptor): bool
     {
+        if (!is_dir('/proc/self/fdinfo')) { // macOS: ask the C library
+            $flags = \FFI::cdef('int fcntl(int fd, int cmd, ...);')->fcntl($descriptor, 1); // F_GETFD
+            self::assertIsInt($flags);
+            self::assertGreaterThanOrEqual(0, $flags);
+
+            return ($flags & 1) !== 0; // FD_CLOEXEC
+        }
+
         $info = file_get_contents("/proc/self/fdinfo/{$descriptor}");
         self::assertNotFalse($info);
         if (preg_match('/^flags:\s+(\d+)/m', $info, $match) !== 1) {

@@ -23,6 +23,7 @@ use Raphp\Rpc\RpcPeer;
 use Raphp\Rpc\RpcPeerOptions;
 use Raphp\Tests\Support\AsyncTestCase;
 use Raphp\Tests\Support\ChildProcess;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\WorkerFixture;
 use Raphp\Worker\WorkerRuntime;
 
@@ -76,7 +77,7 @@ final class WorkerRuntimeTest extends AsyncTestCase
     {
         $handle = (new ProcessSpawner(new ChannelFactory(), new NullLogger()))->spawn(WorkerFixture::spec('w1', extraArguments: $extraArguments));
         $this->handles[] = $handle;
-        $peer = new RpcPeer($handle->transport, new JsonLineCodec(), new EnvelopeReader(), new NullLogger(), new HandlerRegistry(), options: new RpcPeerOptions(), hello: new Hello(Protocol::VERSION, 'master', 'test', posix_getpid()));
+        $peer = new RpcPeer($handle->transport, new JsonLineCodec(), new EnvelopeReader(), new NullLogger(), new HandlerRegistry(), options: new RpcPeerOptions(), hello: new Hello(Protocol::VERSION, 'master', 'test', Platform::pid()));
         $this->peers[] = $peer;
         $peer->start();
         $peer->awaitHandshake(new TimeoutCancellation(10.0));
@@ -96,7 +97,7 @@ final class WorkerRuntimeTest extends AsyncTestCase
 
     public function testWithoutAChannelOnDescriptorThreeTheWorkerEndsWithItsOwnExitCode(): void
     {
-        $result = (new ChildProcess())->run(WorkerFixture::script('worker.php'), ['--role=worker', '--name=a', '--parent-pid=' . posix_getpid()], timeout: 20.0);
+        $result = (new ChildProcess())->run(WorkerFixture::script('worker.php'), ['--role=worker', '--name=a', '--parent-pid=' . Platform::pid()], timeout: 20.0);
 
         self::assertSame(WorkerRuntime::EXIT_NO_CHANNEL, $result->exitCode);
     }
@@ -129,7 +130,7 @@ final class WorkerRuntimeTest extends AsyncTestCase
     {
         $handle = (new ProcessSpawner(new ChannelFactory(), new NullLogger()))->spawn(WorkerFixture::spec('w1'));
         $this->handles[] = $handle;
-        $hello = '{"kind":"hello","proto":1,"role":"master","name":"test","pid":' . posix_getpid() . ',"caps":[]}';
+        $hello = '{"kind":"hello","proto":1,"role":"master","name":"test","pid":' . Platform::pid() . ',"caps":[]}';
 
         $handle->transport->write($hello . "\nthis is not json\n");
         $status = $handle->waitForExit(new TimeoutCancellation(5.0));
@@ -152,6 +153,7 @@ final class WorkerRuntimeTest extends AsyncTestCase
 
     public function testCtrlCBelongsToTheMasterSoAWorkerIgnoresSigint(): void
     {
+        Platform::requireSignals();
         [$handle, $peer] = $this->start();
 
         $handle->signal(SIGINT);
@@ -163,6 +165,7 @@ final class WorkerRuntimeTest extends AsyncTestCase
 
     public function testSigtermEndsABusyWorkerThatInstalledNoHandler(): void
     {
+        Platform::requireSignals();
         // The contrast to finding F43: the default action does not depend on the event loop.
         [$handle, $peer] = $this->start();
         self::assertSame('spinning', $peer->call('spin', timeout: 5.0));

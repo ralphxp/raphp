@@ -235,7 +235,11 @@ EventLoop::queue(static function () use ($scale, $quick, $largeMode, &$report, &
         $load = sys_getloadavg();
         $machine = [
             'cpu' => $cpu,
-            'logical_cpus' => (int) shell_exec('nproc'),
+            'logical_cpus' => (int) match (PHP_OS_FAMILY) {
+                'Darwin' => shell_exec('sysctl -n hw.logicalcpu'),
+                'Windows' => getenv('NUMBER_OF_PROCESSORS'),
+                default => shell_exec('nproc'),
+            },
             'ram_gib' => round($memTotal / 1024 / 1024, 1),
             'kernel' => php_uname('r'),
             'php' => PHP_VERSION,

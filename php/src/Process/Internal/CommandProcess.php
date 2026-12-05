@@ -56,7 +56,11 @@ final class CommandProcess
      */
     public static function start(array $command, ?string $workingDirectory, array $environment, bool $ownGroup = false): self
     {
-        $descriptors = [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
+        // Windows cannot read or write a pipe without blocking: there the command gets the ends of socket pairs, which
+        // the event loop can wait on (plan P10.13).
+        $descriptors = PHP_OS_FAMILY === 'Windows'
+            ? [0 => ['socket'], 1 => ['socket'], 2 => ['socket']]
+            : [0 => ['pipe', 'r'], 1 => ['pipe', 'w'], 2 => ['pipe', 'w']];
         foreach (PHP_OS_FAMILY === 'Windows' ? [] : self::openDescriptors() as $descriptor) {
             $descriptors[$descriptor] = ['file', '/dev/null', 'r'];
         }

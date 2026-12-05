@@ -12,6 +12,7 @@ use Raphp\Filesystem\FileNotFoundException;
 use Raphp\Filesystem\FilesystemException;
 use Raphp\Filesystem\FileType;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Revolt\EventLoop;
 
 final class CooperativeFilesystemTest extends AsyncTestCase
@@ -120,6 +121,7 @@ final class CooperativeFilesystemTest extends AsyncTestCase
 
     public function testAFileThatCannotBeReadSaysWhy(): void
     {
+        Platform::requireSignals();
         if (posix_geteuid() === 0) {
             self::markTestSkipped('root can read any file');
         }

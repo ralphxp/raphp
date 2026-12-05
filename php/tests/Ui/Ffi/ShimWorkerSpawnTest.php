@@ -21,6 +21,7 @@ use Raphp\Rpc\RpcPeer;
 use Raphp\Rpc\RpcPeerOptions;
 use Raphp\Runtime\Libc\DescriptorGuard;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\ShimFixture;
 use Raphp\Tests\Support\WorkerFixture;
 use Raphp\Ui\Ffi\Shim;
@@ -89,7 +90,7 @@ final class ShimWorkerSpawnTest extends AsyncTestCase
     {
         $handle = $this->spawner->spawn(WorkerFixture::spec($name));
         $this->handles[] = $handle;
-        $peer = new RpcPeer($handle->transport, new JsonLineCodec(), new EnvelopeReader(), new NullLogger(), new HandlerRegistry(), options: new RpcPeerOptions(), hello: new Hello(Protocol::VERSION, 'master', 'test', posix_getpid()));
+        $peer = new RpcPeer($handle->transport, new JsonLineCodec(), new EnvelopeReader(), new NullLogger(), new HandlerRegistry(), options: new RpcPeerOptions(), hello: new Hello(Protocol::VERSION, 'master', 'test', Platform::pid()));
         $this->peers[] = $peer;
         $peer->start();
         $peer->awaitHandshake(new TimeoutCancellation(10.0));
@@ -160,6 +161,7 @@ final class ShimWorkerSpawnTest extends AsyncTestCase
 
     public function testWhenTheSweepCannotRunNoWorkerIsStartedAndNothingIsLeftOpen(): void
     {
+        Platform::requireProc();
         $spawner = new ProcessSpawner(new ChannelFactory(), new NullLogger(), new DescriptorGuard(library: '/nonexistent/libc.so'));
         $before = ShimFixture::descriptors();
 

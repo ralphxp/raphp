@@ -7,6 +7,7 @@ namespace Raphp\Tests\Examples;
 use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\TestCase;
 use Raphp\Tests\Support\ChildProcess;
+use Raphp\Tests\Support\Platform;
 
 /**
  * `examples/http-server` (plan P7.5) from source: its self-check (pages, API, feed, the work in a worker, a worker
@@ -52,6 +53,7 @@ final class HttpServerExampleTest extends TestCase
 
     public function testCtrlCStopsTheServerAndItsWorkersInOrder(): void
     {
+        Platform::requireSignals();
         $result = (new ChildProcess())->run(self::MAIN, ['--listen=127.0.0.1:0'], [SIGINT], 30.0, 'listening on http://127.0.0.1:');
 
         self::assertSame(130, $result->exitCode, $result->stderr);

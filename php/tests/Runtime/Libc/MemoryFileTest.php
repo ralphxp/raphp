@@ -7,12 +7,14 @@ namespace Raphp\Tests\Runtime\Libc;
 use PHPUnit\Framework\TestCase;
 use Raphp\Runtime\Libc\LibcException;
 use Raphp\Runtime\Libc\MemoryFile;
+use Raphp\Tests\Support\Platform;
 
 /** A file in memory (plan P6.5): what is written is what is read, the descriptor never reaches a started process. */
 final class MemoryFileTest extends TestCase
 {
     public function testItHoldsTheBytesIsCloseOnExecAndGoesAwayWhenClosed(): void
     {
+        Platform::requireProc();
         $bytes = random_bytes(3 * 1024 * 1024 + 17); // more than one write's chunk
         $file = MemoryFile::create('raphp-test', $bytes);
         $path = $file->path();

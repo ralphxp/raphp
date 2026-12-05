@@ -17,6 +17,7 @@ use Raphp\Stream\ReadableResourceStream;
 use Raphp\Stream\StreamException;
 use Raphp\Stream\WritableResourceStream;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\SocketPairs;
 use Revolt\EventLoop;
 
@@ -276,6 +277,7 @@ final class ResourceStreamTest extends AsyncTestCase
      */
     public function testAPipeWhoseReaderGoesMidWriteLeavesNoWatcherOnAClosedStream(): void
     {
+        Platform::requireSignals();
         $fifo = sys_get_temp_dir() . '/raphp-f122-' . bin2hex(random_bytes(6));
         self::assertTrue(posix_mkfifo($fifo, 0o600));
         try {

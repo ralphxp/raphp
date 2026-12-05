@@ -19,6 +19,7 @@ use Raphp\Process\SelfCommand;
 use Raphp\Supervisor\Supervisor;
 use Raphp\Supervisor\WorkerDefinition;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\WorkerFixture;
 
 /**
@@ -91,6 +92,7 @@ final class HttpProcessesTest extends AsyncTestCase
     #[DataProvider('sharing')]
     public function testAReloadDropsNoRequest(bool $reusePort): void
     {
+        Platform::requireSignals();
         $this->start(2, $reusePort);
         $before = $this->processes?->pids() ?? [];
         /** @var \ArrayObject<int, string> $failures */

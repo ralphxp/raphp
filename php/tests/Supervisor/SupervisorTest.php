@@ -29,6 +29,7 @@ use Raphp\Supervisor\WorkerDefinition;
 use Raphp\Supervisor\WorkerEventType;
 use Raphp\Supervisor\WorkerState;
 use Raphp\Tests\Support\AsyncTestCase;
+use Raphp\Tests\Support\Platform;
 use Raphp\Tests\Support\RecordingDispatcher;
 use Raphp\Tests\Support\WorkerFixture;
 use Throwable;
@@ -455,6 +456,7 @@ final class SupervisorTest extends AsyncTestCase
 
     public function testAStubbornWorkerIsAskedThenTerminatedThenKilledInThatOrder(): void
     {
+        Platform::requireSignals();
         $marker = sys_get_temp_dir() . '/raphp-term-' . bin2hex(random_bytes(4));
         $this->define(extraArguments: ['--ignore-eof'], terminateGrace: 0.3);
         $this->startAndWait();
