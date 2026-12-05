@@ -13,6 +13,7 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Core\Container`](Core-Container.md) | `AutowireDefinition`, `Container`, `ContainerException`, `ContainerFactory`, `Definition`, `FactoryDefinition`, `NotFoundException`, `Reference`, `ValueDefinition` |
 | [`Raphp\Core\Logging`](Core-Logging.md) | `LineLogFormatter`, `LogHandler`, `LogLevel`, `LogRecord`, `Logger`, `LoggerFactory`, `MemoryHandler`, `NullHandler`, `StreamHandler` |
 | [`Raphp\Crypto`](Crypto.md) | `Crypto`, `CryptoException` |
+| [`Raphp\Database`](Database.md) | `Database`, `DatabaseException`, `PdoHandlers`, `Queries`, `Transaction` |
 | [`Raphp\Dns`](Dns.md) | `ConfigLoader`, `DnsConfig`, `DnsException`, `DnsTimeoutException`, `HostsFile`, `Record`, `RecordType`, `ResolvConfLoader`, `Resolver`, `StaticConfigLoader`, `SystemConfigLoader`, `WindowsConfigLoader` |
 | [`Raphp\Error`](Error.md) | `ApplicationException`, `ErrorCode`, `InternalErrorException`, `InvalidParamsException`, `MethodNotFoundException`, `PayloadTooLargeException`, `ProtocolException`, `RaphpException`, `RequestCancelledException`, `RequestTimeoutException`, `RpcException`, `Text`, `WorkerCrashedException`, `WorkerUnavailableException` |
 | [`Raphp\Filesystem`](Filesystem.md) | `CooperativeFilesystem`, `CooperativeReadStream`, `FileNotFoundException`, `FileStat`, `FileType`, `Filesystem`, `FilesystemException`, `Path` |
