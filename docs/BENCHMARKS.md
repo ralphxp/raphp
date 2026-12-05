@@ -292,6 +292,36 @@ The soaks (`tools/bench/http-soak.php`, 45,000 requests each after 5,000 of warm
 
 Throughput grows with the processes, 2.1 times at four, both ways; the limit at four is the cores the load tool shares. An earlier run gave 7,575, 8,482 and 14,301: the machine was busier. The relay (D96), one call at a time to a compute worker that echoes: 194 to 362 µs from the master, 519 to 755 µs from an HTTP process through the master (150 to 440 µs more, over three runs).
 
+## Checkpoint 10: Raphp's own server against the baseline and nginx + PHP-FPM (2026-12-05)
+
+`php tools/bench/http-compare.php --servers=raw,amp,raphp,fpm1,fpm4 --endpoints=hello,wait,cpu`, the same machine and method as P10.1: median of three 10 s runs after a 5 s warm-up, 50 keep-alive connections, oha 1.17.0, PHP 8.5.12 with OPcache and no JIT, the `stream_select` loop. On mains power; the load was 1.3 at the start and 6.6 at the end. Raw JSON: `docs/bench/http-compare-2026-12-05-checkpoint10.json`.
+
+| server | path | req/s | spread | p50 ms | p99 ms | CPU µs/req | RSS MiB | KiB per idle connection |
+|---|---|---|---|---|---|---|---|---|
+| raw | hello | 67,480 | 11 % | 0.73 | 1.66 | 11.3 | 62.1 | 6.5 |
+| raw | wait | 973 | 0 % | 51.11 | 54.41 | 327.6 | 62.6 | 6.5 |
+| raw | cpu | 625 | 1 % | 77.22 | 155.99 | 1,582.5 | 62.4 | 6.5 |
+| amp | hello | 5,818 | 2 % | 8.82 | 13.90 | 156.5 | 79.7 | 27.6 |
+| amp | wait | 976 | 0 % | 50.65 | 58.36 | 464.0 | 80.1 | 27.6 |
+| amp | cpu | 535 | 2 % | 91.34 | 135.89 | 1,842.2 | 80.1 | 27.6 |
+| raphp | hello | **9,046** | 5 % | **5.65** | **7.54** | **103.3** | 74.4 | 22.4 |
+| raphp | wait | 974 | 1 % | 50.83 | 58.66 | 390.1 | 74.5 | 22.4 |
+| raphp | cpu | 574 | 0 % | 84.60 | 146.56 | 1,723.2 | 74.8 | 22.4 |
+| fpm1 | hello | 6,130 | 62 % | 7.66 | 18.89 | 129.6 | 71.1 | – |
+| fpm1 | wait | 15 | 1 % | 2,562.10 | 4,991.92 | 884.4 | 71.6 | – |
+| fpm1 | cpu | 520 | 1 % | 94.68 | 109.01 | 1,850.9 | 72.0 | – |
+| fpm4 | hello | 7,908 | 10 % | 5.23 | 16.23 | 175.9 | 137.0 | – |
+| fpm4 | wait | 74 | 0 % | 657.55 | 1,155.83 | 691.1 | 139.0 | – |
+| fpm4 | cpu | 636 | 50 % | 76.40 | 118.00 | 3,290.3 | 139.6 | – |
+
+Against the P10.1 baseline (Raphp on Amp's server, hello: 4,196 requests/s, 215 µs, p99 29.7 ms, 28.1 KiB per idle connection), one Raphp process now serves **9,046 requests/s at 103 µs**, p99 7.5 ms, 22.4 KiB per idle connection: 2.2 times as fast at half the CPU. Amp's server was faster in this run too (5,818 against 3,966: a quieter machine), so the fairer figure is the one measured side by side: **1.55 times Amp's server**. P10.4's aim was 100 µs.
+
+Against nginx + PHP-FPM: one Raphp process answers more small requests than four FPM processes (9,046 against 7,908), with a third of the p99; a request that waits 50 ms costs it nothing but the wait (974 requests/s, against 15 and 74); CPU-heavy requests run at PHP's speed, and four FPM processes use four cores where one Raphp process uses one (several processes per port: [P10.5](#several-http-processes-on-one-port-plan-p105-2026-12-04)).
+
+The `wait` rows cost more CPU than at P10.4 (Raphp 390 against 230 µs), and the bare loop moved the same way (328 against 133 µs): the machine, not Raphp. The spread of the FPM `hello` and `cpu` rows (50 to 62 %) is the load rising during their runs.
+
+**The soaks**, the same day: `http-soak.php` (5,000 warm-up and 45,000 measured requests at 100 concurrent): bare 7,301 requests/s, `--web` 5,031, no failure in either; resident growth 72 KiB each, `memory_get_usage()` +10.4 and +10.6 KiB, against 4 MiB and 256 KiB: pass. (Checkpoint 9's 772 and 698 were its PHP load client's limit, F108.) The UI soak (`ui-soak.php`, headless shim): resident +4 KiB, `memory_get_usage()` −1.9 KiB: pass. h2spec over TLS: every case passed (`H2specTest`). The smuggling suite (the HTTP/1.1 parser's 43 tests) passes, and the parser fuzzer ran 200,000 inputs in 3.3 s with no failure.
+
 ## Findings
 
 - **F48 (measured, P2.13): the queues are bounded by message count, not bytes.** Several large calls in flight make the master's memory grow linearly with their number, with no limit but PHP's `memory_limit`. The cap on a single message (8 MiB) is the only byte limit. I have **not** changed anything. A byte budget for the outbound queue (and for the bytes of calls in flight) is the obvious fix; it is a design change to decide, not a tuning. It is recorded as risk R26. **Addressed at P8.3 (D84, proposed):** see the table after section L.
