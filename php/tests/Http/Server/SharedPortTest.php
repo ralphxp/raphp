@@ -91,22 +91,17 @@ final class SharedPortTest extends AsyncTestCase
             }
             self::assertStringContainsString('READY', $child->output(), 'the child did not start serving within 10 s: ' . $child->output('stderr'));
 
-            // First the child alone: who wins an accept both wait for is the system's choice, and on a loaded machine
-            // the process that made the request won every one of 200 tries (Linux CI, twice).
+            // One at a time: who wins an accept both wait for is the system's choice, and on a loaded machine one
+            // process won every one of 200 tries, either one (Linux CI: the parent twice, then the child, F137).
             self::assertStringStartsWith('child ', $this->get($address), 'the child serves on the listener it inherited');
+            $child->stop(2.0);
 
             $parent = new Server(new NullLogger());
             $parent->adopt($listener);
             $parent->start(new ClosureRequestHandler(static fn(): Response => new Response(200, [], 'parent')));
             $this->servers[] = $parent;
 
-            $seen = [];
-            for ($i = 0; $i < 200 && !isset($seen['parent']); $i++) {
-                $seen[explode(' ', $this->get($address))[0]] = true;
-                delay(0.005);
-            }
-
-            self::assertArrayHasKey('parent', $seen, 'and the parent accepts from the same listener');
+            self::assertSame('parent', $this->get($address), 'and the parent accepts from the same listener, still open');
         } finally {
             $child->stop(2.0);
         }
