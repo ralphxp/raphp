@@ -39,6 +39,7 @@ The developer documentation, one topic per page. Read it as a website with `php 
 - [HTTP Client](http-client.md)
 - [Databases](databases.md)
 - [Migrations](migrations.md)
+- [Scheduling](scheduling.md)
 
 ## Security
 

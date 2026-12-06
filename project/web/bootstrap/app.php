@@ -16,6 +16,10 @@ return App::configure(dirname(__DIR__))
     ->withMetrics()
     // PostgreSQL, through a pool of database workers (config/database.php, DATABASE_URL in .env):
     // ->withDatabase()
+    // Tasks at set times, run by the server (cron expressions; raphp schedule lists them):
+    // ->withSchedule(static function (Raphp\Schedule\Schedule $schedule): void {
+    //     $schedule->call('cleanup', '0 3 * * *', static fn() => ...);
+    // })
     // Work that would hold up the server (hashing, images, reports) goes to a pool of workers:
     // ->withWorkers(new Raphp\Core\App\AppWorker('reports', static function (Raphp\Rpc\HandlerRegistry $handlers): void {
     //     $handlers->register('report.build', static fn(Raphp\Rpc\RpcRequest $request): array => [...]);

@@ -33,6 +33,7 @@ Generated from the code by `tools/apiref/generate.php` (`make api`); do not edit
 | [`Raphp\Rpc\Middleware`](Rpc-Middleware.md) | `ErrorMappingMiddleware`, `RetryMiddleware`, `TimingMiddleware`, `TraceIdMiddleware` |
 | [`Raphp\Runtime`](Runtime.md) | `Accelerator`, `Accelerators` |
 | [`Raphp\Runtime\Libc`](Runtime-Libc.md) | `DescriptorGuard`, `LibcException`, `MemoryFile`, `ParentDeathSignal` |
+| [`Raphp\Schedule`](Schedule.md) | `Cron`, `Schedule`, `ScheduledTask`, `Scheduler` |
 | [`Raphp\Socket`](Socket.md) | `Certificate`, `ClientTlsContext`, `InheritedListener`, `InternetAddress`, `PendingAcceptError`, `ResourceServerSocket`, `ResourceSocket`, `ResourceUdpSocket`, `ServerSocket`, `ServerTlsContext`, `Socket`, `SocketAddress`, `SocketException`, `TlsException`, `TlsInfo`, `TlsVersion`, `UdpSocket`, `UnixAddress` |
 | [`Raphp\Stream`](Stream.md) | `BufferException`, `ClosedException`, `CompressingStream`, `CompressionException`, `CompressionFormat`, `DecompressingStream`, `LineBuffer`, `LineReader`, `LineTooLongException`, `PendingReadError`, `ProgressStream`, `ReadableBuffer`, `ReadableIterableStream`, `ReadableResourceStream`, `ReadableStream`, `ReadsInChunks`, `StreamException`, `WritableBuffer`, `WritableResourceStream`, `WritableStream` |
 | [`Raphp\Supervisor`](Supervisor.md) | `Lease`, `RecyclePolicy`, `RestartPolicy`, `Routing`, `Supervisor`, `WorkerDefinition`, `WorkerEvent`, `WorkerEventType`, `WorkerState` |

@@ -33,7 +33,8 @@
             ["guide/websockets.md", "WebSockets"],
             ["guide/http-client.md", "HTTP Client"],
             ["guide/databases.md", "Databases"],
-            ["guide/migrations.md", "Migrations"]
+            ["guide/migrations.md", "Migrations"],
+            ["guide/scheduling.md", "Scheduling"]
         ]},
         {"title": "Security", "pages": [
             ["guide/authentication.md", "Authentication"],

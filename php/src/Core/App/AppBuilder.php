@@ -10,6 +10,7 @@ use Raphp\Core\App;
 use Raphp\Core\Config\InvalidConfigException;
 use Raphp\Database\Database;
 use Raphp\Database\DatabaseConfig;
+use Raphp\Schedule\Schedule;
 use Raphp\Supervisor\Supervisor;
 
 /**
@@ -23,6 +24,7 @@ final readonly class AppBuilder
      * @param array<string, AppWorker> $workers
      * @param array<string, mixed> $services
      * @param array<string, array{string, Closure(App, list<string>): int}> $commands
+     * @param (Closure(Schedule, mixed...): void)|null $schedule
      */
     public function __construct(
         private string $basePath,
@@ -35,6 +37,7 @@ final readonly class AppBuilder
         private ?string $database = null,
         private ?string $health = null,
         private ?string $metrics = null,
+        private ?Closure $schedule = null,
     ) {}
 
     /** The routes files, relative to the base path (`routes/web.php` unless given). */
@@ -95,6 +98,24 @@ final readonly class AppBuilder
     }
 
     /**
+     * Tasks run on a schedule, in the master (plan P11.9): `$define` is given the {@see Schedule} first, and the other
+     * things it asks for by type from the container (the {@see Database}, your services). See
+     * {@see \Raphp\Schedule\Scheduler} for how they run.
+     *
+     * ```php
+     * ->withSchedule(static function (Schedule $schedule, Database $db): void {
+     *     $schedule->call('sessions.prune', '0,30 * * * *', static fn() => $db->execute('DELETE FROM sessions WHERE expires < now()'));
+     * })
+     * ```
+     *
+     * @param Closure(Schedule, mixed...): void $define
+     */
+    public function withSchedule(Closure $define): self
+    {
+        return $this->with(schedule: $define);
+    }
+
+    /**
      * Definitions for the container (see {@see \Raphp\Core\Container\Container}), added to the ones given before.
      *
      * @param array<string, mixed> $definitions
@@ -144,7 +165,7 @@ final readonly class AppBuilder
             $services[Database::class] ??= static fn(Supervisor $supervisor): Database => new Database($supervisor, $name, $database->timeout);
         }
 
-        return new App($base, $settings, $this->routes, $workers, $services, $this->commands, $this->health, $this->metrics, $database);
+        return new App($base, $settings, $this->routes, $workers, $services, $this->commands, $this->health, $this->metrics, $database, $this->schedule);
     }
 
     /**
@@ -152,8 +173,9 @@ final readonly class AppBuilder
      * @param array<string, AppWorker>|null $workers
      * @param array<string, mixed>|null $services
      * @param array<string, array{string, Closure(App, list<string>): int}>|null $commands
+     * @param (Closure(Schedule, mixed...): void)|null $schedule
      */
-    private function with(?array $routes = null, ?string $config = null, string|false|null $dotEnv = false, ?array $workers = null, ?array $services = null, ?array $commands = null, ?string $database = null, ?string $health = null, ?string $metrics = null): self
+    private function with(?array $routes = null, ?string $config = null, string|false|null $dotEnv = false, ?array $workers = null, ?array $services = null, ?array $commands = null, ?string $database = null, ?string $health = null, ?string $metrics = null, ?Closure $schedule = null): self
     {
         return new self(
             $this->basePath,
@@ -166,6 +188,7 @@ final readonly class AppBuilder
             $database ?? $this->database,
             $health ?? $this->health,
             $metrics ?? $this->metrics,
+            $schedule ?? $this->schedule,
         );
     }
 }

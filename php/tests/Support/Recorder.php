@@ -18,6 +18,7 @@ final class Recorder
         $this->entries[] = $entry;
     }
 
+    /** @phpstan-impure what was added since changes it */
     public function count(): int
     {
         return count($this->entries);

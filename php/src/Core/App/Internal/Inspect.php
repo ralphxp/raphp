@@ -7,8 +7,8 @@ namespace Raphp\Core\App\Internal;
 use Raphp\Core\App;
 
 /**
- * `raphp routes`, `raphp config` and `raphp migrate:status` (plan P11.8): the route table, the settings with their
- * secrets masked, the migrations.
+ * `raphp routes`, `raphp config`, `raphp migrate:status` (plan P11.8) and `raphp schedule` (P11.9): the route table,
+ * the settings with their secrets masked, the migrations, the scheduled tasks.
  *
  * @internal
  */
@@ -65,6 +65,27 @@ final class Inspect
         }
 
         return $rows === [] ? "no settings\n" : self::table($rows);
+    }
+
+    /**
+     * The table of `raphp schedule`, or JSON.
+     *
+     * @param list<array{name: string, cron: string, timezone: string, next: string}> $tasks
+     */
+    public static function schedule(array $tasks, bool $json): string
+    {
+        if ($json) {
+            return json_encode($tasks, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n";
+        }
+        if ($tasks === []) {
+            return "no scheduled tasks\n";
+        }
+        $rows = [['TASK', 'WHEN', 'TIME ZONE', 'NEXT']];
+        foreach ($tasks as $task) {
+            $rows[] = [$task['name'], $task['cron'], $task['timezone'], $task['next']];
+        }
+
+        return self::table($rows);
     }
 
     /**

@@ -37,6 +37,7 @@ public function __construct(
     private readonly ?string $healthPath = NULL,
     private readonly ?string $metricsPath = NULL,
     public readonly ?Raphp\Database\DatabaseConfig $database = NULL,
+    private readonly ?Closure $schedule = NULL,
 )
 ```
 
@@ -45,6 +46,7 @@ public function __construct(
 - `@param` array<string, mixed> $services container definitions
 - `@param` array<string, array{string, Closure(self, list<string>): int}> $commands by name: summary, run
 - `@param` DatabaseConfig|null $database the database of `AppBuilder::withDatabase()`; null: none
+- `@param` (Closure(Schedule, mixed...): void)|null $schedule the schedule of `AppBuilder::withSchedule()`
 
 ### App::configure()
 
@@ -82,6 +84,17 @@ The routes the application serves, as `raphp routes` lists them (plan P11.8): it
 `self::serve()`, with nothing started.
 
 - `@return` list<array{method: string, pattern: string, name: ?string}>
+
+### App::scheduleTable()
+
+```php
+public function scheduleTable(): array
+```
+
+The scheduled tasks, as `raphp schedule` lists them (plan P11.9), with the next time each runs.
+
+- `@return` list<array{name: string, cron: string, timezone: string, next: string}>
+- `@throws` AppException when the application has no schedule
 
 ### App::migrations()
 

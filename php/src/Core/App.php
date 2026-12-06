@@ -6,6 +6,7 @@ namespace Raphp\Core;
 
 use Closure;
 use Phar;
+use Psr\Clock\ClockInterface;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
@@ -13,6 +14,7 @@ use Raphp\Core\App\AppBuilder;
 use Raphp\Core\App\AppException;
 use Raphp\Core\App\AppWorker;
 use Raphp\Core\App\Settings;
+use Raphp\Core\Clock\SystemClock;
 use Raphp\Core\Config\InvalidConfigException;
 use Raphp\Core\Container\Container;
 use Raphp\Core\Logging\LoggerFactory;
@@ -29,6 +31,8 @@ use Raphp\Process\ChannelFactory;
 use Raphp\Process\ProcessSpawner;
 use Raphp\Process\SelfCommand;
 use Raphp\Rpc\HandlerRegistry;
+use Raphp\Schedule\Schedule;
+use Raphp\Schedule\Scheduler;
 use Raphp\Supervisor\Supervisor;
 use Raphp\Supervisor\WorkerDefinition;
 use Raphp\View\Views;
@@ -63,6 +67,7 @@ final class App
      * @param array<string, mixed> $services container definitions
      * @param array<string, array{string, Closure(self, list<string>): int}> $commands by name: summary, run
      * @param DatabaseConfig|null $database the database of {@see AppBuilder::withDatabase()}; null: none
+     * @param (Closure(Schedule, mixed...): void)|null $schedule the schedule of {@see AppBuilder::withSchedule()}
      */
     public function __construct(
         public readonly string $basePath,
@@ -74,6 +79,7 @@ final class App
         private readonly ?string $healthPath = null,
         private readonly ?string $metricsPath = null,
         public readonly ?DatabaseConfig $database = null,
+        private readonly ?Closure $schedule = null,
     ) {}
 
     public static function configure(string $basePath): AppBuilder
@@ -99,7 +105,7 @@ final class App
     public function serve(string $listen, ?Closure $started = null, ?LoggerInterface $logger = null): int
     {
         $logger ??= (new LoggerFactory())->create($this->settings->get('app.debug') === true ? LogLevel::Debug : LogLevel::Info, channel: 'master');
-        [$server, $supervisor, $kernel, $container, $metrics] = $this->assemble($logger);
+        [$server, $supervisor, $kernel, $container, $metrics, $scheduler] = $this->assemble($logger);
         if ($metrics !== null) {
             $metrics->start();
             $kernel->onShutdown(static fn() => $metrics->stop(), 'metrics');
@@ -108,9 +114,14 @@ final class App
         $kernel->onShutdown(static fn() => $supervisor->stop(), 'workers');
         $server->attach($kernel);
 
-        return $kernel->run(static function (Kernel $kernel) use ($supervisor, $server, $container, $started): void {
+        if ($scheduler !== null) {
+            $kernel->onShutdown(static fn() => $scheduler->stop(), 'schedule');
+        }
+
+        return $kernel->run(static function (Kernel $kernel) use ($supervisor, $server, $container, $started, $scheduler): void {
             $supervisor->start();
             $server->start();
+            $scheduler?->start();
             $address = $server->addresses()[0];
             if ($started === null) {
                 fwrite(STDOUT, "listening on http://{$address}\n");
@@ -131,6 +142,28 @@ final class App
     public function routeTable(): array
     {
         return $this->assemble(new NullLogger())[0]->routes();
+    }
+
+    /**
+     * The scheduled tasks, as `raphp schedule` lists them (plan P11.9), with the next time each runs.
+     *
+     * @return list<array{name: string, cron: string, timezone: string, next: string}>
+     *
+     * @throws AppException when the application has no schedule
+     */
+    public function scheduleTable(): array
+    {
+        $scheduler = $this->assemble(new NullLogger())[5];
+        if ($scheduler === null) {
+            throw new AppException('the application has no schedule: call ->withSchedule(...) in bootstrap/app.php');
+        }
+        $next = $scheduler->upcoming();
+        $rows = [];
+        foreach ($scheduler->schedule->tasks() as $task) {
+            $rows[] = ['name' => $task->name, 'cron' => $task->cron->expression, 'timezone' => $task->cron->timezone->getName(), 'next' => $next[$task->name]->format('Y-m-d H:i P')];
+        }
+
+        return $rows;
     }
 
     /**
@@ -156,9 +189,9 @@ final class App
 
     /**
      * The server with its routes, the supervisor with the workers declared (not started), the kernel, the container
-     * and the metrics: what {@see self::serve()} runs.
+     * the metrics and the scheduler: what {@see self::serve()} runs.
      *
-     * @return array{HttpServer, Supervisor, Kernel, Container, ?Metrics}
+     * @return array{HttpServer, Supervisor, Kernel, Container, ?Metrics, ?Scheduler}
      */
     private function assemble(LoggerInterface $logger): array
     {
@@ -196,7 +229,16 @@ final class App
             $server->route('GET', rtrim($this->healthPath, '/') . '/ready', $health->ready(...));
         }
 
-        return [$server, $supervisor, $kernel, $container, $metrics];
+        // the schedule (P11.9), declared like the routes: the Schedule first, the rest from the container
+        $scheduler = null;
+        if ($this->schedule !== null) {
+            $schedule = new Schedule();
+            self::callWithFirst($this->schedule, $schedule, $container);
+            $clock = $container->has(ClockInterface::class) ? $container->get(ClockInterface::class) : null;
+            $scheduler = new Scheduler($schedule, $logger, $clock instanceof ClockInterface ? $clock : new SystemClock());
+        }
+
+        return [$server, $supervisor, $kernel, $container, $metrics, $scheduler];
     }
 
     /** Runs one worker of this application, as the supervisor started it; returns the exit code. */

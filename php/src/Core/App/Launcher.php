@@ -22,6 +22,7 @@ use Raphp\Worker\WorkerArguments;
  *   raphp new NAME [--web]             a new application from the project template (D101; --gui and --mobile: not yet)
  *   raphp routes [--json]              the routes the application serves (P11.8)
  *   raphp config [--json]              the settings, with their secrets masked (P11.8)
+ *   raphp schedule [--json]            the scheduled tasks, and when each runs next (P11.9)
  *   raphp migrate                      apply the migrations of `database/migrations/` not yet applied (P11.8)
  *   raphp migrate:status [--json]      the migrations, applied and not
  *   raphp migrate:rollback [--steps=N] undo the last batch of migrations, or the last N
@@ -34,7 +35,7 @@ use Raphp\Worker\WorkerArguments;
 final class Launcher
 {
     /** Raphp's own commands; an application's cannot take these names. */
-    public const array COMMANDS = ['serve', 'help', 'new', 'routes', 'config', 'migrate', 'migrate:status', 'migrate:rollback'];
+    public const array COMMANDS = ['serve', 'help', 'new', 'routes', 'config', 'schedule', 'migrate', 'migrate:status', 'migrate:rollback'];
 
     public const int EXIT_USAGE = 2;
 
@@ -91,7 +92,7 @@ final class Launcher
         if ($command === 'serve') {
             return $this->serve($app, $rest);
         }
-        if ($command === 'routes' || $command === 'config') {
+        if ($command === 'routes' || $command === 'config' || $command === 'schedule') {
             return $this->inspect($app, $command, $rest);
         }
         if ($command === 'migrate' || $command === 'migrate:status' || $command === 'migrate:rollback') {
@@ -134,7 +135,11 @@ final class Launcher
         }
         $json = $arguments === ['--json'];
         try {
-            fwrite($this->out, $command === 'routes' ? Inspect::routes($app->routeTable(), $json) : Inspect::config(Inspect::settings($app), $json));
+            fwrite($this->out, match ($command) {
+                'routes' => Inspect::routes($app->routeTable(), $json),
+                'schedule' => Inspect::schedule($app->scheduleTable(), $json),
+                default => Inspect::config(Inspect::settings($app), $json),
+            });
         } catch (\Throwable $e) {
             return $this->fail("raphp {$command}: " . $e->getMessage(), 1);
         }
@@ -217,6 +222,7 @@ final class Launcher
             '  new NAME [--web]             a new application from the template (gui and mobile: not yet)',
             '  routes [--json]              the routes the application serves',
             '  config [--json]              the settings, secrets masked',
+            '  schedule [--json]            the scheduled tasks, and when each runs next',
             '  migrate                      apply the migrations not yet applied',
             '  migrate:status [--json]      the migrations, applied and not',
             '  migrate:rollback [--steps=N] undo the last batch of migrations, or the last N',

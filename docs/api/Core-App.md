@@ -23,6 +23,7 @@ public function __construct(
     private ?string $database = NULL,
     private ?string $health = NULL,
     private ?string $metrics = NULL,
+    private ?Closure $schedule = NULL,
 )
 ```
 
@@ -30,6 +31,7 @@ public function __construct(
 - `@param` array<string, AppWorker> $workers
 - `@param` array<string, mixed> $services
 - `@param` array<string, array{string, Closure(App, list<string>): int}> $commands
+- `@param` (Closure(Schedule, mixed...): void)|null $schedule
 
 ### AppBuilder::withRoutes()
 
@@ -83,6 +85,24 @@ public function withMetrics(string $path = '/metrics'): Raphp\Core\App\AppBuilde
 Metrics for Prometheus (plan P11.7) at `GET $path`: requests by route and status, their durations, the workers'
 states, the event loop's lag (see `\Raphp\Http\Metrics`). Read only from this machine, unless the setting
 `app.metrics_token` (METRICS_TOKEN in the template) is given: then by anyone sending it as a bearer token.
+
+### AppBuilder::withSchedule()
+
+```php
+public function withSchedule(Closure $define): Raphp\Core\App\AppBuilder
+```
+
+Tasks run on a schedule, in the master (plan P11.9): `$define` is given the `Schedule` first, and the other
+things it asks for by type from the container (the `Database`, your services). See
+`\Raphp\Schedule\Scheduler` for how they run.
+
+```php
+->withSchedule(static function (Schedule $schedule, Database $db): void {
+    $schedule->call('sessions.prune', '0,30 * * * *', static fn() => $db->execute('DELETE FROM sessions WHERE expires < now()'));
+})
+```
+
+- `@param` Closure(Schedule, mixed...): void $define
 
 ### AppBuilder::withServices()
 
@@ -196,6 +216,7 @@ master and workers load the application the same way.
   raphp new NAME [--web]             a new application from the project template (D101; --gui and --mobile: not yet)
   raphp routes [--json]              the routes the application serves (P11.8)
   raphp config [--json]              the settings, with their secrets masked (P11.8)
+  raphp schedule [--json]            the scheduled tasks, and when each runs next (P11.9)
   raphp migrate                      apply the migrations of `database/migrations/` not yet applied (P11.8)
   raphp migrate:status [--json]      the migrations, applied and not
   raphp migrate:rollback [--steps=N] undo the last batch of migrations, or the last N

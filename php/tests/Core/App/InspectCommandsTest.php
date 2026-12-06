@@ -128,6 +128,13 @@ final class InspectCommandsTest extends TestCase
         self::assertSame("{}\n", Inspect::config([], true));
     }
 
+    public function testScheduleTable(): void
+    {
+        self::assertSame("no scheduled tasks\n", Inspect::schedule([], false));
+        self::assertSame("[]\n", Inspect::schedule([], true));
+        self::assertSame("TASK   WHEN       TIME ZONE  NEXT\nprune  0 * * * *  UTC        2026-12-06 11:00 +00:00\n", Inspect::schedule([['name' => 'prune', 'cron' => '0 * * * *', 'timezone' => 'UTC', 'next' => '2026-12-06 11:00 +00:00']], false));
+    }
+
     public function testMigrationsTable(): void
     {
         self::assertSame("no migrations\n", Inspect::migrations([], false));
