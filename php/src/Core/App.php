@@ -8,6 +8,7 @@ use Closure;
 use Phar;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
+use Psr\Log\NullLogger;
 use Raphp\Core\App\AppBuilder;
 use Raphp\Core\App\AppException;
 use Raphp\Core\App\AppWorker;
@@ -94,6 +95,48 @@ final class App
     public function serve(string $listen, ?Closure $started = null, ?LoggerInterface $logger = null): int
     {
         $logger ??= (new LoggerFactory())->create($this->settings->get('app.debug') === true ? LogLevel::Debug : LogLevel::Info, channel: 'master');
+        [$server, $supervisor, $kernel, $container, $metrics] = $this->assemble($logger);
+        if ($metrics !== null) {
+            $metrics->start();
+            $kernel->onShutdown(static fn() => $metrics->stop(), 'metrics');
+        }
+        $server->expose($listen);
+        $kernel->onShutdown(static fn() => $supervisor->stop(), 'workers');
+        $server->attach($kernel);
+
+        return $kernel->run(static function (Kernel $kernel) use ($supervisor, $server, $container, $started): void {
+            $supervisor->start();
+            $server->start();
+            $address = $server->addresses()[0];
+            if ($started === null) {
+                fwrite(STDOUT, "listening on http://{$address}\n");
+                $kernel->awaitStop();
+
+                return;
+            }
+            $started($address, $kernel, $container);
+        });
+    }
+
+    /**
+     * The routes the application serves, as `raphp routes` lists them (plan P11.8): its routes files are run as for
+     * {@see self::serve()}, with nothing started.
+     *
+     * @return list<array{method: string, pattern: string, name: ?string}>
+     */
+    public function routeTable(): array
+    {
+        return $this->assemble(new NullLogger())[0]->routes();
+    }
+
+    /**
+     * The server with its routes, the supervisor with the workers declared (not started), the kernel, the container
+     * and the metrics: what {@see self::serve()} runs.
+     *
+     * @return array{HttpServer, Supervisor, Kernel, Container, ?Metrics}
+     */
+    private function assemble(LoggerInterface $logger): array
+    {
         $supervisor = new Supervisor(new ProcessSpawner(new ChannelFactory(), $logger), $logger);
         $self = $this->workers === [] ? [] : self::selfCommand();
         foreach ($this->workers as $worker) {
@@ -122,29 +165,13 @@ final class App
         if ($metrics !== null) {
             $token = $this->settings->get('app.metrics_token');
             $server->route('GET', $this->metricsPath, $metrics->endpoint(\is_string($token) ? $token : null));
-            $metrics->start();
-            $kernel->onShutdown(static fn() => $metrics->stop(), 'metrics');
         }
         if ($health !== null) {
             $server->route('GET', $this->healthPath, $health->live(...));
             $server->route('GET', rtrim($this->healthPath, '/') . '/ready', $health->ready(...));
         }
-        $server->expose($listen);
-        $kernel->onShutdown(static fn() => $supervisor->stop(), 'workers');
-        $server->attach($kernel);
 
-        return $kernel->run(static function (Kernel $kernel) use ($supervisor, $server, $container, $started): void {
-            $supervisor->start();
-            $server->start();
-            $address = $server->addresses()[0];
-            if ($started === null) {
-                fwrite(STDOUT, "listening on http://{$address}\n");
-                $kernel->awaitStop();
-
-                return;
-            }
-            $started($address, $kernel, $container);
-        });
+        return [$server, $supervisor, $kernel, $container, $metrics];
     }
 
     /** Runs one worker of this application, as the supervisor started it; returns the exit code. */

@@ -70,6 +70,17 @@ single executable, the phar, or PHP with the script that is running: the `raphp`
 
 - `@param` Closure(string, Kernel, ContainerInterface): void|null $started called once the server listens, with its address; without it, the master prints the address and waits for a stop
 
+### App::routeTable()
+
+```php
+public function routeTable(): array
+```
+
+The routes the application serves, as `raphp routes` lists them (plan P11.8): its routes files are run as for
+`self::serve()`, with nothing started.
+
+- `@return` list<array{method: string, pattern: string, name: ?string}>
+
 ### App::work()
 
 ```php

@@ -6,6 +6,7 @@ namespace Raphp\Core\App;
 
 use InvalidArgumentException;
 use Raphp\Core\App;
+use Raphp\Core\App\Internal\Inspect;
 use Raphp\Core\Config\InvalidConfigException;
 use Raphp\Worker\WorkerArguments;
 
@@ -16,6 +17,8 @@ use Raphp\Worker\WorkerArguments;
  *
  *   raphp serve [--listen=HOST:PORT]   serve the application (the address: `app.listen` in the settings, or 127.0.0.1:8080)
  *   raphp new NAME [--web]             a new application from the project template (D101; --gui and --mobile: not yet)
+ *   raphp routes [--json]              the routes the application serves (P11.8)
+ *   raphp config [--json]              the settings, with their secrets masked (P11.8)
  *   raphp help                         the commands, the application's own included
  *   raphp NAME [arguments]             one of the application's own commands
  *
@@ -25,7 +28,7 @@ use Raphp\Worker\WorkerArguments;
 final class Launcher
 {
     /** Raphp's own commands; an application's cannot take these names. */
-    public const array COMMANDS = ['serve', 'help', 'new'];
+    public const array COMMANDS = ['serve', 'help', 'new', 'routes', 'config', 'migrate', 'migrate:status', 'migrate:rollback'];
 
     public const int EXIT_USAGE = 2;
 
@@ -82,6 +85,9 @@ final class Launcher
         if ($command === 'serve') {
             return $this->serve($app, $rest);
         }
+        if ($command === 'routes' || $command === 'config') {
+            return $this->inspect($app, $command, $rest);
+        }
         $own = $app->commands()[$command] ?? null;
         if ($own === null) {
             return $this->fail("raphp: no command {$command} (raphp help lists them)", self::EXIT_USAGE);
@@ -109,6 +115,22 @@ final class Launcher
         } catch (AppException $e) {
             return $this->fail('raphp: ' . $e->getMessage(), 1);
         }
+    }
+
+    /** @param list<string> $arguments */
+    private function inspect(App $app, string $command, array $arguments): int
+    {
+        if ($arguments !== [] && $arguments !== ['--json']) {
+            return $this->fail("usage: raphp {$command} [--json]", self::EXIT_USAGE);
+        }
+        $json = $arguments === ['--json'];
+        try {
+            fwrite($this->out, $command === 'routes' ? Inspect::routes($app->routeTable(), $json) : Inspect::config(Inspect::settings($app), $json));
+        } catch (\Throwable $e) {
+            return $this->fail("raphp {$command}: " . $e->getMessage(), 1);
+        }
+
+        return 0;
     }
 
     /** @param list<string> $arguments */
@@ -146,6 +168,8 @@ final class Launcher
             '',
             '  serve [--listen=HOST:PORT]   serve the application',
             '  new NAME [--web]             a new application from the template (gui and mobile: not yet)',
+            '  routes [--json]              the routes the application serves',
+            '  config [--json]              the settings, secrets masked',
             '  help                         this list',
         ];
         foreach ($app?->commands() ?? [] as $name => [$summary]) {

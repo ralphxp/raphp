@@ -81,6 +81,18 @@ final class Router implements RequestHandler
         }
     }
 
+    /**
+     * The routes, in the order they were added, with their names (plan P11.8: `raphp routes`).
+     *
+     * @return list<array{method: string, pattern: string, name: ?string}>
+     */
+    public function routes(): array
+    {
+        $names = array_flip($this->names);
+
+        return array_map(static fn(array $route, int $index): array => ['method' => $route['method'], 'pattern' => $route['pattern'], 'name' => $names[$index] ?? null], $this->routes, array_keys($this->routes));
+    }
+
     public function handleRequest(Request $request): Response
     {
         $raw = $request->getUri()->getPath();

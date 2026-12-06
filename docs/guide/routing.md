@@ -190,6 +190,24 @@ return static function (Routes $routes): void {
 
 There is no static `Route::` facade: Raphp keeps no global state, only the registrar each routes file is given.
 
+## Listing the routes: `raphp routes`
+
+`raphp routes` prints the routes the application serves, in the order they are matched, from every routes file and
+every `with` line (`withHealth()`, `withMetrics()`); `--json` gives a list of `{method, pattern, name}`.
+
+```
+$ vendor/bin/raphp routes
+METHOD  PATH           NAME
+GET     /              home
+GET     /notes/{id}    notes.show
+GET     /metrics
+GET     /health
+GET     /health/ready
+```
+
+It builds the application as `serve` does, without starting anything, so a mistake in a routes file (a route given
+twice) is reported here too.
+
 ## See also
 
 - [Handlers](handlers.md): what runs when a route matches.

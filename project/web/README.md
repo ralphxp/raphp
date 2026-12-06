@@ -2,6 +2,7 @@
 
     composer install
     vendor/bin/raphp serve          # http://127.0.0.1:8080 (APP_LISTEN in .env, or --listen=HOST:PORT)
+    vendor/bin/raphp routes         # the routes; raphp config: the settings, secrets masked
     vendor/bin/raphp help
 
 - `bootstrap/app.php`: the application (routes, workers, services, commands).

@@ -194,6 +194,8 @@ master and workers load the application the same way.
 
   raphp serve [--listen=HOST:PORT]   serve the application (the address: `app.listen` in the settings, or 127.0.0.1:8080)
   raphp new NAME [--web]             a new application from the project template (D101; --gui and --mobile: not yet)
+  raphp routes [--json]              the routes the application serves (P11.8)
+  raphp config [--json]              the settings, with their secrets masked (P11.8)
   raphp help                         the commands, the application's own included
   raphp NAME [arguments]             one of the application's own commands
 

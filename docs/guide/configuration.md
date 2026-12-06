@@ -201,6 +201,25 @@ command-line options (a worker gets the ones you list in `extraArguments` of its
 `Settings::load($directory, getenv(), DotEnv::load($file))` itself. Whichever you pick, read it in one place and pass
 plain values on, so that tests can pass their own.
 
+## Seeing the settings: `raphp config`
+
+`raphp config` prints every setting as the application reads it, `.env` and the environment applied, by dotted name;
+`--json` gives one JSON object instead.
+
+```
+$ vendor/bin/raphp config
+app.name      "Shop"
+app.debug     false
+app.listen    "127.0.0.1:8080"
+app.key       "********"
+database.url  "postgresql://app:********@db:5432/app"
+```
+
+Secrets are masked, never printed: a setting whose last part names one (`password`, `secret`, `token`, `key`,
+`credential`, `private`, `salt`, `auth`, `dsn`, `cookie`), and the password in a URL or in a DSN (`password=`, `pwd=`)
+of any other value. An empty secret shows as `""`: not set. The output is for reading, not for scripts that need the
+values; those read `Settings` themselves.
+
 ## See also
 
 - [`ConfigLoader`](../api/Core-Config.md#configloader) and [`Config`](../api/Core-Config.md#config) in the API reference.

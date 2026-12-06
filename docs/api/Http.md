@@ -711,17 +711,21 @@ Adds a route. The handler is a `RequestHandler` or a closure taking the request 
 - `@param` string|null $name a name to build the route's URL by, with `self::urls()`
 - `@throws` \InvalidArgumentException when the method, pattern or name is not valid, or the route or name exists
 
+### HttpServer::routes()
+
+```php
+public function routes(): array
+```
+
+The routes, in the order they were added, with their names.
+
+- `@return` list<array{method: string, pattern: string, name: ?string}>
+
 ### HttpServer::urls()
 
 ```php
 public function urls(?string $base = NULL, ?Raphp\Http\UrlSigner $signer = NULL): Raphp\Http\UrlGenerator
 ```
-
-Builds URLs of this server's named routes (plan P9.5). Routes added later are known too.
-
-- `@param` string|null $base the public address, such as `https://example.org` (or `https://example.org/app` behind a proxy that serves it under a prefix), for absolute URLs; null for paths only
-- `@param` UrlSigner|null $signer to make signed URLs
-- `@throws` \InvalidArgumentException when the base is not an http or https address without a query
 
 ### HttpServer::websocket()
 
@@ -1174,6 +1178,16 @@ public function add(
 
 - `@param` string|null $name a name to build its URL by (`self::path()`); unique
 - `@throws` InvalidArgumentException when the method, the pattern or the name is not valid, or the route or the name exists already
+
+### Router::routes()
+
+```php
+public function routes(): array
+```
+
+The routes, in the order they were added, with their names (plan P11.8: `raphp routes`).
+
+- `@return` list<array{method: string, pattern: string, name: ?string}>
 
 ### Router::handleRequest()
 

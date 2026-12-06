@@ -90,6 +90,16 @@ final class HttpServer
      *
      * @throws \InvalidArgumentException when the base is not an http or https address without a query
      */
+    /**
+     * The routes, in the order they were added, with their names.
+     *
+     * @return list<array{method: string, pattern: string, name: ?string}>
+     */
+    public function routes(): array
+    {
+        return $this->router->routes();
+    }
+
     public function urls(?string $base = null, ?UrlSigner $signer = null): UrlGenerator
     {
         return new UrlGenerator($this->router, $base, $signer);
