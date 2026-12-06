@@ -33,6 +33,7 @@ The developer documentation, one topic per page. Read it as a website with `php 
 - [Views](views.md)
 - [Error Handling](errors.md)
 - [Logging](logging.md)
+- [Health and Metrics](health-and-metrics.md)
 - [WebSockets](websockets.md)
 - [Several HTTP processes on one port](http-processes.md)
 - [HTTP Client](http-client.md)

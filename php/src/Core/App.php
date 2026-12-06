@@ -17,7 +17,9 @@ use Raphp\Core\Container\Container;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
 use Raphp\Http\ErrorPages;
+use Raphp\Http\Health;
 use Raphp\Http\HttpServer;
+use Raphp\Http\Metrics;
 use Raphp\Http\Routes;
 use Raphp\Http\ServerLimits;
 use Raphp\Process\ChannelFactory;
@@ -65,6 +67,8 @@ final class App
         private readonly array $workers = [],
         private readonly array $services = [],
         private readonly array $commands = [],
+        private readonly ?string $healthPath = null,
+        private readonly ?string $metricsPath = null,
     ) {}
 
     public static function configure(string $basePath): AppBuilder
@@ -100,10 +104,30 @@ final class App
         // errors as pages (P11.4): resources/errors/{status}.php when there, HTML or JSON, details only with app.debug
         $server->useErrorPages(new ErrorPages($this->basePath . '/resources/errors', $this->settings->get('app.debug') === true, $logger));
         $kernel = new Kernel($logger);
+        // health and metrics (P11.7), when turned on: the metrics first, so that they see every answer
+        $states = $supervisor->states(...);
+        $metrics = $this->metricsPath === null ? null : new Metrics($states);
+        $health = $this->healthPath === null ? null : new Health($states);
+        if ($metrics !== null) {
+            $server->addMiddleware($metrics);
+        }
+        $made = [HttpServer::class => $server, Supervisor::class => $supervisor, Kernel::class => $kernel];
+        $made += $metrics === null ? [] : [Metrics::class => $metrics];
+        $made += $health === null ? [] : [Health::class => $health];
         // the views are compiled now: one that does not compile stops the start (P11.5)
-        $container = $this->container($logger, [HttpServer::class => $server, Supervisor::class => $supervisor, Kernel::class => $kernel, ...$this->views()]);
+        $container = $this->container($logger, [...$made, ...$this->views()]);
         foreach ($this->routes as $file) {
             self::callWithFirst(self::required($this->basePath . '/' . $file), new Routes($server, $container), $container);
+        }
+        if ($metrics !== null) {
+            $token = $this->settings->get('app.metrics_token');
+            $server->route('GET', $this->metricsPath, $metrics->endpoint(\is_string($token) ? $token : null));
+            $metrics->start();
+            $kernel->onShutdown(static fn() => $metrics->stop(), 'metrics');
+        }
+        if ($health !== null) {
+            $server->route('GET', $this->healthPath, $health->live(...));
+            $server->route('GET', rtrim($this->healthPath, '/') . '/ready', $health->ready(...));
         }
         $server->expose($listen);
         $kernel->onShutdown(static fn() => $supervisor->stop(), 'workers');

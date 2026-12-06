@@ -23,6 +23,9 @@ final class Router implements RequestHandler
     /** The request attribute that holds the matched parameters. */
     public const string PARAMETERS = 'raphp.route.parameters';
 
+    /** The request attribute that holds the pattern of the route that matched (`/notes/{id}`), for metrics (P11.7). */
+    public const string ROUTE = 'raphp.route.pattern';
+
     /** The request attribute set when no route matched: the 404 or 405 is the router's own (error pages replace it). */
     public const string UNMATCHED = 'raphp.route.unmatched';
 
@@ -97,6 +100,7 @@ final class Router implements RequestHandler
                     continue;
                 }
                 $request->setAttribute(self::PARAMETERS, $parameters);
+                $request->setAttribute(self::ROUTE, $route['pattern']);
 
                 return $route['handler']->handleRequest($request);
             }

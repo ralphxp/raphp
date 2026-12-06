@@ -455,6 +455,38 @@ A request's body can be read once: the form is kept on the request, and a second
 
 - `@throws` HttpErrorException 415, 400 or 413, as above
 
+## Health
+
+`final readonly class Raphp\Http\Health`
+
+Health checks (plan P11.7) for a load balancer or an orchestrator:
+
+- **live** (`/health`): 200 while the server answers at all; when it stops answering, restart it.
+- **ready** (`/health/ready`): 200 once every pool of workers has a member ready, 503 until then (or while a pool
+  has none, after crashes); send it traffic only when ready. The answer says how many members of each pool are ready.
+
+An application run by `raphp` turns them on with `withHealth()`.
+
+### Health::__construct()
+
+```php
+public function __construct(private ?Closure $workerStates = NULL)
+```
+
+- `@param` (Closure(): array<string, array<string, WorkerState>>)|null $workerStates the workers' states, as `$supervisor->states(...)`
+
+### Health::live()
+
+```php
+public function live(Raphp\Http\Server\Request $request): Raphp\Http\Server\Response
+```
+
+### Health::ready()
+
+```php
+public function ready(Raphp\Http\Server\Request $request): Raphp\Http\Server\Response
+```
+
 ## HttpClient
 
 `final class Raphp\Http\HttpClient`
@@ -930,6 +962,83 @@ public function count(): int
 
 How many sessions are kept now.
 
+## Metrics
+
+`final class Raphp\Http\Metrics` implements `Raphp\Http\Server\Middleware`
+
+Metrics for Prometheus (plan P11.7): a middleware that counts the requests, and the text Prometheus scrapes.
+
+- `http_requests_total{method, route, status}`: the route is the pattern that matched (`/notes/{id}`), or
+  `(unmatched)`, never the path itself, so that the series stay few; an unusual method is `OTHER`.
+- `http_request_duration_seconds{method, route}`: a histogram of the time to the answer's head.
+- `raphp_workers{pool, state}`: the workers' members in each state, when given the workers' states.
+- `raphp_event_loop_lag_seconds`: a histogram of how late a timer set every half second fires: the time the server
+  could not answer anything, because some code held the loop.
+- `raphp_php_memory_bytes`, `process_start_time_seconds`.
+
+An application run by `raphp` turns it on with `withMetrics()`. The counts are this process's own.
+
+Constants:
+
+- `BUCKETS = array`: The default buckets of the request histogram, in seconds.
+
+### Metrics::__construct()
+
+```php
+public function __construct(private readonly ?Closure $workerStates = NULL, array $buckets = self::BUCKETS)
+```
+
+- `@param` (Closure(): array<string, array<string, WorkerState>>)|null $workerStates the workers' states, as `$supervisor->states(...)`
+- `@param` list<float> $buckets the request histogram's upper bounds, in seconds, rising
+- `@throws` InvalidArgumentException when the buckets are not rising numbers above 0
+
+### Metrics::handleRequest()
+
+```php
+public function handleRequest(Raphp\Http\Server\Request $request, Raphp\Http\Server\RequestHandler $requestHandler): Raphp\Http\Server\Response
+```
+
+### Metrics::start()
+
+```php
+public function start(): void
+```
+
+Starts measuring the event loop's lag (a timer that does not keep the loop running).
+
+### Metrics::stop()
+
+```php
+public function stop(): void
+```
+
+### Metrics::observeLag()
+
+```php
+public function observeLag(float $seconds): void
+```
+
+Counts a lag of the event loop, in seconds (the timer does it; exposed for tests).
+
+### Metrics::endpoint()
+
+```php
+public function endpoint(?string $token = NULL): Closure
+```
+
+The handler of the metrics page. With a token, a request must bear it (`Authorization: Bearer ...`); without,
+only a request from this machine is answered.
+
+- `@return` Closure(Request): Response
+
+### Metrics::text()
+
+```php
+public function text(): string
+```
+
+The metrics in Prometheus' text format (0.0.4).
+
 ## RateLimit
 
 `final class Raphp\Http\RateLimit` implements `Raphp\Http\Server\Middleware`
@@ -1049,6 +1158,7 @@ for `self::path()` and `UrlGenerator`.
 Constants:
 
 - `PARAMETERS = 'raphp.route.parameters'`: The request attribute that holds the matched parameters.
+- `ROUTE = 'raphp.route.pattern'`: The request attribute that holds the pattern of the route that matched (`/notes/{id}`), for metrics (P11.7).
 - `UNMATCHED = 'raphp.route.unmatched'`: The request attribute set when no route matched: the 404 or 405 is the router's own (error pages replace it).
 
 ### Router::add()

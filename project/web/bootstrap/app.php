@@ -11,6 +11,9 @@ use Raphp\Core\App;
 
 return App::configure(dirname(__DIR__))
     ->withRoutes('routes/web.php')
+    // GET /health and /health/ready for a load balancer; GET /metrics for Prometheus (this machine only, or METRICS_TOKEN)
+    ->withHealth()
+    ->withMetrics()
     // PostgreSQL, through a pool of database workers (config/database.php, DATABASE_URL in .env):
     // ->withDatabase()
     // Work that would hold up the server (hashing, images, reports) goes to a pool of workers:

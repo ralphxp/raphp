@@ -989,9 +989,11 @@ Plain PHP templates with escaping on by default: `$view->render('notes/list', ['
 
 **Result (2026-12-06): done.** `Cors` (preflight answered before routing, 204 or 403 with the reason; allowed origins echoed, `*` never with credentials; `Vary` kept) and `RateLimit` (per address or key, fixed window or token bucket, 429 with `Retry-After` through the error pages, bounded keys), in memory per process. `HttpErrorException` carries headers; `Cors` adds its own to refusals from further in. `CorsTest`, `RateLimitTest`, and `AppCorsRateLimitTest` over a real server. Guides: [CORS](guide/cors.md), [Rate Limits](guide/rate-limits.md).
 
-#### P11.7 Health and metrics. Size S
+#### P11.7 Health and metrics. Size S ✅
 `/health` (live, and ready once the workers are) and `/metrics` in Prometheus' text format: requests by route and status, latency buckets, workers' states, the event loop's lag. Off unless the application turns them on.
 **Done when:** both answer from the template, the counts match a known load; tests, `make check` green.
+
+**Result (2026-12-06): done.** `withHealth()` (`/health`, `/health/ready`: ready once every pool has a member ready) and `withMetrics()` (`/metrics`: requests by method, route pattern and status, a latency histogram, workers by state, the event loop's lag, memory; this machine only unless `METRICS_TOKEN`), both on in the template. `AppHealthMetricsTest` runs the template with two workers under `bin/raphp` and finds the known load counted exactly; `MetricsTest`, `HealthTest`. Guide: [Health and Metrics](guide/health-and-metrics.md).
 
 #### P11.8 Commands and migrations. Size M
 `raphp routes` (the route table), `raphp config` (the settings, secrets masked), `raphp migrate` / `migrate:status` / `migrate:rollback` over `database/migrations/*.sql` (up and down in one file, applied in a transaction, recorded in a table).

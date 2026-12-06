@@ -21,6 +21,8 @@ public function __construct(
     private array $services = [],
     private array $commands = [],
     private ?string $database = NULL,
+    private ?string $health = NULL,
+    private ?string $metrics = NULL,
 )
 ```
 
@@ -62,6 +64,25 @@ public function withDatabase(string $name = 'db'): Raphp\Core\App\AppBuilder
 
 A PostgreSQL database (plan P11.2, D102), as `config/database.php` gives it (see `DatabaseConfig`): a pool of
 database workers named `$name`, and `Database` in the container. The master never calls PDO itself.
+
+### AppBuilder::withHealth()
+
+```php
+public function withHealth(string $path = '/health'): Raphp\Core\App\AppBuilder
+```
+
+Health checks (plan P11.7): `GET $path` answers 200 while the server runs, `GET $path/ready` 200 once every pool
+of workers has a member ready and 503 until then (see `\Raphp\Http\Health`).
+
+### AppBuilder::withMetrics()
+
+```php
+public function withMetrics(string $path = '/metrics'): Raphp\Core\App\AppBuilder
+```
+
+Metrics for Prometheus (plan P11.7) at `GET $path`: requests by route and status, their durations, the workers'
+states, the event loop's lag (see `\Raphp\Http\Metrics`). Read only from this machine, unless the setting
+`app.metrics_token` (METRICS_TOKEN in the template) is given: then by anyone sending it as a bearer token.
 
 ### AppBuilder::withServices()
 

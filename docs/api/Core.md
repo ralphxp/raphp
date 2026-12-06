@@ -34,6 +34,8 @@ public function __construct(
     private readonly array $workers = [],
     private readonly array $services = [],
     private readonly array $commands = [],
+    private readonly ?string $healthPath = NULL,
+    private readonly ?string $metricsPath = NULL,
 )
 ```
 

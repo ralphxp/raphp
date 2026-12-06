@@ -64,10 +64,12 @@ apps/hello/
 ```php
 return App::configure(dirname(__DIR__))
     ->withRoutes('routes/web.php')
+    ->withHealth()     // GET /health and /health/ready
+    ->withMetrics()    // GET /metrics, for Prometheus
     ->create();
 ```
 
-`raphp help --app=apps/hello` lists the commands. [Directory Structure](structure.md) says what each file is for.
+`raphp help --app=apps/hello` lists the commands. [Directory Structure](structure.md) says what each file is for; [Health and Metrics](health-and-metrics.md) what the two `with` lines give.
 
 ## Step 2: a route that answers JSON
 
@@ -169,6 +171,8 @@ use Raphp\Rpc\MethodCatalog;
 
 return App::configure(dirname(__DIR__))
     ->withRoutes('routes/web.php')
+    ->withHealth()
+    ->withMetrics()
     ->withWorkers(new AppWorker('primes', static function (HandlerRegistry $handlers, ContainerInterface $container): void {
         (new AttributeHandlers($container))->register($handlers, MethodCatalog::fromClasses([PrimeService::class]));
     }, pool: 2))

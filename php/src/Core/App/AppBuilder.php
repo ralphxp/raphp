@@ -33,6 +33,8 @@ final readonly class AppBuilder
         private array $services = [],
         private array $commands = [],
         private ?string $database = null,
+        private ?string $health = null,
+        private ?string $metrics = null,
     ) {}
 
     /** The routes files, relative to the base path (`routes/web.php` unless given). */
@@ -71,6 +73,25 @@ final readonly class AppBuilder
     public function withDatabase(string $name = 'db'): self
     {
         return $this->with(database: $name);
+    }
+
+    /**
+     * Health checks (plan P11.7): `GET $path` answers 200 while the server runs, `GET $path/ready` 200 once every pool
+     * of workers has a member ready and 503 until then (see {@see \Raphp\Http\Health}).
+     */
+    public function withHealth(string $path = '/health'): self
+    {
+        return $this->with(health: $path);
+    }
+
+    /**
+     * Metrics for Prometheus (plan P11.7) at `GET $path`: requests by route and status, their durations, the workers'
+     * states, the event loop's lag (see {@see \Raphp\Http\Metrics}). Read only from this machine, unless the setting
+     * `app.metrics_token` (METRICS_TOKEN in the template) is given: then by anyone sending it as a bearer token.
+     */
+    public function withMetrics(string $path = '/metrics'): self
+    {
+        return $this->with(metrics: $path);
     }
 
     /**
@@ -122,7 +143,7 @@ final readonly class AppBuilder
             $services[Database::class] ??= static fn(Supervisor $supervisor): Database => new Database($supervisor, $name, $database->timeout);
         }
 
-        return new App($base, $settings, $this->routes, $workers, $services, $this->commands);
+        return new App($base, $settings, $this->routes, $workers, $services, $this->commands, $this->health, $this->metrics);
     }
 
     /**
@@ -131,7 +152,7 @@ final readonly class AppBuilder
      * @param array<string, mixed>|null $services
      * @param array<string, array{string, Closure(App, list<string>): int}>|null $commands
      */
-    private function with(?array $routes = null, ?string $config = null, string|false|null $dotEnv = false, ?array $workers = null, ?array $services = null, ?array $commands = null, ?string $database = null): self
+    private function with(?array $routes = null, ?string $config = null, string|false|null $dotEnv = false, ?array $workers = null, ?array $services = null, ?array $commands = null, ?string $database = null, ?string $health = null, ?string $metrics = null): self
     {
         return new self(
             $this->basePath,
@@ -142,6 +163,8 @@ final readonly class AppBuilder
             $services ?? $this->services,
             $commands ?? $this->commands,
             $database ?? $this->database,
+            $health ?? $this->health,
+            $metrics ?? $this->metrics,
         );
     }
 }
