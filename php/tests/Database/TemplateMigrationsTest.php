@@ -93,7 +93,7 @@ final class TemplateMigrationsTest extends TestCase
 
         $this->makeApp('postgresql://app@db/app', $this->folder);
         file_put_contents("{$this->folder}/database/migrations/x.sql", "SELECT 1;\n");
-        self::assertSame([1, '', "raphp migrate: {$this->folder}/database/migrations/x.sql: a migration is a line \"-- up\", the SQL of the change, then a line \"-- down\" and the SQL that undoes it\n"], $this->launch('migrate'), 'a mistake in a file is found before connecting');
+        self::assertSame([1, '', 'raphp migrate: ' . realpath($this->folder) . "/database/migrations/x.sql: a migration is a line \"-- up\", the SQL of the change, then a line \"-- down\" and the SQL that undoes it\n"], $this->launch('migrate'), 'a mistake in a file is found before connecting');
     }
 
     public function testTheFolderIsASetting(): void

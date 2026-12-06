@@ -314,20 +314,22 @@ final class ResolverTest extends AsyncTestCase
     private function server(Closure $answer, bool $forgeFirst = false): string
     {
         $network = new SocketNetwork();
-        // The same port number on UDP and TCP: a free UDP port may be taken on TCP by another process, so try again.
+        // The same port number on UDP and TCP. TCP first: the system gives a TCP port it allows, where a free UDP port
+        // can fall in a range Windows reserves for TCP (20 tries in a row did, F138). The UDP port may be taken by
+        // another process, so try again.
         $attempt = 0;
         while (true) {
             ++$attempt;
-            $udp = $network->bindUdp('udp://127.0.0.1:0');
-            $address = $udp->getAddress();
+            $tcp = $network->listen('tcp://127.0.0.1:0');
+            $address = $tcp->getAddress();
             self::assertInstanceOf(\Raphp\Socket\InternetAddress::class, $address);
             $port = $address->getPort();
             try {
-                $tcp = $network->listen("tcp://127.0.0.1:{$port}");
+                $udp = $network->bindUdp("udp://127.0.0.1:{$port}");
 
                 break;
             } catch (\Raphp\Network\NetworkException $taken) {
-                $udp->close();
+                $tcp->close();
                 if ($attempt === 20) {
                     throw $taken;
                 }
