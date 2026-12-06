@@ -161,6 +161,61 @@ Sets a sealed cookie: encrypted and authenticated, so the browser can neither re
 - `@param` int|null $maxAge seconds it is valid, for the browser and checked here; null ends it with the browser session
 - `@throws` InvalidArgumentException when there is no key, the name is not valid or the cookie is too large
 
+## Cors
+
+`final readonly class Raphp\Http\Cors` implements `Raphp\Http\Server\Middleware`
+
+Cross-origin resource sharing (plan P11.6): which other sites' pages may read your answers in the browser, by the
+rules of the Fetch standard.
+
+```php
+$routes->middleware(new Cors(
+    origins: ['https://app.example.com'],
+    methods: ['GET', 'POST', 'DELETE'],
+    headers: ['content-type', 'authorization'],
+    credentials: true,   // cookies and Authorization: the origin is named in the answer, never `*`
+));
+```
+
+- A **preflight** (`OPTIONS` with `Origin` and `Access-Control-Request-Method`) is answered here, before routing:
+  204 with what is allowed, kept by the browser for `$maxAge` seconds; 403 when the origin, the method or a header
+  is not allowed. Your handlers never see it.
+- Any other request with an allowed `Origin` gets `Access-Control-Allow-Origin` (and the other headers) on its
+  answer. A request from an origin that is not allowed is still handled, without them, so the browser keeps the
+  answer from the page. CORS decides what a page may read, not what may be sent: guard changes with
+  `CsrfProtection` or tokens.
+- `Vary: Origin` is added whenever the answer depends on the origin, so caches keep them apart.
+
+Add it before the middleware that refuses requests (CSRF, rate limits): their refusals (`HttpErrorException`)
+pass through it and get the CORS headers, so the page can read why.
+
+### Cors::__construct()
+
+```php
+public function __construct(
+    array $origins,
+    array $methods = ['GET', 'HEAD', 'POST'],
+    array $headers = [],
+    private array $exposedHeaders = [],
+    private bool $credentials = false,
+    private int $maxAge = 600,
+)
+```
+
+- `@param` list<string> $origins the origins allowed, `scheme://host[:port]`, or `['*']` for any
+- `@param` list<string> $methods the methods allowed besides GET, HEAD and POST (which need no preflight); case matters, as in HTTP: `PATCH`, not `patch`
+- `@param` list<string> $headers the request headers allowed besides the ones a browser always may send, or `['*']` for any
+- `@param` list<string> $exposedHeaders response headers the page may read besides the simple ones (`x-request-id`, for example)
+- `@param` bool $credentials whether cookies and `Authorization` go with the requests; not with any origin (`*`)
+- `@param` int $maxAge how long a browser keeps a preflight's answer, in seconds (browsers cap it: 2 hours for Chromium); 0: not kept
+- `@throws` InvalidArgumentException when an origin is not `scheme://host[:port]`, a method or header name is not a token, or credentials go with any origin
+
+### Cors::handleRequest()
+
+```php
+public function handleRequest(Raphp\Http\Server\Request $request, Raphp\Http\Server\RequestHandler $requestHandler): Raphp\Http\Server\Response
+```
+
 ## CsrfProtection
 
 `final readonly class Raphp\Http\CsrfProtection` implements `Raphp\Http\Server\Middleware`
@@ -874,6 +929,70 @@ public function count(): int
 ```
 
 How many sessions are kept now.
+
+## RateLimit
+
+`final class Raphp\Http\RateLimit` implements `Raphp\Http\Server\Middleware`
+
+A limit on requests per client (plan P11.6): past it, the answer is 429 with `Retry-After`, and the handler does
+not run.
+
+```php
+$routes->middleware(new RateLimit(limit: 60, seconds: 60));                       // 60 a minute per IP address
+$api->middleware(new RateLimit(100, 10, RateLimitStrategy::TokenBucket,           // bursts of 100, then 10 a second
+    key: static fn(Request $request): ?string => $request->getHeader('authorization')));
+```
+
+The key says whose requests count together: the client's IP address by default (behind a proxy, read the
+address it passes on); return null to let a request through uncounted. Keys are kept hashed.
+
+The counts live in this process's memory: each HTTP process counts on its own, and a restart forgets them. At most
+`$maxKeys` are kept; past that the least recently seen key is dropped (and starts afresh), so a flood of new
+addresses cannot fill the memory.
+
+### RateLimit::__construct()
+
+```php
+public function __construct(
+    private readonly int $limit,
+    private readonly int|float $seconds,
+    private readonly Raphp\Http\RateLimitStrategy $strategy = \Raphp\Http\RateLimitStrategy::FixedWindow,
+    ?Closure $key = NULL,
+    private readonly int $maxKeys = 100000,
+    ?Psr\Clock\ClockInterface $clock = NULL,
+)
+```
+
+- `@param` int $limit requests allowed in `$seconds` (the bucket's size, for a token bucket)
+- `@param` int|float $seconds the window (the time to fill the bucket again)
+- `@param` (Closure(Request): ?string)|null $key whose requests count together; null for the client's IP address
+- `@param` int $maxKeys the most keys counted at once
+- `@throws` InvalidArgumentException when the limit, the time or the size is not above 0
+
+### RateLimit::handleRequest()
+
+```php
+public function handleRequest(Raphp\Http\Server\Request $request, Raphp\Http\Server\RequestHandler $requestHandler): Raphp\Http\Server\Response
+```
+
+### RateLimit::keys()
+
+```php
+public function keys(): int
+```
+
+How many keys are counted now: for metrics. Keys whose window has ended are let go as requests come.
+
+## RateLimitStrategy
+
+`enum Raphp\Http\RateLimitStrategy`
+
+How `RateLimit` counts (plan P11.6).
+
+Cases:
+
+- `FixedWindow`: `$limit` requests in a window of `$seconds`, from a key's first request; the next window starts afresh. Simple and exact to explain, but a client can send `$limit` at the end of one window and `$limit` at the start of the next.
+- `TokenBucket`: A bucket of `$limit` tokens, filled again at `$limit` every `$seconds`, one token a request: bursts up to `$limit`, then a steady rate.
 
 ## RequestTracing
 

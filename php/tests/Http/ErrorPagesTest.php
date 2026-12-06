@@ -130,7 +130,9 @@ final class ErrorPagesTest extends AsyncTestCase
         self::assertStringContainsString('<p>Members &lt;only&gt;</p>', $body);
         self::assertSame([], $this->logs->getRecords());
 
-        self::assertStringContainsString('<p>Gone</p>', $this->get('/gone')->getBody()->buffer(), 'no reason: the status\'s');
+        $gone = $this->get('/gone');
+        self::assertStringContainsString('<p>Gone</p>', $gone->getBody()->buffer(), 'no reason: the status\'s');
+        self::assertSame('5', $gone->getHeader('retry-after'), 'the exception\'s headers on the page');
     }
 
     public function testTheApplicationsPagesAndTheRoutersOwnErrors(): void
@@ -219,6 +221,18 @@ final class ErrorPagesTest extends AsyncTestCase
 
     private int $outputLevel = 0;
 
+    public function testAnHttpErrorsHeadersAreByLowerCaseName(): void
+    {
+        self::assertSame(['retry-after' => '5', 'www-authenticate' => 'Bearer'], (new HttpErrorException(429, null, null, ['Retry-After' => '5', 'WWW-Authenticate' => 'Bearer']))->getHeaders());
+        self::assertSame([], (new HttpErrorException(404))->getHeaders());
+        try {
+            new HttpErrorException(429, null, null, ['' => 'x']);
+            self::fail('a header with no name');
+        } catch (\InvalidArgumentException $error) {
+            self::assertSame('a header has a name', $error->getMessage());
+        }
+    }
+
     private function serve(bool $debug = false, bool $tracing = false, ?Middleware $middleware = null, ServerLimits $limits = new ServerLimits(compression: false)): void
     {
         $this->outputLevel = ob_get_level();
@@ -233,7 +247,7 @@ final class ErrorPagesTest extends AsyncTestCase
         }
         $server->route('GET', '/boom', static fn(): Response => throw new RuntimeException('the secret cause <b>'));
         $server->route('GET', '/forbidden', static fn(): Response => throw new HttpErrorException(403, 'Members <only>'));
-        $server->route('GET', '/gone', static fn(): Response => throw new HttpErrorException(410));
+        $server->route('GET', '/gone', static fn(): Response => throw new HttpErrorException(410, null, null, ['Retry-After' => '5']));
         $server->route('GET', '/ok', static fn(): Response => new Response(body: 'ok'));
         $server->route('POST', '/ok', static fn(Request $request): Response => new Response(body: $request->getBody()->buffer()));
         $server->route('GET', '/guarded', static fn(): Response => new Response(body: 'not reached'));

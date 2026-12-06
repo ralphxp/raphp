@@ -17,8 +17,8 @@ final class MovableClock implements ClockInterface
         return $this->now;
     }
 
-    public function advance(int $seconds): void
+    public function advance(int|float $seconds): void
     {
-        $this->now = $this->now->modify("+{$seconds} seconds");
+        $this->now = $this->now->modify('+' . (int) round($seconds * 1_000_000) . ' microseconds');
     }
 }

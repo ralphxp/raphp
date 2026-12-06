@@ -42,6 +42,8 @@ The developer documentation, one topic per page. Read it as a website with `php 
 
 - [Authentication](authentication.md)
 - [CSRF Protection](csrf.md)
+- [CORS](cors.md)
+- [Rate Limits](rate-limits.md)
 
 ## Workers
 

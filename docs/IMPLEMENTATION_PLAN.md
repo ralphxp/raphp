@@ -983,9 +983,11 @@ Plain PHP templates with escaping on by default: `$view->render('notes/list', ['
 
 **Result (2026-12-05): done.** `Raphp\View\Views`, compiled once at start from the folder `app.views` names (`APP_VIEWS`; `resources/views/` by default); `$e`, `$raw`, `$url`, `$json`, partials, layouts, sections. The template's home page and every page of `examples/web-app` are views (its self-check passes). OWASP payloads stay text in every context (`ViewsTest`, parsed back with `Dom\HTMLDocument`); a view that does not compile, or a missing folder, stops the start (`AppViewsTest`); a missing view at render is `there is no view X (file)`. Guide: [Views](guide/views.md).
 
-#### P11.6 CORS and rate limits. Size S
+#### P11.6 CORS and rate limits. Size S ✅
 `Cors` middleware (origins, methods, headers, credentials, preflight cached) and a `RateLimit` middleware (per IP or per key, fixed window or token bucket, `429` with `Retry-After`), in memory per process.
 **Done when:** preflight and simple requests are answered by the standard's rules, a burst is cut at the limit; tests, mutation, `make check` green.
+
+**Result (2026-12-06): done.** `Cors` (preflight answered before routing, 204 or 403 with the reason; allowed origins echoed, `*` never with credentials; `Vary` kept) and `RateLimit` (per address or key, fixed window or token bucket, 429 with `Retry-After` through the error pages, bounded keys), in memory per process. `HttpErrorException` carries headers; `Cors` adds its own to refusals from further in. `CorsTest`, `RateLimitTest`, and `AppCorsRateLimitTest` over a real server. Guides: [CORS](guide/cors.md), [Rate Limits](guide/rate-limits.md).
 
 #### P11.7 Health and metrics. Size S
 `/health` (live, and ready once the workers are) and `/metrics` in Prometheus' text format: requests by route and status, latency buckets, workers' states, the event loop's lag. Off unless the application turns them on.

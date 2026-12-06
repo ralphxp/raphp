@@ -35,7 +35,9 @@
         ]},
         {"title": "Security", "pages": [
             ["guide/authentication.md", "Authentication"],
-            ["guide/csrf.md", "CSRF Protection"]
+            ["guide/csrf.md", "CSRF Protection"],
+            ["guide/cors.md", "CORS"],
+            ["guide/rate-limits.md", "Rate Limits"]
         ]},
         {"title": "Workers", "pages": [
             ["guide/workers.md", "Defining Workers"],

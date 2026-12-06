@@ -110,8 +110,11 @@ public function __construct(
     private readonly int $status,
     private readonly ?string $reason = NULL,
     ?Throwable $previous = NULL,
+    array $headers = [],
 )
 ```
+
+- `@param` array<string, string> $headers headers for the answer, such as `retry-after` for a 429 or `allow` for a 405 (names in any case)
 
 ### HttpErrorException::getStatus()
 
@@ -124,6 +127,14 @@ public function getStatus(): int
 ```php
 public function getReason(): ?string
 ```
+
+### HttpErrorException::getHeaders()
+
+```php
+public function getHeaders(): array
+```
+
+- `@return` array<non-empty-string, string> the answer's headers, by lower-case name
 
 ## Message
 
@@ -626,7 +637,8 @@ public function stop(float $grace = 3.0): void
 ```
 
 Stops: no new connection; idle ones are closed at once, the requests in progress get up to `$grace` seconds to
-be answered.
+be answered. The connections already made (waiting to be accepted, or accepted with no request yet) are served
+one request if it comes within a second (F136: a reload dropped them).
 
 ### Server::errorPage()
 

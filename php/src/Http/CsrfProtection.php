@@ -6,6 +6,7 @@ namespace Raphp\Http;
 
 use Closure;
 use InvalidArgumentException;
+use Raphp\Http\Internal\Origin;
 use Raphp\Http\Server\HttpErrorException;
 use Raphp\Http\Server\Middleware;
 use Raphp\Http\Server\Request;
@@ -68,7 +69,7 @@ final readonly class CsrfProtection implements Middleware
     ) {
         $trusted = [];
         foreach ($trustedOrigins as $origin) {
-            $normal = self::origin($origin);
+            $normal = Origin::of($origin);
             if ($normal === null || $normal !== rtrim(strtolower($origin), '/')) {
                 throw new InvalidArgumentException("a trusted origin is scheme://host or scheme://host:port, not \"{$origin}\"");
             }
@@ -128,12 +129,12 @@ final readonly class CsrfProtection implements Middleware
         if ($sent === null) {
             return null; // neither (some privacy settings strip both): the token decides
         }
-        $origin = self::origin($sent);
+        $origin = Origin::of($sent);
         if ($origin === null) {
             return "the request's {$what} is not a web address";
         }
         $uri = $request->getUri();
-        $own = self::origin($uri->getScheme() . '://' . $uri->getAuthority());
+        $own = Origin::of($uri->getScheme() . '://' . $uri->getAuthority());
         if ($origin === $own || in_array($origin, $this->trusted, true)) {
             return null;
         }
@@ -187,22 +188,4 @@ final readonly class CsrfProtection implements Middleware
         return $secret;
     }
 
-    /** `scheme://host[:port]` of a URL, in lower case and without the default port; null when it has no such part. */
-    private static function origin(string $url): ?string
-    {
-        try {
-            $uri = Uri::parse($url);
-        } catch (\Throwable) {
-            return null;
-        }
-        $scheme = strtolower($uri->getScheme());
-        $host = strtolower($uri->getHost());
-        if (!in_array($scheme, ['http', 'https'], true) || $host === '') {
-            return null;
-        }
-        $port = $uri->getPort();
-        $default = $scheme === 'https' ? 443 : 80;
-
-        return "{$scheme}://{$host}" . ($port === null || $port === $default ? '' : ":{$port}");
-    }
 }

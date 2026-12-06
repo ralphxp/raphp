@@ -38,10 +38,10 @@ final readonly class ErrorBoundary implements Middleware
             $response = $requestHandler->handleRequest($request);
         } catch (HttpErrorException $error) {
             if ($this->pages !== null) {
-                return $this->pages->render($request, $error->getStatus(), $error->getReason(), null, self::requestId()); // meant: no details
+                return $this->pages->render($request, $error->getStatus(), $error->getReason(), null, self::requestId(), $error->getHeaders()); // meant: no details
             }
 
-            return new Response($error->getStatus(), ['content-type' => 'text/plain; charset=utf-8'], ($error->getReason() ?? HttpStatus::getReason($error->getStatus())) . "\n");
+            return new Response($error->getStatus(), ['content-type' => 'text/plain; charset=utf-8', ...$error->getHeaders()], ($error->getReason() ?? HttpStatus::getReason($error->getStatus())) . "\n");
         } catch (ClientException $error) {
             throw $error;
         } catch (Throwable $error) {

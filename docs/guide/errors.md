@@ -35,6 +35,12 @@ $server->route('GET', '/members', static fn(): Response => throw new HttpErrorEx
 The client gets `403` with the body `Members only`. For anything more (a JSON error body, say), return a response
 instead of throwing.
 
+Headers for the answer go in the fourth argument, such as `Retry-After` for a 429 or `WWW-Authenticate` for a 401:
+
+```php
+throw new HttpErrorException(HttpStatus::TOO_MANY_REQUESTS, 'Slow down', null, ['retry-after' => '30']);
+```
+
 ## The error boundary
 
 Both behaviours above come from the error boundary, a layer Raphp puts around the router and every handler. It sits

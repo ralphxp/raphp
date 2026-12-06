@@ -100,7 +100,7 @@ final class HttpServerTest extends AsyncTestCase
     {
         $this->start(function (HttpServer $server): void {
             $server->route('GET', '/broken', static fn(): never => throw new RuntimeException('the handler broke'));
-            $server->route('GET', '/teapot', static fn(): never => throw new HttpErrorException(418, 'Short and stout'));
+            $server->route('GET', '/teapot', static fn(): never => throw new HttpErrorException(418, 'Short and stout', null, ['X-Pot' => 'tea']));
             $server->route('GET', '/fine', static fn(): Response => new Response(body: 'fine'));
         });
 
@@ -108,6 +108,7 @@ final class HttpServerTest extends AsyncTestCase
         $teapot = $this->get('/teapot');
         self::assertSame(418, $teapot->getStatus(), 'an HTTP error keeps its status');
         self::assertSame("Short and stout\n", $teapot->getBody()->buffer());
+        self::assertSame('tea', $teapot->getHeader('x-pot'), 'and its headers');
         self::assertSame('fine', $this->get('/fine')->getBody()->buffer());
 
         $errors = array_values(array_filter($this->logs->getRecords(), static fn($record): bool => $record->level === LogLevel::Error));
