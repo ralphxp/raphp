@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace Raphp\Core\App;
 
+use Closure;
 use InvalidArgumentException;
 use Raphp\Core\App;
 use Raphp\Core\App\Internal\Inspect;
 use Raphp\Core\Config\InvalidConfigException;
+use Raphp\Database\DatabaseException;
+use Raphp\Database\MigrationException;
 use Raphp\Worker\WorkerArguments;
 
 /**
@@ -19,6 +22,9 @@ use Raphp\Worker\WorkerArguments;
  *   raphp new NAME [--web]             a new application from the project template (D101; --gui and --mobile: not yet)
  *   raphp routes [--json]              the routes the application serves (P11.8)
  *   raphp config [--json]              the settings, with their secrets masked (P11.8)
+ *   raphp migrate                      apply the migrations of `database/migrations/` not yet applied (P11.8)
+ *   raphp migrate:status [--json]      the migrations, applied and not
+ *   raphp migrate:rollback [--steps=N] undo the last batch of migrations, or the last N
  *   raphp help                         the commands, the application's own included
  *   raphp NAME [arguments]             one of the application's own commands
  *
@@ -88,6 +94,9 @@ final class Launcher
         if ($command === 'routes' || $command === 'config') {
             return $this->inspect($app, $command, $rest);
         }
+        if ($command === 'migrate' || $command === 'migrate:status' || $command === 'migrate:rollback') {
+            return $this->migrate($app, $command, $rest);
+        }
         $own = $app->commands()[$command] ?? null;
         if ($own === null) {
             return $this->fail("raphp: no command {$command} (raphp help lists them)", self::EXIT_USAGE);
@@ -134,6 +143,44 @@ final class Launcher
     }
 
     /** @param list<string> $arguments */
+    private function migrate(App $app, string $command, array $arguments): int
+    {
+        $steps = null;
+        $json = false;
+        $usage = ['migrate' => '', 'migrate:status' => ' [--json]', 'migrate:rollback' => ' [--steps=N]'][$command];
+        foreach ($arguments as $argument) {
+            if ($command === 'migrate:status' && $argument === '--json' && !$json) {
+                $json = true;
+            } elseif ($command === 'migrate:rollback' && $steps === null && preg_match('/\A--steps=([1-9][0-9]{0,5})\z/', $argument, $match) === 1) {
+                $steps = (int) $match[1];
+            } else {
+                return $this->fail("usage: raphp {$command}{$usage}", self::EXIT_USAGE);
+            }
+        }
+        $out = $this->out;
+        $told = static fn(string $done): Closure => static function (string $name, float $seconds) use ($out, $done): void {
+            fwrite($out, \sprintf("%s %s (%.1f ms)\n", $done, $name, $seconds * 1000));
+        };
+
+        try {
+            $migrations = $app->migrations();
+            if ($command === 'migrate:status') {
+                fwrite($this->out, Inspect::migrations($migrations->status(), $json));
+            } elseif ($command === 'migrate') {
+                if ($migrations->migrate($told('applied')) === []) {
+                    fwrite($this->out, "nothing to migrate: every migration is applied\n");
+                }
+            } elseif ($migrations->rollback($steps, $told('rolled back')) === []) {
+                fwrite($this->out, "nothing to roll back: no migration is applied\n");
+            }
+        } catch (AppException|InvalidConfigException|MigrationException|DatabaseException $e) {
+            return $this->fail("raphp {$command}: " . $e->getMessage(), 1);
+        }
+
+        return 0;
+    }
+
+    /** @param list<string> $arguments */
     private function newProject(array $arguments, string $cwd): int
     {
         $kind = 'web';
@@ -170,6 +217,9 @@ final class Launcher
             '  new NAME [--web]             a new application from the template (gui and mobile: not yet)',
             '  routes [--json]              the routes the application serves',
             '  config [--json]              the settings, secrets masked',
+            '  migrate                      apply the migrations not yet applied',
+            '  migrate:status [--json]      the migrations, applied and not',
+            '  migrate:rollback [--steps=N] undo the last batch of migrations, or the last N',
             '  help                         this list',
         ];
         foreach ($app?->commands() ?? [] as $name => [$summary]) {

@@ -196,6 +196,9 @@ master and workers load the application the same way.
   raphp new NAME [--web]             a new application from the project template (D101; --gui and --mobile: not yet)
   raphp routes [--json]              the routes the application serves (P11.8)
   raphp config [--json]              the settings, with their secrets masked (P11.8)
+  raphp migrate                      apply the migrations of `database/migrations/` not yet applied (P11.8)
+  raphp migrate:status [--json]      the migrations, applied and not
+  raphp migrate:rollback [--steps=N] undo the last batch of migrations, or the last N
   raphp help                         the commands, the application's own included
   raphp NAME [arguments]             one of the application's own commands
 

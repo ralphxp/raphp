@@ -995,9 +995,10 @@ Plain PHP templates with escaping on by default: `$view->render('notes/list', ['
 
 **Result (2026-12-06): done.** `withHealth()` (`/health`, `/health/ready`: ready once every pool has a member ready) and `withMetrics()` (`/metrics`: requests by method, route pattern and status, a latency histogram, workers by state, the event loop's lag, memory; this machine only unless `METRICS_TOKEN`), both on in the template. `AppHealthMetricsTest` runs the template with two workers under `bin/raphp` and finds the known load counted exactly; `MetricsTest`, `HealthTest`. Guide: [Health and Metrics](guide/health-and-metrics.md).
 
-#### P11.8 Commands and migrations. Size M
+#### P11.8 Commands and migrations. Size M ✅
 `raphp routes` (the route table), `raphp config` (the settings, secrets masked), `raphp migrate` / `migrate:status` / `migrate:rollback` over `database/migrations/*.sql` (up and down in one file, applied in a transaction, recorded in a table).
 **Done when:** the template's database has a migration applied and rolled back by the command; tests, mutation, `make check` green.
+**Result (2026-12-06): done.** P11.8a: `raphp routes` and `raphp config` (secrets masked by name, and the passwords in URLs and DSNs). P11.8b: `raphp migrate`, `migrate:status`, `migrate:rollback` with `Raphp\Database\Migrations`, run on a connection of its own (a migration has several statements; a worker's queries are prepared, one each). `TemplateMigrationsTest` applies, lists and rolls back two migrations on a template application through `bin/raphp`. Guide: `docs/guide/migrations.md`.
 
 #### P11.9 A scheduler and a job queue. Size M
 `withSchedule()` runs closures on a cron expression in the master; jobs are queued from a request and run on a worker pool, retried with back-off, in memory first (a PostgreSQL-backed queue as a later choice).

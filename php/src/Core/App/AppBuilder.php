@@ -134,6 +134,7 @@ final readonly class AppBuilder
         $workers = $this->workers;
         $services = $this->services;
         $name = $this->database;
+        $database = null;
         if ($name !== null) {
             if (isset($workers[$name])) {
                 throw new InvalidArgumentException("two workers are named {$name}: the database's and another");
@@ -143,7 +144,7 @@ final readonly class AppBuilder
             $services[Database::class] ??= static fn(Supervisor $supervisor): Database => new Database($supervisor, $name, $database->timeout);
         }
 
-        return new App($base, $settings, $this->routes, $workers, $services, $this->commands, $this->health, $this->metrics);
+        return new App($base, $settings, $this->routes, $workers, $services, $this->commands, $this->health, $this->metrics, $database);
     }
 
     /**

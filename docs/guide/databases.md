@@ -29,6 +29,7 @@ return [
     'url' => $env('DATABASE_URL'),       // postgresql://user:password@host:5432/name, or a PDO DSN
     'workers' => $env('DB_WORKERS', 2),  // how many queries can run at once
     'timeout' => $env('DB_TIMEOUT', 30), // seconds a query may take (null: no limit)
+    'migrations' => $env('DB_MIGRATIONS', 'database/migrations'), // raphp migrate's folder
 ];
 ```
 
@@ -43,6 +44,8 @@ return [
 `withDatabase()` declares a worker pool named `db` (`withDatabase('store')` names it otherwise) and puts a
 `Raphp\Database\Database` in the container. Your routes, controllers and services ask for it by type. A worker opens
 its connection on its first query, so the workers start even while the database is down.
+
+The schema comes from migrations, SQL files that `raphp migrate` applies ([Migrations](migrations.md)).
 
 PHP needs the `pdo_pgsql` extension. The managed PHP inside single executables does not have it yet (3bl), so a
 database application runs from source or as a phar for now ([Deployment](deployment.md)).

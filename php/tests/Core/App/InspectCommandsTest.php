@@ -128,6 +128,23 @@ final class InspectCommandsTest extends TestCase
         self::assertSame("{}\n", Inspect::config([], true));
     }
 
+    public function testMigrationsTable(): void
+    {
+        self::assertSame("no migrations\n", Inspect::migrations([], false));
+        self::assertSame(<<<'TEXT'
+            MIGRATION  BATCH  APPLIED (UTC)
+            a_notes    1      2026-12-06 09:30:00
+            b_gone     2      2026-12-06 09:31:00, its file is gone
+            c_new             pending
+
+            TEXT, Inspect::migrations([
+            ['name' => 'a_notes', 'batch' => 1, 'appliedAt' => '2026-12-06 09:30:00', 'file' => true],
+            ['name' => 'b_gone', 'batch' => 2, 'appliedAt' => '2026-12-06 09:31:00', 'file' => false],
+            ['name' => 'c_new', 'batch' => null, 'appliedAt' => null, 'file' => true],
+        ], false));
+        self::assertSame("[]\n", Inspect::migrations([], true));
+    }
+
     #[DataProvider('values')]
     public function testMasking(string $name, mixed $value, mixed $shown): void
     {

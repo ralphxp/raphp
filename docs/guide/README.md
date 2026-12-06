@@ -38,6 +38,7 @@ The developer documentation, one topic per page. Read it as a website with `php 
 - [Several HTTP processes on one port](http-processes.md)
 - [HTTP Client](http-client.md)
 - [Databases](databases.md)
+- [Migrations](migrations.md)
 
 ## Security
 

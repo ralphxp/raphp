@@ -7,7 +7,8 @@ namespace Raphp\Core\App\Internal;
 use Raphp\Core\App;
 
 /**
- * `raphp routes` and `raphp config` (plan P11.8): the route table, and the settings with their secrets masked.
+ * `raphp routes`, `raphp config` and `raphp migrate:status` (plan P11.8): the route table, the settings with their
+ * secrets masked, the migrations.
  *
  * @internal
  */
@@ -64,6 +65,28 @@ final class Inspect
         }
 
         return $rows === [] ? "no settings\n" : self::table($rows);
+    }
+
+    /**
+     * The table of `raphp migrate:status`, or JSON.
+     *
+     * @param list<array{name: string, batch: ?int, appliedAt: ?string, file: bool}> $migrations
+     */
+    public static function migrations(array $migrations, bool $json): string
+    {
+        if ($json) {
+            return json_encode($migrations, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT) . "\n";
+        }
+        if ($migrations === []) {
+            return "no migrations\n";
+        }
+        $rows = [['MIGRATION', 'BATCH', 'APPLIED (UTC)']];
+        foreach ($migrations as $migration) {
+            $applied = $migration['appliedAt'] ?? 'pending';
+            $rows[] = [$migration['name'], (string) $migration['batch'], $migration['file'] ? $applied : "{$applied}, its file is gone"];
+        }
+
+        return self::table($rows);
     }
 
     /**

@@ -17,6 +17,8 @@ use Raphp\Core\Config\InvalidConfigException;
 use Raphp\Core\Container\Container;
 use Raphp\Core\Logging\LoggerFactory;
 use Raphp\Core\Logging\LogLevel;
+use Raphp\Database\DatabaseConfig;
+use Raphp\Database\Migrations;
 use Raphp\Http\ErrorPages;
 use Raphp\Http\Health;
 use Raphp\Http\HttpServer;
@@ -60,6 +62,7 @@ final class App
      * @param array<string, AppWorker> $workers by name
      * @param array<string, mixed> $services container definitions
      * @param array<string, array{string, Closure(self, list<string>): int}> $commands by name: summary, run
+     * @param DatabaseConfig|null $database the database of {@see AppBuilder::withDatabase()}; null: none
      */
     public function __construct(
         public readonly string $basePath,
@@ -70,6 +73,7 @@ final class App
         private readonly array $commands = [],
         private readonly ?string $healthPath = null,
         private readonly ?string $metricsPath = null,
+        public readonly ?DatabaseConfig $database = null,
     ) {}
 
     public static function configure(string $basePath): AppBuilder
@@ -127,6 +131,27 @@ final class App
     public function routeTable(): array
     {
         return $this->assemble(new NullLogger())[0]->routes();
+    }
+
+    /**
+     * The migrations of the application's database (plan P11.8), from the folder the setting `database.migrations`
+     * names (DB_MIGRATIONS in the template), relative to the application or absolute; `database/migrations/` without
+     * the setting.
+     *
+     * @throws AppException when the application has no database
+     * @throws InvalidConfigException when `database.migrations` is not a path
+     */
+    public function migrations(): Migrations
+    {
+        if ($this->database === null) {
+            throw new AppException('the application has no database: call ->withDatabase() in bootstrap/app.php');
+        }
+        $setting = $this->settings->get('database.migrations', 'database/migrations');
+        if (!\is_string($setting) || $setting === '') {
+            throw InvalidConfigException::because('database.migrations', ['the folder of the migrations is a path, relative to the application or absolute (DB_MIGRATIONS)']);
+        }
+
+        return Migrations::of($this->database, $this->path($setting));
     }
 
     /**
@@ -226,9 +251,15 @@ final class App
             throw InvalidConfigException::because('app.views', ['the folder of the views is a path, relative to the application or absolute (APP_VIEWS)']);
         }
 
+        return [Views::class => Views::load($this->path($setting))];
+    }
+
+    /** A path of the settings: relative to the application, or absolute. */
+    private function path(string $setting): string
+    {
         $absolute = str_starts_with($setting, '/') || preg_match('#\A([A-Za-z]:[\\\\/]|\\\\|phar://)#', $setting) === 1;
 
-        return [Views::class => Views::load($absolute ? $setting : $this->basePath . '/' . $setting)];
+        return $absolute ? $setting : $this->basePath . '/' . $setting;
     }
 
     /** @param array<string, mixed> $made */

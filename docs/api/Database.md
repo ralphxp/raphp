@@ -175,6 +175,124 @@ public function isRetryable(): bool
 
 Whether running the transaction again may succeed: a serialization failure or a deadlock.
 
+## MigrationException
+
+`final class Raphp\Database\MigrationException` extends `RuntimeException`
+
+A mistake in the migrations (plan P11.8), found before the database is changed: a file that is not a migration, a
+folder that is not there, a migration to undo with no file or no `-- down` part.
+
+## Migrations
+
+`final class Raphp\Database\Migrations`
+
+Migrations (plan P11.8): the changes to a database's schema, as SQL files run in order and recorded in the database.
+`raphp migrate`, `raphp migrate:status` and `raphp migrate:rollback` use it.
+
+A migration is one file in the migrations folder (`database/migrations/` in the template), named so that the order of
+the names is the order to run them in (`2026_12_06_093000_create_notes.sql`). It holds the change and what undoes it:
+
+```sql
+-- up
+CREATE TABLE notes (id bigserial PRIMARY KEY, title text NOT NULL);
+CREATE INDEX notes_title ON notes (title);
+
+-- down
+DROP TABLE notes;
+```
+
+- Each migration runs in a transaction of its own, recorded in the same transaction in the table `raphp_migrations`
+  (name, batch, when): it is applied whole or not at all. (So a statement PostgreSQL refuses in a transaction, such
+  as `CREATE INDEX CONCURRENTLY`, cannot be in a migration.)
+- `self::migrate()` applies every migration not yet recorded, in the order of the names, as one batch;
+  `self::rollback()` undoes the last batch, or the last few migrations, newest first.
+- Two runs at once, from two machines, wait for each other: the runs hold a PostgreSQL advisory lock.
+
+It connects by itself, once, for the time of the command; the server and its database workers have no part in it.
+
+Constants:
+
+- `TABLE = 'raphp_migrations'`: The table that records the migrations applied.
+
+### Migrations::__construct()
+
+```php
+public function __construct(private readonly Closure $connect, public readonly string $directory)
+```
+
+- `@param` Closure(): PDO $connect opens the connection, when it is first needed
+- `@param` string $directory the folder of the migrations
+
+### Migrations::of()
+
+```php
+public static function of(Raphp\Database\DatabaseConfig $config, string $directory): Raphp\Database\Migrations
+```
+
+The migrations of `$directory`, on the database `$config` names.
+
+### Migrations::migrate()
+
+```php
+public function migrate(?Closure $applied = NULL): array
+```
+
+Applies the migrations not yet applied, in the order of their names, as one batch.
+
+- `@param` (Closure(string, float): void)|null $applied told each migration's name, and the seconds it took, once it is applied
+- `@return` list<string> the migrations applied, in order; none when the database is up to date
+- `@throws` DatabaseException when a migration fails (it is undone; the ones before it stay applied), or the database cannot be reached
+- `@throws` MigrationException when a file is not a migration
+
+### Migrations::rollback()
+
+```php
+public function rollback(?int $steps = NULL, ?Closure $undone = NULL): array
+```
+
+Undoes the last batch, or the last `$steps` migrations, newest first.
+
+- `@param` int|null $steps how many migrations to undo; null: the last batch
+- `@param` (Closure(string, float): void)|null $undone told each migration's name, and the seconds it took, once it is undone
+- `@return` list<string> the migrations undone, in the order they were undone
+- `@throws` DatabaseException when undoing one fails (it stays applied; the ones before it stay undone)
+- `@throws` MigrationException when a migration to undo has no file, or no `-- down` part; nothing is undone then
+
+### Migrations::status()
+
+```php
+public function status(): array
+```
+
+Every migration, of the folder and of the database, in the order of their names.
+
+- `@return` list<array{name: string, batch: ?int, appliedAt: ?string, file: bool}> `batch` and `appliedAt` (UTC, `YYYY-MM-DD HH:MM:SS`) null for one not applied; `file` false for one applied whose file is gone
+- `@throws` DatabaseException when the database cannot be reached
+- `@throws` MigrationException when the folder cannot be read
+
+### Migrations::parse()
+
+```php
+public static function parse(string $file): array
+```
+
+The SQL of a migration file: the part after `-- up`, and the part after `-- down` (null when there is none, or
+it holds nothing). Before `-- up`, only comments and blank lines.
+
+- `@return` array{string, ?string}
+- `@throws` MigrationException when the file cannot be read, has no `-- up` part, or has them out of order
+
+### Migrations::files()
+
+```php
+public function files(): array
+```
+
+The migration files by name, in the order of the names.
+
+- `@return` array<array-key, string> a name of digits (`10.sql`) is an integer key, as PHP makes it
+- `@throws` MigrationException when the folder is not there
+
 ## PdoHandlers
 
 `final class Raphp\Database\PdoHandlers`

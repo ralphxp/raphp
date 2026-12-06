@@ -32,7 +32,8 @@
             ["guide/health-and-metrics.md", "Health and Metrics"],
             ["guide/websockets.md", "WebSockets"],
             ["guide/http-client.md", "HTTP Client"],
-            ["guide/databases.md", "Databases"]
+            ["guide/databases.md", "Databases"],
+            ["guide/migrations.md", "Migrations"]
         ]},
         {"title": "Security", "pages": [
             ["guide/authentication.md", "Authentication"],

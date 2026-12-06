@@ -36,6 +36,7 @@ public function __construct(
     private readonly array $commands = [],
     private readonly ?string $healthPath = NULL,
     private readonly ?string $metricsPath = NULL,
+    public readonly ?Raphp\Database\DatabaseConfig $database = NULL,
 )
 ```
 
@@ -43,6 +44,7 @@ public function __construct(
 - `@param` array<string, AppWorker> $workers by name
 - `@param` array<string, mixed> $services container definitions
 - `@param` array<string, array{string, Closure(self, list<string>): int}> $commands by name: summary, run
+- `@param` DatabaseConfig|null $database the database of `AppBuilder::withDatabase()`; null: none
 
 ### App::configure()
 
@@ -80,6 +82,19 @@ The routes the application serves, as `raphp routes` lists them (plan P11.8): it
 `self::serve()`, with nothing started.
 
 - `@return` list<array{method: string, pattern: string, name: ?string}>
+
+### App::migrations()
+
+```php
+public function migrations(): Raphp\Database\Migrations
+```
+
+The migrations of the application's database (plan P11.8), from the folder the setting `database.migrations`
+names (DB_MIGRATIONS in the template), relative to the application or absolute; `database/migrations/` without
+the setting.
+
+- `@throws` AppException when the application has no database
+- `@throws` InvalidConfigException when `database.migrations` is not a path
 
 ### App::work()
 
