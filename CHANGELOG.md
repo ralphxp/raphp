@@ -65,6 +65,7 @@ All notable changes are recorded here. The format follows [Keep a Changelog](htt
 
 ### Fixed
 
+- A reload of the HTTP processes with `SO_REUSEPORT` no longer drops requests (F136): a stopping server serves the connections waiting in its listener's queue, and the first request of a connection just made.
 - `localhost` and names ending in `.localhost` resolve to the loopback without asking a nameserver (F133, RFC 6761): on Windows, whose hosts file leaves `localhost` out, a lookup of it went to the network.
 - On Windows a write to a socket or pipe waits for the reader again (F132): Windows took a whole write of any size into its own memory, so a writer never waited and a peer that did not read was never noticed.
 - The shim no longer reads as failed before its last event (`shim.failed`) is there to read (F130): a reader could find the shim failed and no reason.

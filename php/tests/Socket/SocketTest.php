@@ -210,6 +210,26 @@ final class SocketTest extends AsyncTestCase
         $socket->setupTls();
     }
 
+    public function testAcceptWaitingTakesOnlyWhatIsQueued(): void
+    {
+        $listener = (new SocketNetwork())->listen('tcp://127.0.0.1:0');
+        self::assertInstanceOf(\Raphp\Socket\ResourceServerSocket::class, $listener);
+        self::assertNull($listener->acceptWaiting(), 'nobody waits: null, at once');
+        $client = stream_socket_client('tcp://' . $listener->getAddress(), $code, $message, 5.0);
+        self::assertIsResource($client, $message ?? '');
+        $accepted = null;
+        for ($i = 0; $i < 100 && $accepted === null; $i++) {
+            $accepted = $listener->acceptWaiting();   // the handshake ends in the system, a moment later
+            usleep(1000);
+        }
+        self::assertNotNull($accepted);
+        self::assertNull($listener->acceptWaiting());
+        $listener->close();
+        self::assertNull($listener->acceptWaiting(), 'closed: null');
+        fclose($client);
+        $accepted->close();
+    }
+
     public function testAcceptWaitsOneAtATimeAndEndsOnCloseOrCancellation(): void
     {
         $listener = (new SocketNetwork())->listen('tcp://127.0.0.1:0');

@@ -16,6 +16,7 @@ use Raphp\Http\ServerLimits;
 use Raphp\Network\Network;
 use Raphp\Network\SocketNetwork;
 use Raphp\Socket\InternetAddress;
+use Raphp\Socket\ResourceServerSocket;
 use Raphp\Socket\ServerSocket;
 use Raphp\Socket\ServerTlsContext;
 use Raphp\Socket\Socket;
@@ -31,6 +32,9 @@ use Revolt\EventLoop\Suspension;
  */
 final class Server
 {
+    /** How long a stop waits for the first request of a connection that has sent none (F136), in seconds. */
+    private const float FIRST_REQUEST_WAIT = 1.0;
+
     /** @var list<array{string, ?ServerTlsContext, bool}> address, TLS, reusePort */
     private array $exposed = [];
 
@@ -39,6 +43,14 @@ final class Server
 
     /** @var list<ServerSocket> */
     private array $listeners = [];
+
+    /** @var array<int, bool> by listener (its object id): whether it speaks TLS */
+    private array $listenerTls = [];
+
+    private ?RequestHandler $handler = null;
+
+    /** @var (Closure(int, ?string): Response)|null */
+    private ?Closure $errorPage = null;
 
     /** @var array<int, Http1Connection> */
     private array $connections = [];
@@ -125,8 +137,11 @@ final class Server
             throw $error;
         }
         $this->started = true;
+        $this->handler = $handler;
+        $this->errorPage = $errorPage;
         foreach ([...$listeners, ...$this->adopted] as [$listener, $tls]) {
             $this->listeners[] = $listener;
+            $this->listenerTls[spl_object_id($listener)] = $tls;
             async(fn() => $this->accept($listener, $tls, $handler, $errorPage));
         }
     }
@@ -139,23 +154,34 @@ final class Server
 
     /**
      * Stops: no new connection; idle ones are closed at once, the requests in progress get up to `$grace` seconds to
-     * be answered.
+     * be answered. The connections already made (waiting to be accepted, or accepted with no request yet) are served
+     * one request if it comes within a second (F136: a reload dropped them).
      */
     public function stop(float $grace = 3.0): void
     {
+        $handler = $this->handler;
+        $errorPage = $this->errorPage;
         foreach ($this->listeners as $listener) {
+            if ($listener instanceof ResourceServerSocket && $handler !== null && $errorPage !== null) {
+                while (($socket = $listener->acceptWaiting()) !== null) {
+                    $this->admit($socket, $this->listenerTls[spl_object_id($listener)] ?? false, $handler, $errorPage);
+                }
+            }
             $listener->close();
         }
         $this->listeners = [];
+        $this->listenerTls = [];
         foreach ($this->connections as $connection) {
             $connection->stop();
         }
         $deadline = hrtime(true) + (int) ($grace * 1e9);
-        while (array_filter($this->connections, static fn(Http1Connection $connection): bool => $connection->isBusy()) !== [] && hrtime(true) < $deadline) {
+        $firstDeadline = hrtime(true) + (int) (min($grace, self::FIRST_REQUEST_WAIT) * 1e9);
+        while (hrtime(true) < $deadline && array_filter($this->connections, static fn(Http1Connection $connection): bool => $connection->isBusy()
+            || ($connection->isFresh() && hrtime(true) < $firstDeadline)) !== []) {
             delay(0.01);
         }
         foreach ($this->connections as $connection) {
-            $connection->stop();
+            $connection->stop(now: true);
         }
         $this->started = false;
     }
@@ -164,23 +190,29 @@ final class Server
     private function accept(ServerSocket $listener, bool $tls, RequestHandler $handler, Closure $errorPage): void
     {
         while (($socket = $listener->accept()) !== null) {
-            $remote = $socket->getRemoteAddress();
-            $ip = $remote instanceof InternetAddress ? $remote->getAddress() : '';
-            if (!$this->limitLoopback && ($ip === '::1' || str_starts_with($ip, '127.'))) {
-                $ip = ''; // from this machine: not limited per IP
-            }
-            if (count($this->connections) >= $this->limits->connections || ($ip !== '' && ($this->perIp[$ip] ?? 0) >= $this->limits->connectionsPerIp)) {
-                $socket->close();
+            $this->admit($socket, $tls, $handler, $errorPage);
+        }
+    }
 
-                continue;
-            }
-            try {
-                $this->serve($socket, $ip, $tls, $handler, $errorPage);
-            } catch (\Throwable $error) {
-                // one connection that cannot be served must not stop the server accepting the next
-                $this->logger->error('an HTTP connection could not be served: ' . $error->getMessage(), ['exception' => $error]);
-                $socket->close();
-            }
+    /** @param Closure(int, ?string): Response $errorPage */
+    private function admit(Socket $socket, bool $tls, RequestHandler $handler, Closure $errorPage): void
+    {
+        $remote = $socket->getRemoteAddress();
+        $ip = $remote instanceof InternetAddress ? $remote->getAddress() : '';
+        if (!$this->limitLoopback && ($ip === '::1' || str_starts_with($ip, '127.'))) {
+            $ip = ''; // from this machine: not limited per IP
+        }
+        if (count($this->connections) >= $this->limits->connections || ($ip !== '' && ($this->perIp[$ip] ?? 0) >= $this->limits->connectionsPerIp)) {
+            $socket->close();
+
+            return;
+        }
+        try {
+            $this->serve($socket, $ip, $tls, $handler, $errorPage);
+        } catch (\Throwable $error) {
+            // one connection that cannot be served must not stop the server accepting the next
+            $this->logger->error('an HTTP connection could not be served: ' . $error->getMessage(), ['exception' => $error]);
+            $socket->close();
         }
     }
 

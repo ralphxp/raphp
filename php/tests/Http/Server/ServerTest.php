@@ -375,9 +375,72 @@ final class ServerTest extends AsyncTestCase
         $server->stop(2.0);
 
         self::assertGreaterThan(0.06, (hrtime(true) - $started) / 1e9, 'stop() returned once the request in progress was answered');
-        self::assertNull($idle->read(), 'an idle connection is closed at once');
+        self::assertNull($idle->read(), 'a connection that never sent a request is closed (after a second at most)');
         self::assertSame([200, 'finished'], self::parts(self::readAll($busy)), 'the request in progress is answered, then the connection closed');
         $this->server = null;
+    }
+
+    public function testStopServesTheConnectionsWaitingToBeAccepted(): void
+    {
+        $address = $this->start(static fn(Request $request): Response => new Response(200, [], $request->getUri()->getPath()));
+        $server = $this->server;
+        self::assertNotNull($server);
+        $clients = [];
+        for ($i = 0; $i < 3; $i++) {
+            // blocking calls: the server's loop does not run, so they are still in the listener's queue when it stops
+            $client = stream_socket_client("tcp://{$address}", $code, $message, 5.0);
+            self::assertIsResource($client, $message ?? '');
+            fwrite($client, "GET /{$i} HTTP/1.1\r\nHost: a\r\nConnection: close\r\n\r\n");
+            $clients[] = $client;
+        }
+
+        $server->stop(2.0);
+        $this->server = null;
+
+        foreach ($clients as $i => $client) {
+            stream_set_timeout($client, 5);
+            self::assertSame([200, "/{$i}"], self::parts((string) stream_get_contents($client)), "connection {$i}, accepted as the server stopped");
+            fclose($client);
+        }
+    }
+
+    public function testStopWaitsForTheFirstRequestOfAConnectionJustMade(): void
+    {
+        $address = $this->start(static fn(): Response => new Response(200, [], 'late'));
+        $server = $this->server;
+        self::assertNotNull($server);
+        $late = $this->connect($address);
+        $used = $this->connect($address);
+        $used->write("GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        self::assertSame([200, 'late'], self::parts($this->readResponse($used)));
+        delay(0.05); // both accepted; $used is idle between requests
+
+        $stopped = async(static fn() => $server->stop(5.0));
+        delay(0.1);
+        $late->write("GET / HTTP/1.1\r\nHost: a\r\n\r\n");
+        $stopped->await();
+        $this->server = null;
+
+        self::assertSame([200, 'late'], self::parts(self::readAll($late)), 'its first request answered, then closed');
+        self::assertNull($used->read(), 'an idle connection that had its requests is closed at once');
+    }
+
+    public function testStopWaitsASecondAtMostForAFirstRequest(): void
+    {
+        $address = $this->start(static fn(): Response => new Response(200, [], 'never'));
+        $server = $this->server;
+        self::assertNotNull($server);
+        $silent = $this->connect($address);
+        delay(0.05);
+        $started = hrtime(true);
+
+        $server->stop(5.0);
+        $this->server = null;
+
+        $seconds = (hrtime(true) - $started) / 1e9;
+        self::assertGreaterThan(0.9, $seconds);
+        self::assertLessThan(3.0, $seconds, 'not the whole grace');
+        self::assertNull($silent->read());
     }
 
     public function testOverTls(): void

@@ -111,7 +111,7 @@ final class Http1Connection
 
                 return;
             }
-            while (!$this->stopping) {
+            while (!$this->stopping || $this->first) { // when stopping, a connection still gets its first request
                 $head = $this->nextHead();
                 if ($head === null) {
                     return;
@@ -183,8 +183,12 @@ final class Http1Connection
         }
     }
 
-    /** Closes the connection when it waits for a request; one in progress is answered first. */
-    public function stop(): void
+    /**
+     * Closes the connection when it waits for a request; one in progress is answered first, and so is the first
+     * request of a connection that has sent none yet (F136: its client sent it, or is sending it). `$now`: closes
+     * whatever it waits for.
+     */
+    public function stop(bool $now = false): void
     {
         if ($this->http2 !== null) {
             $this->http2->stop();
@@ -192,7 +196,7 @@ final class Http1Connection
             return;
         }
         $this->stopping = true;
-        if (!$this->busy && !$this->handedOver) {
+        if (!$this->busy && !$this->handedOver && (!$this->first || $now)) {
             $this->socket->close();
         }
     }
@@ -200,6 +204,12 @@ final class Http1Connection
     public function isBusy(): bool
     {
         return $this->http2?->isBusy() ?? $this->busy;
+    }
+
+    /** Whether no request has come on it yet: a stop waits a moment for its first (F136). */
+    public function isFresh(): bool
+    {
+        return $this->first;
     }
 
     /** Serves the rest of the connection as HTTP/2; `$read` holds the bytes already read. */

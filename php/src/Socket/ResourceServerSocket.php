@@ -86,6 +86,23 @@ final class ResourceServerSocket implements ServerSocket
         return null;
     }
 
+    /**
+     * A connection already waiting to be accepted, without waiting for one; null when there is none (or it is closed).
+     * Used to empty the queue before closing (F136): with `SO_REUSEPORT` the system resets the connections still
+     * queued on a listener that closes.
+     *
+     * @phpstan-impure
+     */
+    public function acceptWaiting(): ?Socket
+    {
+        if (!is_resource($this->resource)) {
+            return null;
+        }
+        $client = @stream_socket_accept($this->resource, 0);
+
+        return $client === false ? null : new ResourceSocket($client, $this->tls, $this->chunkSize);
+    }
+
     /** @return resource|null the listening socket, to hand to other processes (P10.5); null once closed */
     public function getResource()
     {
