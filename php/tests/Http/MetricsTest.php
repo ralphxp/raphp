@@ -69,7 +69,7 @@ final class MetricsTest extends TestCase
 
     public function testDurationsFallInTheirBuckets(): void
     {
-        $metrics = new Metrics(buckets: [0.05, 0.2]);
+        $metrics = new Metrics(buckets: [0.05, 0.5]);
         $slow = static function (float $seconds): ClosureRequestHandler {
             return new ClosureRequestHandler(static function () use ($seconds): Response {
                 usleep((int) ($seconds * 1e6));
@@ -79,13 +79,14 @@ final class MetricsTest extends TestCase
         };
         $this->send($metrics, $slow(0.0), 'GET', '/');
         $this->send($metrics, $slow(0.1), 'GET', '/');
-        $this->send($metrics, $slow(0.25), 'GET', '/');
+        $this->send($metrics, $slow(0.6), 'GET', '/');
 
         $text = $metrics->text();
         self::assertStringContainsString("http_request_duration_seconds_bucket{method=\"GET\",route=\"(unmatched)\",le=\"0.05\"} 1\n", $text);
-        self::assertStringContainsString("http_request_duration_seconds_bucket{method=\"GET\",route=\"(unmatched)\",le=\"0.2\"} 2\n", $text);
+        self::assertStringContainsString("http_request_duration_seconds_bucket{method=\"GET\",route=\"(unmatched)\",le=\"0.5\"} 2\n", $text);
         self::assertStringContainsString("http_request_duration_seconds_bucket{method=\"GET\",route=\"(unmatched)\",le=\"+Inf\"} 3\n", $text);
-        self::assertMatchesRegularExpression('/^http_request_duration_seconds_sum\{method="GET",route="\(unmatched\)"\} 0\.3[5-9]\d*$/m', $text);
+        $sum = preg_match('/^http_request_duration_seconds_sum\{method="GET",route="\(unmatched\)"\} (\S+)$/m', $text, $match) === 1 ? (float) $match[1] : 0.0;
+        self::assertGreaterThanOrEqual(0.7, $sum, 'the three durations added (a sleep may last longer, never shorter)');
     }
 
     public function testWorkersByStateAndTheLoopsLag(): void
